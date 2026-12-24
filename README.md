@@ -25,6 +25,8 @@ npm run pack     # makes slicebridge.mcpb
 
 **Claude Desktop**: open `slicebridge.mcpb`.
 
+**Without an AI app**: `node dist/server.js ui` opens the panel in your browser. Add a model's path to open it straight away. Only your own computer can reach it.
+
 **Other AI apps**: run this in the project folder, then restart the app.
 
 ```sh

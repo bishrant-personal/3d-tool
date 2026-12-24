@@ -6,7 +6,7 @@
   "scripts": {
     "test": "node --test test/unit.test.ts test/split.test.ts",
     "build": "tsc && node build.mjs",
-    "test:e2e": "npm run build && node --test test/e2e.test.ts test/panel.test.ts",
+    "test:e2e": "npm run build && node --test test/e2e.test.ts test/panel.test.ts test/local.test.ts",
     "stress": "node test/stress.ts",
     "pack": "npm run build && mcpb pack . slicebridge.mcpb"
   },

@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { loadConfig, type PrinterConfig } from "./config.ts";
+import { localPanel } from "./local.ts";
 import { orcaVersion, profiles } from "./orca.ts";
 import { connect, savePrinter } from "./printers.ts";
 
@@ -98,8 +99,9 @@ export async function cli([command, ...rest]: string[]) {
     if (command === "setup") setup(rest[0]);
     else if (command === "add-printer") await addPrinter();
     else if (command === "doctor") await doctor();
+    else if (command === "ui") await localPanel(rest[0]);
     else {
-      console.log("slicebridge                 run as an MCP server (AI apps do this)\nslicebridge setup <app>     add it to an AI app\nslicebridge add-printer     add a printer\nslicebridge doctor          check the slicer, presets and printers");
+      console.log("slicebridge                 run as an MCP server (AI apps do this)\nslicebridge ui [model]      open the panel in your browser, without an AI app\nslicebridge setup <app>     add it to an AI app\nslicebridge add-printer     add a printer\nslicebridge doctor          check the slicer, presets and printers");
       if (command !== "help" && command !== "--help") process.exitCode = 1;
     }
   } catch (e) { console.error((e as Error).message); process.exitCode = 1; }
