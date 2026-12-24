@@ -1,0 +1,42 @@
+{
+  "name": "slicebridge",
+  "version": "0.2.0",
+  "description": "Slice, cost and print 3D models from Claude, using OrcaSlicer",
+  "main": "dist/server.js",
+  "scripts": {
+    "test": "node --test test/unit.test.ts",
+    "build": "tsc && node build.mjs",
+    "test:e2e": "npm run build && node --test test/e2e.test.ts",
+    "pack": "npm run build && mcpb pack . slicebridge.mcpb"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@modelcontextprotocol/core": "^2.6.0",
+    "@modelcontextprotocol/ext-apps": "^2.2.0",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "mqtt": "^5.18.1",
+    "occt-import-js": "^0.0.23",
+    "tar": "^8.2.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "^2.1.2",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.63.0",
+    "three": "^0.188.0",
+    "typescript": "^7.1.2"
+  },
+  "type": "module",
+  "bin": {
+    "slicebridge": "dist/server.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,13 @@
+node_modules/
+src/
+ui/
+test/
+scripts/
+docs/
+.github/
+build.mjs
+tsconfig.json
+package-lock.json
+.gitignore
+*.log
+*.mcpb

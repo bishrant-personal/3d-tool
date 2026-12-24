@@ -1,0 +1,19 @@
+{
+  "manifest_version": "0.3",
+  "name": "slicebridge",
+  "display_name": "SliceBridge",
+  "version": "0.2.0",
+  "description": "Slice 3D models with OrcaSlicer, see the toolpaths and cost, and print on Bambu Lab and Prusa printers.",
+  "author": { "name": "SliceBridge contributors" },
+  "license": "MIT",
+  "server": {
+    "type": "node",
+    "entry_point": "dist/server.js",
+    "mcp_config": { "command": "node", "args": ["${__dirname}/dist/server.js"], "env": { "ORCA_SLICER": "${user_config.orca_slicer}" } }
+  },
+  "user_config": {
+    "orca_slicer": { "type": "file", "title": "OrcaSlicer program", "description": "Only needed if OrcaSlicer 2.5 or later isn't in its usual place.", "required": false, "default": "" }
+  },
+  "tools_generated": true,
+  "compatibility": { "platforms": ["darwin", "win32", "linux"], "runtimes": { "node": ">=22" } }
+}
