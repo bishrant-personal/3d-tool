@@ -46,7 +46,7 @@ export async function fakeBambu(serial: string, code: string) {
   execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", `/CN=${serial}`, "-keyout", join(dir, "k"), "-out", join(dir, "c")], { stdio: "ignore" });
   const tls = { key: readFileSync(join(dir, "k")), cert: readFileSync(join(dir, "c")) };
   const commands: Record<string, any>[] = [], files = new Map<string, Buffer>(), logins: string[] = [];
-  const printer = { gcode_state: "IDLE", nozzle_temper: 25, bed_temper: 24, mc_percent: 0, mc_remaining_time: 0, nozzle_diameter: "0.4", vt_tray: { id: "254", tray_type: "" }, ams: { ams: [{ id: "0", tray: [{ id: "0" }, { id: "1", tray_type: "PLA" }, { id: "2", tray_type: "PETG" }] }] } };
+  const printer = { gcode_state: "IDLE", nozzle_temper: 25, bed_temper: 24, mc_percent: 0, mc_remaining_time: 0, nozzle_diameter: "0.4", vt_tray: { id: "254", tray_type: "" }, ams: { ams: [{ id: "0", tray: [{ id: "0" }, { id: "1", tray_type: "PLA", tray_color: "FF0000FF" }, { id: "2", tray_type: "PETG", tray_color: "000000FF" }, { id: "3", tray_type: "PLA", tray_color: "0000FFFF" }] }] } };
   const field = (s: string | Buffer) => { const b = Buffer.from(s); return Buffer.concat([Buffer.from([b.length >> 8, b.length & 255]), b]); };
   const packet = (type: number, body: Buffer) => { const n: number[] = []; let l = body.length; do { n.push((l & 127) | (l > 127 ? 128 : 0)); l >>= 7; } while (l); return Buffer.concat([Buffer.from([type, ...n]), body]); };
   const mqtt = tlsServer(tls, (s: TLSSocket) => {

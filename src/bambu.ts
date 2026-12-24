@@ -8,7 +8,7 @@ import { connect as tlsConnect, type TLSSocket } from "node:tls";
 import mqtt from "mqtt";
 import type { PrinterConfig } from "./config.ts";
 import { openUrl } from "./open.ts";
-import type { Connection, StartOptions, Status } from "./printers.ts";
+import type { Connection, Heat, Loaded, StartOptions, Status } from "./printers.ts";
 
 export function bambuConnectUrl(file: string, name: string) {
   return `bambu-connect://import-file?path=${encodeURIComponent(file)}&name=${encodeURIComponent(name)}&version=1.0.0`;
@@ -18,12 +18,15 @@ export async function openBambuConnect(file: string, name: string): Promise<void
   await openUrl(bambuConnectUrl(file, name)).catch(() => { throw new Error(`Could not open Bambu Connect. Install it from Bambu Lab, or open this file in it yourself: ${file}`); });
 }
 
-type Tray = { id?: string; tray_type?: string };
-/** Filament the printer reports, by slot: 0 to 15 across AMS units, or "external". */
+type Tray = { id?: string; tray_type?: string; tray_color?: string };
+const colorOf = (t: Tray) => /^[0-9a-f]{6}/i.test(t.tray_color ?? "") && t.tray_type ? `#${t.tray_color!.slice(0, 6).toUpperCase()}` : undefined;
+/** Slots count on across AMS units, four each. An AMS HT holds one spool and keeps its own number, from 128. */
+const slotOf = (unit: unknown, tray: unknown) => Number(unit) >= 128 ? Number(unit) : Number(unit) * 4 + Number(tray);
+/** Filament the printer reports. */
 function loadedFilament(r: Record<string, any>) {
-  const out: { slot: number | "external"; material: string }[] = [];
-  for (const unit of r.ams?.ams ?? []) for (const t of (unit.tray ?? []) as Tray[]) out.push({ slot: Number(unit.id) * 4 + Number(t.id), material: t.tray_type ?? "" });
-  if (r.vt_tray) out.push({ slot: "external", material: r.vt_tray.tray_type ?? "" });
+  const out: Loaded[] = [];
+  for (const unit of r.ams?.ams ?? []) for (const t of (unit.tray ?? []) as Tray[]) out.push({ slot: slotOf(unit.id, t.id), material: t.tray_type ?? "", color: colorOf(t) });
+  if (r.vt_tray) out.push({ slot: "external", material: r.vt_tray.tray_type ?? "", color: colorOf(r.vt_tray) });
   return out.length ? out : undefined;
 }
 
@@ -163,9 +166,15 @@ export class BambuLan implements Connection {
       param: "Metadata/plate_1.gcode", project_id: "0", profile_id: "0", task_id: "0", subtask_id: "0", subtask_name: remote.replace(/\.gcode\.3mf$/, ""),
       url: `ftp:///${remote}`, md5: createHash("md5").update(readFileSync(o.file)).digest("hex"), timelapse: false, bed_type: "auto",
       bed_levelling: true, flow_cali: true, vibration_cali: true, layer_inspect: true,
-      use_ams: o.amsSlot !== undefined, // Five entries, filled from the end. The printer pauses on anything else.
-      ams_mapping: o.amsSlot === undefined ? "" : [-1, -1, -1, -1, o.amsSlot],
+      // In the order of the job's filaments, -1 for one it doesn't use: the order OrcaSlicer itself uses.
+      use_ams: !!o.slots,
+      ams_mapping: o.slots ? o.slots.map((n) => n ?? -1) : "",
+      ...(o.slots ? { ams_mapping2: o.slots.map((n) => n === null ? { ams_id: 255, slot_id: 255 } : n >= 128 ? { ams_id: n, slot_id: 0 } : { ams_id: n >> 2, slot_id: n % 4 }) } : {}),
     });
+  }
+  async heat(t: Heat) {
+    const line = [t.nozzle === undefined ? "" : `M104 S${t.nozzle}`, t.bed === undefined ? "" : `M140 S${t.bed}`].filter(Boolean).join("\n");
+    await this.command("gcode_line", { param: `${line}\n` });
   }
   async pause() { await this.command("pause"); }
   async resume() { await this.command("resume"); }

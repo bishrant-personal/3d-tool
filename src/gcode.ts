@@ -4,16 +4,17 @@ export const FEATURES = ["Outer wall", "Inner wall", "Overhang wall", "Sparse in
 const INDEX = new Map<string, number>(FEATURES.map((f, i) => [f, i]));
 const OTHER = FEATURES.length - 1;
 
-export type Layer = { z: number; height: number; /** x1,y1,x2,y2,width per segment, mm */ segments: number[]; features: number[] };
+export type Layer = { z: number; height: number; /** x1,y1,x2,y2,width per segment, mm */ segments: number[]; features: number[]; /** filament used, from 0 */ tools: number[] };
 
 export function parseGcode(text: string): Layer[] {
   const layers: Layer[] = [];
   let layer: Layer | undefined;
-  let x = 0, y = 0, z = 0, e = 0, absE = true, absXY = true, width = 0.45, height = 0.2, feature = INDEX.get("Custom")!;
+  let x = 0, y = 0, z = 0, e = 0, absE = true, absXY = true, width = 0.45, height = 0.2, feature = INDEX.get("Custom")!, tool = 0;
   const add = (x1: number, y1: number, x2: number, y2: number) => {
     if (!layer) return; // start-up purge lines, before the first layer
     layer.segments.push(x1, y1, x2, y2, width);
     layer.features.push(feature);
+    layer.tools.push(tool);
   };
   let start = 0;
   while (start < text.length) {
@@ -28,7 +29,7 @@ export function parseGcode(text: string): Layer[] {
       if (!m) continue;
       const v = m[2] ?? "";
       switch (m[1]) {
-        case "CHANGE_LAYER": case "LAYER_CHANGE": layers.push(layer = { z, height, segments: [], features: [] }); break;
+        case "CHANGE_LAYER": case "LAYER_CHANGE": layers.push(layer = { z, height, segments: [], features: [], tools: [] }); break;
         case "FEATURE": case "TYPE": feature = INDEX.get(v) ?? OTHER; break;
         case "LINE_WIDTH": case "WIDTH": width = Number(v) || width; break;
         case "Z_HEIGHT": case "Z": if (layer) layer.z = Number(v); break;
@@ -36,6 +37,8 @@ export function parseGcode(text: string): Layer[] {
       }
       continue;
     }
+    // Numbers from 64 up are printer commands, such as Bambu's T255 for "unload".
+    if (line[0] === "T") { const t = Number(/^T(\d+)/.exec(line)?.[1] ?? 99); if (t < 64) tool = t; continue; }
     const code = /^([GM]\d+(?:\.\d+)?)/.exec(line)?.[1];
     if (!code) continue;
     if (code === "M83") { absE = false; continue; }
@@ -77,20 +80,21 @@ function arc(x: number, y: number, nx: number, ny: number, i: number, j: number,
   }
 }
 
-/** 11 bytes a segment: four uint16 positions in 0.01 mm offset by 50 mm, uint16 width in 0.001 mm, uint8 feature. */
+/** 12 bytes a segment: four uint16 positions in 0.01 mm offset by 50 mm, uint16 width in 0.001 mm, uint8 feature, uint8 filament. */
 export function packLayers(layers: Layer[], from: number, maxBytes: number) {
   const out: { z: number; height: number; count: number }[] = [];
   const parts: Buffer[] = [];
   let bytes = 0, i = from;
   for (; i < layers.length; i++) {
     const l = layers[i], n = l.features.length;
-    if (parts.length && bytes + n * 11 > maxBytes) break;
-    const b = Buffer.alloc(n * 11);
+    if (parts.length && bytes + n * 12 > maxBytes) break;
+    const b = Buffer.alloc(n * 12);
     const q = (mm: number) => Math.max(0, Math.min(65535, Math.round((mm + 50) * 100)));
     for (let s = 0; s < n; s++) {
-      for (let k = 0; k < 4; k++) b.writeUInt16LE(q(l.segments[s * 5 + k]), s * 11 + k * 2);
-      b.writeUInt16LE(Math.min(65535, Math.round(l.segments[s * 5 + 4] * 1000)), s * 11 + 8);
-      b[s * 11 + 10] = l.features[s];
+      for (let k = 0; k < 4; k++) b.writeUInt16LE(q(l.segments[s * 5 + k]), s * 12 + k * 2);
+      b.writeUInt16LE(Math.min(65535, Math.round(l.segments[s * 5 + 4] * 1000)), s * 12 + 8);
+      b[s * 12 + 10] = l.features[s];
+      b[s * 12 + 11] = l.tools[s];
     }
     parts.push(b); bytes += b.length;
     out.push({ z: l.z, height: l.height, count: n });

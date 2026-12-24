@@ -51,15 +51,17 @@ export async function sliceable(path: string): Promise<string> {
     for (let i = 0; i < ix.length; i += 3, o += 50) for (let k = 0; k < 3; k++) for (let a = 0; a < 3; a++) stl.writeFloatLE(p[ix[i + k] * 3 + a], o + 12 + k * 12 + a * 4);
   }
   mkdirSync(dir, { recursive: true });
+  // Remember which triangles belong to which solid, so each can have its own colour.
+  if (r.meshes.length > 1) writeFileSync(`${out}.bodies.json`, JSON.stringify(r.meshes.map((m) => m.index.array.length / 3)));
   writeFileSync(`${out}.${process.pid}`, stl);
   renameSync(`${out}.${process.pid}`, out);
-  keepNewest(dir, 30);
+  keepNewest(dir, 60);
   return out;
 }
 
 /** Deletes all but the newest entries, except any from the last hour, which may be in use. */
 export function keepNewest(dir: string, count: number, only: RegExp = /./) {
   if (!existsSync(dir)) return;
-  const all = readdirSync(dir).filter((x) => only.test(x)).map((x) => ({ x, t: statSync(join(dir, x)).mtimeMs })).sort((a, b) => b.t - a.t);
+  const all = readdirSync(dir).filter((x) => only.test(x)).map((x) => ({ x, t: statSync(join(dir, x), { throwIfNoEntry: false })?.mtimeMs ?? 0 })).sort((a, b) => b.t - a.t);
   for (const { x, t } of all.slice(count)) if (Date.now() - t > 3_600_000) rmSync(join(dir, x), { recursive: true, force: true });
 }

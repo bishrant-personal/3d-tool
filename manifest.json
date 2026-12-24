@@ -2,8 +2,8 @@
   "manifest_version": "0.3",
   "name": "slicebridge",
   "display_name": "SliceBridge",
-  "version": "0.2.0",
-  "description": "Slice 3D models with OrcaSlicer, see the toolpaths and cost, and print on Bambu Lab and Prusa printers.",
+  "version": "0.3.0",
+  "description": "Slice 3D models with OrcaSlicer, cut big parts into pieces, print in several colours, see the cost, and print on Bambu Lab and Prusa printers.",
   "author": { "name": "SliceBridge contributors" },
   "license": "MIT",
   "server": {

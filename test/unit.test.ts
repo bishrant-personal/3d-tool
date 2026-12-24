@@ -64,7 +64,7 @@ test("overrides are checked", () => {
 });
 
 test("cost", () => {
-  const c = cost({ grams: 100, seconds: 7200, copies: 2, filament: "x", profilePerKg: 20 }, { ...defaultCosts, electricityPerKwh: 0.5, averageWatts: 100, machinePerHour: 1, labourPerHour: 30, labourMinutes: 10, failurePercent: 20, markupPercent: 50 });
+  const c = cost({ filaments: [{ preset: "x", grams: 60, perKg: 25 }, { preset: "y", grams: 40, perKg: 12.5 }], seconds: 7200, copies: 2 }, { ...defaultCosts, electricityPerKwh: 0.5, averageWatts: 100, machinePerHour: 1, labourPerHour: 30, labourMinutes: 10, failurePercent: 20, markupPercent: 50 });
   // attempt = 2 + 0.10 + 2 = 4.10; with failures 5.125; plus 5 labour
   near(c.failures, 1.025); near(c.total, 10.13); near(c.quote, 15.19); near(c.perPart, 5.06);
 });
@@ -78,7 +78,7 @@ test("G-code: arcs, relative and absolute extrusion, travel, both comment styles
   near(length, 10 + Math.PI * 5, 0.1);
   const a = packLayers(L, 0, 1), b = packLayers(L, a.next!, 1);
   assert.deepEqual([a.layers.length, a.next, b.next], [1, 1, null]);
-  assert.equal(Buffer.from(a.data, "base64").length, L[0].features.length * 11);
+  assert.equal(Buffer.from(a.data, "base64").length, L[0].features.length * 12);
 });
 
 test("Bambu Connect link matches Bambu's documented example", () => {

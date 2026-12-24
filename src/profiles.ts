@@ -64,6 +64,15 @@ export class Profiles {
     }
     return undefined;
   }
+  /** The same printer with another size of nozzle. */
+  withNozzle(printer: string, size: number): string {
+    this.vendorOf(printer);
+    const at = /\d\.\d+(?= nozzle)/, name = printer.replace(at, String(size));
+    const all = this.printers().map((p) => p.name);
+    if (all.includes(name)) return name;
+    const sizes = all.filter((n) => n.replace(at, "") === printer.replace(at, "")).map((n) => at.exec(n)?.[0]);
+    throw new Error(`There is no ${size} mm nozzle preset for ${printer}. Sizes: ${sizes.join(", ")} mm.`);
+  }
   /** Names a printer goes by in compatibility lists. */
   systemPrinter = (printer: string) => this.officialParent("machine", printer)?.name ?? printer;
 

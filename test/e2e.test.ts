@@ -1,41 +1,12 @@
-// The built server, the real OrcaSlicer, a real browser, and stand-in printers. Needs OrcaSlicer and Chromium; run `npm run build` first.
+// The built server, the real OrcaSlicer, and stand-in printers. Needs OrcaSlicer; run `npm run build` first.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
-import { Client } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
-import { build } from "esbuild";
-import { chromium, type Browser, type FrameLocator, type Page } from "playwright-core";
-import { fakeBambu, fakePrusa } from "./fakes.ts";
+import { after, test } from "node:test";
+import { call, CORE, MODEL, P1S, root, SERIAL, setup, TWO } from "./setup.ts";
 
-const root = join(import.meta.dirname, "..");
-const MODEL = join(root, "test/fixtures/nema17_bracket.stl"), P1S = "Bambu Lab P1S 0.4 nozzle", CORE = "Prusa CORE One HF 0.4 nozzle", SERIAL = "01P00A000000001";
-const SHOTS = process.env.SHOTS;
-let home: string, client: Client, plain: Client, prusa: Awaited<ReturnType<typeof fakePrusa>>, bambu: Awaited<ReturnType<typeof fakeBambu>>, browser: Browser, answer: "accept" | "decline" = "decline", asked: string[] = [];
-
-const call = async (c: Client, name: string, args: Record<string, unknown>) => {
-  const r = await c.callTool({ name, arguments: args }) as any;
-  return { error: !!r.isError, text: r.content.map((x: any) => x.text).join("\n") as string, data: r.structuredContent, raw: r };
-};
-async function start(capabilities: object, extra: Record<string, string> = {}) {
-  const c = new Client({ name: "test", version: "1" }, { capabilities });
-  if ((capabilities as any).elicitation) c.setRequestHandler("elicitation/create", async (r: any) => { asked.push(r.params.message); return answer === "accept" ? { action: "accept", content: { confirm: true } } : { action: "decline" }; });
-  const env = { ...process.env, SLICEBRIDGE_HOME: home, SLICEBRIDGE_BAMBU_MQTT_PORT: String(bambu.mqttPort), SLICEBRIDGE_BAMBU_FTPS_PORT: String(bambu.ftpsPort), SLICEBRIDGE_SETTLE_MS: "50", ...extra } as Record<string, string>;
-  await c.connect(new StdioClientTransport({ command: process.execPath, args: [join(root, "dist/server.js")], env, stderr: "inherit" }));
-  return c;
-}
-
-before(async () => {
-  home = mkdtempSync(join(tmpdir(), "sb-home-"));
-  prusa = await fakePrusa("prusa-pass");
-  bambu = await fakeBambu(SERIAL, "12345678");
-  client = await start({ elicitation: { form: {} }, extensions: { "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] } } });
-  plain = await start({});
-  browser = await chromium.launch();
-});
-after(async () => { await browser?.close(); await client?.close(); await plain?.close(); prusa?.close(); bambu?.close(); });
+const { home, prusa, bambu, person, start, client, plain, close } = await setup();
+after(close);
 
 test("slicing, by tool", async (t) => {
   let id = "";
@@ -54,7 +25,8 @@ test("slicing, by tool", async (t) => {
     for (const [args, want] of [
       [{ model: join(root, "package.json"), printer: P1S }, /Unsupported/], [{ model: "/nope.stl", printer: P1S }, /No file/], [{ model: MODEL, printer: "Bambu P1S" }, /Did you mean/],
       [{ model: MODEL, printer: P1S, overrides: { post_process: "/bin/sh" } }, /can't be overridden/], [{ model: MODEL, printer: CORE, process: "0.20mm SPEED @CORE One 0.4" }, /not a process preset/],
-      [{ model: MODEL, printer: P1S, bed_type: "Engineering Plate" }, /isn't meant for it/], [{ model: MODEL, printer: P1S, scale: 9 }, /could not slice/],
+      [{ model: MODEL, printer: P1S, bed_type: "Engineering Plate" }, /isn't meant for it/], [{ model: MODEL, printer: P1S, scale: 9 }, /doesn't fit.*cut_model/], [{ model: MODEL, printer: "Prusa MK4S 0.4 nozzle", filaments: [{}, {}] }, /can't change filament/],
+      [{ model: MODEL, printer: P1S, filaments: [{}, {}], color_bands: [{ from: 20, filament: 3 }] }, /Filament 3 isn't/], [{ model: MODEL, printer: P1S, filaments: [{ color: "red" }] }, /isn't a colour/], [{ model: MODEL, printer: P1S, nozzle: 0.7 }, /Sizes: 0.2, 0.4, 0.6, 0.8/],
     ] as const) { const r = await call(client, "slice_model", args); assert.ok(r.error && want.test(r.text), `${JSON.stringify(args)} gave: ${r.text}`); }
   });
   await t.test("comparison across printers", async () => {
@@ -119,12 +91,12 @@ test("printers", async (t) => {
       const job = await sliced(preset), before = state();
       assert.match((await call(client, "send_to_printer", { job_id: job, printer_id: id })).text, /has not started/);
       assert.equal(state(), before);
-      answer = "decline"; asked = [];
+      person.answer = "decline"; person.asked = [];
       assert.match((await call(client, "start_print", { job_id: job, printer_id: id })).text, /did not confirm/);
-      assert.equal(asked.length, 1);
+      assert.equal(person.asked.length, 1);
       assert.match((await call(plain, "start_print", { job_id: job, printer_id: id })).text, /can't ask/);
       assert.equal(state(), before);
-      answer = "accept";
+      person.answer = "accept";
       assert.match((await call(client, "start_print", { job_id: job, printer_id: id })).text, /accepted/);
       assert.equal(state(), running);
       assert.match((await call(client, "start_print", { job_id: job, printer_id: id })).text, /nothing was started/, "a busy printer is left alone");
@@ -136,11 +108,12 @@ test("printers", async (t) => {
     const start = async (preset: string, printer_id: string, o = {}) => (await call(client, "start_print", { job_id: await sliced(preset), printer_id, ...o })).text;
     const count = bambu.commands.length;
     bambu.printer.gcode_state = "IDLE"; prusa.printer.state = "IDLE";
-    assert.match(await start(P1S, "p1s", { ams_slot: 2 }), /reports PETG in AMS slot 3/);
-    assert.match(await start(P1S, "p1s", { ams_slot: 0 }), /empty or unknown/);
+    assert.match(await start(P1S, "p1s", { ams_slots: [2] }), /reports PETG in AMS A, slot 3/);
+    assert.match(await start(P1S, "p1s", { ams_slots: [0] }), /empty or unknown/);
     assert.equal(bambu.commands.length, count);
-    assert.match(await start(P1S, "p1s", { ams_slot: 1 }), /accepted/);
-    assert.deepEqual(bambu.commands.at(-1)!.ams_mapping, [-1, -1, -1, -1, 1]);
+    assert.match(await start(P1S, "p1s", { ams_slots: [1] }), /accepted/);
+    assert.deepEqual(bambu.commands.at(-1)!.ams_mapping, [1]);
+    assert.deepEqual(bambu.commands.at(-1)!.ams_mapping2, [{ ams_id: 0, slot_id: 1 }]);
     prusa.nozzle.size = 0.6;
     const c = await start(CORE, "core");
     prusa.nozzle.size = 0.4;
@@ -156,78 +129,99 @@ test("printers", async (t) => {
   await t.test("files arrive whole", () => {
     assert.match([...prusa.files.values()][0].toString("utf8"), /; printer_model = /);
     assert.equal([...bambu.files.values()][0].subarray(0, 2).toString(), "PK");
-    assert.equal(bambu.commands[0].use_ams, false);
+    assert.equal(bambu.commands[0].use_ams, true);
   });
 });
 
-test("panel", async (t) => {
-  const host = await build({ entryPoints: [join(root, "test/host.ts")], bundle: true, write: false, format: "iife" });
-  const html = ((await client.readResource({ uri: "ui://slicebridge/panel.html" })).contents[0] as { text: string }).text;
-  const errors: string[] = [];
-  const open = async (result: unknown, theme: "light" | "dark", width: number, height: number): Promise<[Page, FrameLocator]> => {
-    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: SHOTS ? 2 : 1 });
-    page.setDefaultTimeout(8000);
-    page.on("pageerror", (e) => errors.push(e.message));
-    page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-    await page.exposeFunction("callTool", (p: { name: string; arguments: Record<string, unknown> }) => client.callTool(p));
-    await page.setContent("<!doctype html><body style='margin:12px'></body>");
-    await page.addScriptTag({ content: host.outputFiles[0].text });
-    await page.evaluate(([h, r, th]) => window.open_(h as string, r, th as "light"), [html, result, theme] as const);
-    return [page, page.frameLocator("iframe")];
-  };
-  const shot = async (p: Page, name: string) => { if (SHOTS) await p.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true }); };
-  prusa.printer.state = "IDLE";
+test("colours, nozzles and mixed plates", async (t) => {
+  const two = [{ color: "#FF0000" }, { color: "#0000FF" }], slice = (o: object) => call(client, "slice_model", { model: MODEL, printer: P1S, ...o });
+  /** Filament grams, how many changes, and which T commands are in the G-code. */
+  const tools = (gcode: string) => [...new Set([...readFileSync(gcode, "utf8").matchAll(/^\s*T(\d+)\b/gm)].map((m) => +m[1]).filter((n) => n < 16))].sort();
+  let id = "";
+  await t.test("by height", async () => {
+    const r = await slice({ filaments: two, color_bands: [{ from: 20, filament: 2 }] }), j = r.data.job;
+    id = j.id;
+    assert.ok(j.changes === 1 && j.filaments.every((f: any) => f.grams > 2), r.text);
+    assert.deepEqual(tools(j.gcode), [0, 1]);
+    assert.ok(j.wasteGrams > 0 && /purged/.test(r.text));
+    // The change happens at the height asked for
+    const g = readFileSync(j.gcode, "utf8"), at = [...g.matchAll(/^\s*T1\b/gm)][0].index, z = [...g.slice(0, at).matchAll(/^; Z_HEIGHT: ([\d.]+)/gm)].at(-1)![1];
+    assert.ok(Math.abs(+z - 20) <= 0.4, `changed at ${z}`);
+  });
+  await t.test("by solid, with several copies", async () => {
+    const j = (await slice({ model: TWO, filaments: two, body_filaments: [1, 2], copies: 2 })).data.job;
+    assert.ok(j.filaments.every((f: any) => f.grams > 1) && j.changes > 10);
+  });
+  await t.test("by height, on a file with several solids", async () => {
+    const j = (await slice({ model: TWO, filaments: two, color_bands: [{ from: 4, filament: 2 }] })).data.job;
+    assert.ok(j.filaments.every((f: any) => f.grams > 1) && j.changes === 1, JSON.stringify(j.filaments));
+  });
+  await t.test("several models on one plate", async () => {
+    const one = (await slice({})).data.job, j = (await slice({ filaments: two, extra_models: [{ model: TWO, copies: 2, filament: 2 }] })).data.job;
+    assert.ok(j.grams > one.grams + 10 && j.filaments[1].grams > 5);
+  });
+  await t.test("on printers with several tools", async () => {
+    const r = await Promise.all(["Bambu Lab H2D 0.4 nozzle", "Prusa XL 5T 0.4 nozzle", "Prusa MK4S MMU3 0.4 nozzle"].map((printer) => slice({ printer, filaments: two, color_bands: [{ from: 20, filament: 2 }] })));
+    for (const x of r) assert.ok(!x.error && x.data.job.filaments.every((f: any) => f.grams > 2), x.text);
+  });
+  await t.test("another nozzle size changes the lines", async () => {
+    const j = (await slice({ nozzle: 0.6 })).data.job;
+    assert.equal(j.nozzle, 0.6);
+    assert.match(readFileSync(j.gcode, "utf8"), /^; nozzle_diameter = 0.6$/m);
+  });
+  await t.test("settings for one filament only", async () => {
+    const j = (await slice({ filaments: [{ ...two[0], overrides: { nozzle_temperature: 205 } }, two[1]], color_bands: [{ from: 20, filament: 2 }] })).data.job;
+    assert.match(readFileSync(j.gcode, "utf8"), /^; nozzle_temperature = 205,220$/m);
+  });
+  await t.test("each colour is printed from the nearest slot, and the person sees which", async () => {
+    await call(client, "panel_save_printer", { id: "p1s", preset: P1S, connection: "bambu-lan", host: "127.0.0.1", secret: "12345678", serial: SERIAL });
+    bambu.printer.gcode_state = "IDLE"; person.answer = "accept"; person.asked = [];
+    assert.match((await call(client, "start_print", { job_id: id, printer_id: "p1s" })).text, /accepted/);
+    assert.deepEqual(bambu.commands.at(-1)!.ams_mapping, [1, 3]);
+    assert.match(person.asked[0], /#FF0000 from AMS slot 2.*#0000FF from AMS slot 4/);
+    bambu.printer.gcode_state = "IDLE"; bambu.printer.nozzle_diameter = "0.6";
+    assert.match((await call(client, "start_print", { job_id: id, printer_id: "p1s" })).text, /0.6 mm nozzle/);
+    const wide = (await slice({ nozzle: 0.6 })).data.job.id;
+    assert.match((await call(client, "start_print", { job_id: wide, printer_id: "p1s" })).text, /accepted/, "a fitted 0.6 nozzle takes a 0.6 job");
+    bambu.printer.gcode_state = "IDLE"; bambu.printer.nozzle_diameter = "0.4";
+  });
+  await t.test("heating needs a person, and an idle printer", async () => {
+    const heat = (o: object, c = client) => call(c, "set_temperature", { printer_id: "p1s", ...o }), count = bambu.commands.length;
+    person.answer = "decline";
+    assert.match((await heat({ nozzle: 220 })).text, /did not confirm/);
+    assert.match((await heat({ nozzle: 220 }, plain)).text, /can't ask/);
+    assert.ok((await heat({ nozzle: 400 })).error);
+    assert.equal(bambu.commands.length, count);
+    person.answer = "accept";
+    assert.match((await heat({ nozzle: 220, bed: 55 })).text, /heating to 220/);
+    assert.equal(bambu.commands.at(-1)!.param, "M104 S220\nM140 S55\n");
+    person.answer = "decline";
+    assert.match((await heat({ nozzle: 0 })).text, /heater off/, "turning it off needs no question");
+    bambu.printer.gcode_state = "RUNNING";
+    assert.match((await heat({ nozzle: 0 })).text, /only be set while nothing is printing/);
+    bambu.printer.gcode_state = "IDLE";
+  });
+});
 
-  await t.test("set up, slice, inspect and print", async () => {
-    const [page, f] = await open((await call(client, "open_slicer", { model: MODEL, printer: CORE })).raw, "light", 1100, 700);
-    await f.getByText("50.0 × 45.0 × 52.0 mm").waitFor();
-    await shot(page, "1-model");
-    await f.getByRole("tab", { name: "Strength" }).click();
-    await f.getByRole("spinbutton", { name: "Density" }).fill("35");
-    await f.getByRole("spinbutton", { name: "Density" }).blur();
-    await f.getByRole("button", { name: "Slice", exact: true }).click();
-    await f.getByText(/^Layer 260/).waitFor({ timeout: 20_000 }).catch(async (e) => { await shot(page, "failed"); throw e; });
-    assert.match(await page.evaluate(() => JSON.stringify(window.contexts)), /sparse_infill_density/);
-    await shot(page, "2-sliced");
-    await f.getByLabel("Layer shown").fill("90");
-    await f.getByRole("button", { name: /Outer wall/ }).click();
-    await f.getByRole("tab", { name: "Cost" }).click();
-    await f.getByText("Your cost").first().waitFor();
-    await shot(page, "3-layers-cost");
-    await f.getByRole("button", { name: "Print…" }).click();
-    const go = f.getByRole("button", { name: "Start print" });
-    assert.ok(await go.isDisabled(), "both checks come first");
-    await f.getByText("The plate is clear").click();
-    await f.getByText("This filament is loaded").click();
-    await shot(page, "4-print");
-    await go.click();
-    await f.getByText(/core accepted the print/).waitFor();
-    assert.equal(prusa.printer.state, "PRINTING");
-    await f.getByRole("tab", { name: "Printers" }).click();
-    await f.getByRole("button", { name: "Status" }).first().click();
-    await f.getByText(/PRINTING/).waitFor();
-    await shot(page, "5-printers");
-    await page.close();
+test("cutting, by tool", async (t) => {
+  let id = "", pieces = 0;
+  await t.test("an oversize part becomes pieces that fit", async () => {
+    const r = await call(client, "cut_model", { model: MODEL, printer: P1S, scale: 6 });
+    assert.ok(!r.error, r.text);
+    ({ id } = r.data.cut); pieces = r.data.cut.pieces.length;
+    assert.ok(pieces >= 2 && r.data.cut.joints.every((j: any) => j.dowels >= 1), r.text);
+    assert.match(readFileSync(r.data.cut.guide, "utf8"), /## Assemble/);
+    assert.equal((await call(client, "cut_status", { cut_id: id })).text, r.text);
   });
-  await t.test("changing a setting makes the result stale, and undo restores the preset", async () => {
-    const [page, f] = await open((await call(client, "slice_model", { model: MODEL, printer: P1S, overrides: { wall_loops: 4 } })).raw, "dark", 1100, 700);
-    await f.getByText(/^Layer \d+/).waitFor();
-    await f.getByRole("tab", { name: "Strength" }).click();
-    assert.equal(await f.getByRole("spinbutton", { name: "Wall loops" }).inputValue(), "4");
-    await shot(page, "6-dark");
-    await f.getByRole("button", { name: "Reset Wall loops" }).click();
-    assert.equal(await f.getByRole("spinbutton", { name: "Wall loops" }).inputValue(), "2");
-    await f.getByRole("button", { name: "Slice again" }).waitFor();
-    assert.ok(await f.getByRole("button", { name: "Print…" }).isDisabled());
-    await page.close();
+  await t.test("every piece and the dowels slice", async () => {
+    const r = await call(client, "slice_pieces", { cut_id: id, overrides: { layer_height: 0.28, sparse_infill_density: 5 } });
+    assert.equal(r.text.match(/^Piece \d+: job/gm)?.length, pieces, r.text);
+    assert.match(r.text, /^Dowels, [\d.]+ mm: job/m);
+    assert.match(r.text, /^All together: /m);
   });
-  await t.test("a dropped file opens, at phone width", async () => {
-    const [page, f] = await open((await call(client, "open_slicer", {})).raw, "light", 390, 844);
-    await f.locator("#file").setInputFiles(MODEL);
-    await f.getByText("50.0 × 45.0 × 52.0 mm").waitFor();
-    assert.ok(await f.locator("body").evaluate((b) => b.scrollWidth <= innerWidth), "no sideways scrolling");
-    await shot(page, "7-phone");
-    await page.close();
+  await t.test("mistakes give a clear reason", async () => {
+    assert.match((await call(client, "cut_model", { model: MODEL, printer: P1S })).text, /already fits/);
+    assert.match((await call(client, "cut_status", { cut_id: "../../etc" })).text, /No cut/);
+    assert.match((await call(client, "slice_pieces", { cut_id: id, pieces: [99] })).text, /No such pieces/);
   });
-  assert.deepEqual(errors, []);
 });

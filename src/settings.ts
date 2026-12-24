@@ -37,11 +37,15 @@ export const TABS: Tab[] = [
   ] },
   { title: "Others", kind: "process", groups: [
     { title: "Bed adhesion", fields: [pick("brim_type", "Brim", ["auto_brim", "outer_only", "inner_only", "outer_and_inner", "brim_ears", "no_brim"]), num("brim_width", "Brim width", "mm", 0, 100), num("skirt_loops", "Skirt loops", undefined, 0, 10)] },
+    { title: "Colour changes", fields: [bool("enable_prime_tower", "Purge tower"), num("prime_tower_width", "Tower width", "mm", 10, 200), num("prime_volume", "Purge per change", "mm³", 1, 500), bool("flush_into_infill", "Purge into infill"), bool("flush_into_support", "Purge into support"), bool("flush_into_objects", "Purge into the part")] },
     { title: "Special", fields: [pick("print_sequence", "Print sequence", ["by layer", "by object"]), bool("spiral_mode", "Spiral vase"), pick("fuzzy_skin", "Fuzzy skin", ["none", "external", "all", "allwalls"])] },
   ] },
+  { title: "Nozzle", kind: "filament", groups: [
+    { title: "Temperature", fields: [num("nozzle_temperature_initial_layer", "First layer", "°C", 0, 400), num("nozzle_temperature", "Other layers", "°C", 0, 400)] },
+    { title: "Flow", fields: [num("filament_flow_ratio", "Flow ratio", undefined, 0.5, 1.5), num("filament_max_volumetric_speed", "Max volumetric speed", "mm³/s", 0.1, 200), bool("enable_pressure_advance", "Set pressure advance"), num("pressure_advance", "Pressure advance", undefined, 0, 2)] },
+    { title: "Retraction", fields: [num("filament_retraction_length", "Length", "mm", 0, 10), num("filament_retraction_speed", "Speed", "mm/s", 1, 200), num("filament_z_hop", "Z hop", "mm", 0, 5), bool("filament_wipe", "Wipe while retracting"), num("filament_wipe_distance", "Wipe distance", "mm", 0, 20)] },
+  ] },
   { title: "Filament", kind: "filament", groups: [
-    { title: "Temperature", fields: [num("nozzle_temperature_initial_layer", "Nozzle, first layer", "°C", 0, 400), num("nozzle_temperature", "Nozzle, other layers", "°C", 0, 400)] },
-    { title: "Flow", fields: [num("filament_flow_ratio", "Flow ratio", undefined, 0.5, 1.5), num("filament_max_volumetric_speed", "Max volumetric speed", "mm³/s", 0.1, 200)] },
     { title: "Cooling", fields: [pct("fan_min_speed", "Fan min"), pct("fan_max_speed", "Fan max"), num("slow_down_layer_time", "Slow down below", "s", 0)] },
     { title: "Material", fields: [num("filament_density", "Density", "g/cm³", 0.1, 25)] },
   ] },
