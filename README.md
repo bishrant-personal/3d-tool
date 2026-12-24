@@ -1,4 +1,4 @@
-# SliceBridge
+# 3D Tool (SliceBridge)
 
 Slice, cost and print 3D models from a conversation with Claude. SliceBridge is an [MCP](https://modelcontextprotocol.io) server that runs on your computer, so it also works with other AI apps. It drives [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) with the official Bambu Lab and Prusa presets, and adds an interactive panel to Claude.
 
