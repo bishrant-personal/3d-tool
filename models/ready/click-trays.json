@@ -1,0 +1,43 @@
+{
+  "category": "Organisers",
+  "name": "Click Trays",
+  "about": "Drawer trays on a 75 mm grid that join with a small clip and stack.",
+  "parts": [
+    {
+      "file": "click-trays-square.stl",
+      "name": "Square tray, 150 x 150 mm",
+      "copies": 1
+    },
+    {
+      "file": "click-trays-long.stl",
+      "name": "Long tray, 150 x 75 mm",
+      "copies": 2
+    },
+    {
+      "file": "click-trays-small.stl",
+      "name": "Small tray, 75 x 75 mm",
+      "copies": 1
+    },
+    {
+      "file": "click-trays-clip.stl",
+      "name": "Clip (red)",
+      "copies": 6
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "3"
+  },
+  "supports": false,
+  "assembly": [
+    "Measure your drawer and print the trays that fill it. The set makes a 225 x 225 mm square.",
+    "Set the trays side by side so the seats in the rims meet.",
+    "Push a clip down over both rims until it clicks and sits level with the rim.",
+    "To open, pull one leg of the clip away from the wall and lift."
+  ],
+  "limits": "The drawer needs 46 mm of free height for one layer and 88 mm for two. Stack a tray on another of the same size only. The clips keep trays together in a drawer. Don't lift joined trays full of heavy things. The clip leg bends about 1.2 percent when it clicks, which PETG takes many times and PLA fewer. Fit was checked on the computer, not in real life.",
+  "sources": [
+    "https://all3dp.com/2/organization-3d-prints-stay-sane-tidy-house/",
+    "https://cdn.shopify.com/s/files/1/1745/6181/files/prusament-petg-v0-technical-data-sheet.pdf"
+  ]
+}

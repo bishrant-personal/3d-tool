@@ -1,0 +1,78 @@
+{
+  "name": "Ribbed Mushroom Lamp",
+  "about": "A table lamp with a glowing ribbed cap, curved gills underneath and a weighted stem.",
+  "parts": [
+    {
+      "file": "ribbed-mushroom-lamp-shade.stl",
+      "name": "Shade (white or natural PETG)",
+      "copies": 1
+    },
+    {
+      "file": "ribbed-mushroom-lamp-stem.stl",
+      "name": "Stem",
+      "copies": 1
+    },
+    {
+      "file": "ribbed-mushroom-lamp-gill-ring.stl",
+      "name": "Gill ring",
+      "copies": 1
+    },
+    {
+      "file": "ribbed-mushroom-lamp-base.stl",
+      "name": "Base",
+      "copies": 1
+    },
+    {
+      "file": "ribbed-mushroom-lamp-ballast-lid.stl",
+      "name": "Ballast lid",
+      "copies": 1
+    },
+    {
+      "file": "ribbed-mushroom-lamp-e14-plate.stl",
+      "name": "E14 plate",
+      "copies": 1,
+      "size": "E14 bulb"
+    },
+    {
+      "file": "ribbed-mushroom-lamp-puck-tray.stl",
+      "name": "Puck tray",
+      "copies": 1,
+      "size": "USB or battery puck"
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "3",
+    "wall_generator": "arachne",
+    "sparse_infill_density": "15%"
+  },
+  "supports": false,
+  "needs": [
+    "For a bulb: a certified, ready-made E14 cord set with plug and switch. The plastic lampholder is 28 mm wide, threaded outside, with two shade rings of 43 mm outside and 28 mm inside. The cord is 7 mm thick at most",
+    "For a bulb: an E14 LED golf ball bulb (P45), 45 mm wide, up to 82 mm long, 6 W at most",
+    "Or the simple way: a 5 V USB or battery LED puck, up to 62 mm wide, 5 W at most, with a USB plug no bigger than 16 x 8 mm",
+    "Ballast: about 500 g of steel nuts or washers in a small bag, up to 130 ml",
+    "3 countersunk screws M3 x 12",
+    "1 cable tie, 3.6 mm wide",
+    "6 stick-on rubber feet, 10 mm wide, 2 to 3 mm high"
+  ],
+  "assembly": [
+    "Leave everything unplugged. Never cut or open the cord set.",
+    "Push the lampholder up through the stem from below. Turn the first shade ring onto it from above, about 30 mm below its top edge.",
+    "Put the E14 plate on, raised side up, then the second ring. At least 25 mm of the lampholder must stand above the plate. Set the plate in its seat in the stem.",
+    "Lower the gill ring over the stem so the three lugs go into its slots, and turn it clockwise until it stops. It holds the plate down.",
+    "Fill the cup on the base with the ballast and press the lid on. Stick on the rubber feet.",
+    "Lead the cord down beside the cup and across the small bridge. Fix it there with the cable tie and take it out through the slot at the back.",
+    "Screw the base to the stem with the three screws. Pull the cord firmly: it must not slip.",
+    "Screw in the bulb and set the shade on the ring. To change the bulb, unplug the lamp, let it cool and lift the shade off.",
+    "With a puck: leave the E14 plate out and lock the gill ring first. Pass the USB plug down through the tray and the stem, then set the tray in the hub and the puck on top."
+  ],
+  "limits": "LED only, 6 W at most, for dry rooms. Calculated gaps with an 82 mm bulb and 25 mm of lampholder above the plate: 25 mm to the plate, 26 mm to the shade and the gills. The lampholder itself touches the plate. A lampholder with a fixed collar can sit about 5 mm lower and does not keep the 25 mm. Air comes in through about 170 cm2 between the gills and leaves through 22 cm2 on top. A rough estimate puts the air inside about 10 C above the room with 5 W, but this was not measured. PETG softens at about 70 to 80 C, so don't use PLA, and check by hand after the first hour: stop if the plastic near the bulb feels hot. Tipping: with 500 g of ballast the lamp weighs about 1 kg and tips at 24 degrees, or with a push of 1.3 N (130 g) at the very top. Without ballast it is 15 degrees and 0.7 N, so always use the ballast, and keep it away from children and pets. Carry it by the stem, the shade only rests on its ring. Sliced and calculated only: not printed, and not tested or certified as an electrical product.",
+  "sources": [
+    "https://www.lampspares.co.uk/black-ses-lampholder-with-in-line-switch",
+    "https://www.vimar.com/en/int/catalog/product/index/code/02124",
+    "https://pro.airam.fi/productcard/4711780-pro-eng.pdf",
+    "https://www.newegg.com/3dzwman-led-lamp-kit-001/p/1GS-0178-005D4"
+  ],
+  "sizes": "Light"
+}

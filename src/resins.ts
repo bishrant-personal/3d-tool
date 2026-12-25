@@ -1,0 +1,286 @@
+// What the panel needs for resin printers: their resins with tested exposure times, settings, ready-made presets and cost. Slicing itself is in resin.ts.
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { dataDir, loadConfig, type CostConfig } from "./config.ts";
+import type { Colour } from "./colours.ts";
+import { ownPrice, priceNote, round, settle, type Cost } from "./cost.ts";
+import { failPercent, resinPrice, wastePercent, type Priced } from "./prices.ts";
+import known from "./exposures.json" with { type: "json" };
+import type { Look } from "./looks.ts";
+import type { SliceRequest, SliceResult } from "./orca.ts";
+import { resinDefaults, resinPrinters, sliceResin, type ResinPrinter, type ResinResult } from "./resin.ts";
+import type { Rules } from "./rules.ts";
+import type { Field, Tab } from "./settings.ts";
+
+// ---- Kinds of resin. Prices are typical shop prices in USD, washing and curing times starting points: see docs/PRESETS.md.
+
+type Kind = { label: string; perKg: number; density: number; wash: string; cure: string; note?: string };
+const ALCOHOL = "in 95% or stronger alcohol";
+const KINDS: Record<string, Kind> = {
+  standard: { label: "Standard", perKg: 25, density: 1.1, wash: `3 min ${ALCOHOL}`, cure: "4 min" },
+  "abs-like": { label: "ABS-like", perKg: 20, density: 1.1, wash: `3 min ${ALCOHOL}`, cure: "5 min" },
+  "high-speed": { label: "High speed", perKg: 30, density: 1.1, wash: `3 min ${ALCOHOL}`, cure: "4 min" },
+  "plant-based": { label: "Plant-based", perKg: 30, density: 1.1, wash: `3 min ${ALCOHOL}`, cure: "4 min" },
+  tough: { label: "Tough", perKg: 40, density: 1.12, wash: `4 min ${ALCOHOL}`, cure: "15 min" },
+  "water-wash": { label: "Water-washable", perKg: 30, density: 1.09, wash: "4 min in a tub of water", cure: "4 min", note: "The used water is still resin waste. Never pour it down a drain." },
+  clear: { label: "Clear", perKg: 30, density: 1.1, wash: `3 min ${ALCOHOL}`, cure: "2 min", note: "Too much light turns it yellow." },
+  flexible: { label: "Flexible", perKg: 65, density: 1.11, wash: `3 min ${ALCOHOL}`, cure: "25 min", note: "Let it dry fully before curing." },
+  castable: { label: "Castable", perKg: 74, density: 1.11, wash: `5 min ${ALCOHOL}, then rinse in fresh alcohol`, cure: "10 min", note: "Follow the bottle: castable resins differ most." },
+  dental: { label: "Dental", perKg: 88, density: 1.1, wash: `5 min ${ALCOHOL}`, cure: "5 min", note: "Presets here are for models only, never for anything worn in the mouth." },
+  other: { label: "Special", perKg: 40, density: 1.1, wash: `3 min ${ALCOHOL}`, cure: "5 min", note: "Check the bottle for washing and curing." },
+};
+
+// ---- Resins and their exposure times
+
+type Row = { layer: number; exposure: number; bottomExposure: number; bottomLayers: number; /** the slowest and fastest anyone publishes */ range: [number, number]; source?: string; quality: "maker" | "profile" | "third party" | "guess"; hollowOnly?: boolean };
+type Resin = { name: string; brand: string; kind: string; rows: Row[]; colours: Colour[] };
+
+const HEX: Record<string, string> = {
+  grey: "#8C9196", gray: "#8C9196", "space grey": "#5B6166", "ceramic grey": "#A9ADAE", "easy grey": "#9A9FA3", "dark grey": "#55595D", "metal grey": "#7B8085", "navy grey": "#4A5666", "sonic grey": "#6F757A", "lava grey": "#6B6766", "tough grey": "#74797D", "snow-gray": "#D5D8DA", "model gray": "#9DA2A5",
+  black: "#1C1E20", "smoky black": "#2C2E31", "obsidian black": "#141517", "lava black": "#1F1D1D", "rapid black": "#17181A", graphite: "#3A3D40", smoke: "#6E7073", white: "#F4F4F1", "ultra white": "#FAFAF8", "mecha white": "#EDEDEA", "snowman white": "#F7F8F8", "white smoke": "#EDEDEB", creamy: "#F1E6CF", ivory: "#F2EAD3", vanilla: "#F0E3BE", beige: "#DEC9A6",
+  clear: "#DDE7EA", translucent: "#DDE7EA", "ultra clear": "#E3ECEF", "high clear": "#E3ECEF", "clear v2": "#DDE7EA", "clear blue": "#5FA9DD", "clear green": "#6CC08B", "clear red": "#DD5A5A", red: "#C8312E", "santa red": "#C21F2B", maroon: "#6E1F2B", "red clay": "#B2573D", "red-clay": "#B2573D", orange: "#EE7B22", pumpkin: "#E8772E", peach: "#F6B493",
+  yellow: "#F2C51D", lemon: "#F3E03B", lime: "#A9D13C", green: "#3E9A56", "elf green": "#2B8A57", "mint green": "#9BDCBB", "emerald blue": "#1E8C98", blue: "#2F6FC4", "true blue": "#2456B8", "royal blu": "#274FB0", "slate blue": "#6A6FC9", "medium slate blue": "#7B68EE", violet: "#7A4FB5", purple: "#6E43A6", orchid: "#C46BC4", "glow in dark": "#D6EBC1",
+};
+const hexOf = (name: string) => HEX[name.toLowerCase().replace(/^neon-/, "").trim()];
+const COMMON: Colour[] = ["Grey", "White", "Black", "Clear", "Beige", "Red", "Blue", "Green", "Yellow"].map((n) => [n, hexOf(n)]);
+/** The colours named with an exposure, or in the resin's own name. */
+function coloursIn(name: string, listed: string[] = []): Colour[] {
+  const inside = [...(/\(([^)]+)\)/.exec(name)?.[1] ?? "").split(/[/,]/), ...listed].map((x) => x.trim()).filter((x) => hexOf(x));
+  if (inside.length) return [...new Set(inside)].map((n) => [n, hexOf(n)]);
+  const word = Object.keys(HEX).sort((a, b) => b.length - a.length).find((w) => new RegExp(`[ -]${w}$`, "i").test(name));
+  return word ? [[word[0].toUpperCase() + word.slice(1), HEX[word]]] : COMMON;
+}
+
+const table = known as unknown as { date: string; sources: string[]; resins: [name: string, brand: string, kind: string, colours?: string[]][]; printers: Record<string, [resin: number, rows: number[][]][]> };
+const QUALITY = ["maker", "profile", "third party"] as const;
+const USUAL_BOTTOM = 5;
+/** Printers with a colour screen, which lets through about a quarter of the light. Resins on the same screens in the table (Elegoo Mars, Creality LD-002R, Phrozen Shuffle) take 8 to 12 s, and Anycubic gives 9 s and 60 s for the Photon S. */
+const COLOUR_SCREEN = /^(Anet N[47]|Anycubic Photon( S| X| Zero)?|EPAX (X1|X10|X156 4K Color)|Elegoo Mars C|FlashForge Explorer MAX|Kelant S400|Longer Orange (10|30|120)|Nova3D (Elfin2?|Bene4)|Peopoly Phenom( L)?|Phrozen Shuffle 16|QIDI (S-Box|Shadow5\.5|Shadow6\.0 Pro)|Voxelab Polaris 5\.5|Wanhao D[78]|Zortrax Inkspire)$/;
+/** Exposure against that for 0.05 mm layers: the middle of what the table gives for one resin on one printer (39 pairs at 0.03 mm, 350 at 0.1 mm). */
+const THIN = 0.85, THICK = 1.3;
+const middle = (n: number[]) => [...n].sort((a, b) => a - b)[Math.floor(n.length / 2)];
+const lists = new Map<string, Resin[]>();
+function resinsOf(p: ResinPrinter): Resin[] {
+  const cached = lists.get(p.preset);
+  if (cached) return cached;
+  const usual = p.brand === "Prusa" ? 10 : USUAL_BOTTOM, inside = (v: number, low: number, high: number) => Math.min(high, Math.max(low, Math.round(v * 100) / 100));
+  const found = (table.printers[p.preset] ?? []).map(([i, rows]): Resin => {
+    const [name, brand, kind, colours] = table.resins[i];
+    return { name, brand, kind, colours: coloursIn(name, colours), rows: rows.map(([layer, exposure, bottomExposure, bottomLayers, source, low = exposure, high = exposure, quality = 0, hollow = 0]) => ({ layer, exposure, bottomExposure, bottomLayers: bottomLayers || usual, range: [low, high], source: table.sources[source], quality: QUALITY[quality], ...(hollow ? { hollowOnly: true } : {}) })) };
+  });
+  // Any other bottle: the middle of what is published for this printer, to be checked with a test print.
+  const at = (layer: number, k: "exposure" | "bottomExposure") => { const v = found.filter((r) => /standard|abs-like/.test(r.kind)).flatMap((r) => r.rows.filter((x) => x.layer === layer).map((x) => x[k])); return v.length ? middle(v) : undefined; };
+  const colour = COLOUR_SCREEN.test(p.preset), base = at(0.05, "exposure") ?? (colour ? 8 : 2.5), bottom = at(0.05, "bottomExposure") ?? (colour ? 60 : 30);
+  const guess = (layer: number, times: number): Row => { const e = inside(base * times, p.minExposure, p.maxExposure); return { layer, exposure: e, bottomExposure: inside(bottom, p.minBottomExposure, p.maxBottomExposure), bottomLayers: usual, range: [e, e], quality: "guess" }; };
+  const all = [...found, { name: "Other resin", brand: "Other", kind: "standard", colours: COMMON, rows: [guess(0.03, THIN), guess(0.05, 1), guess(0.1, THICK)] }];
+  lists.set(p.preset, all);
+  return all;
+}
+
+// ---- How the plate moves, where the printer's maker gives other figures than UVtools' profile. mm, mm/min and seconds.
+
+const PHROZEN = "https://phrozen3d.com/en/pages/resin-", ANYCUBIC = "https://store.anycubic.com/blogs/news/resin-settings-for-anycubic-3d-printers", CREALITY = "https://store.creality.com/au/blogs/all/creality-resin-3d-printers-settings";
+type Moves = { printer: RegExp; source: string; /** faster than the profile, so only for resins the figures were given for */ own?: true; kinds?: RegExp; move: Record<string, number> };
+const lift = (height: number, speed: number, rest?: number) => ({ LiftHeight: height, LiftSpeed: speed, ...(rest === undefined ? {} : { WaitTimeBeforeCure: rest }) });
+const MOVES: Moves[] = [
+  { printer: /^Phrozen Sonic /, source: `${PHROZEN}sonic-mighty-8k`, move: { TransitionLayerCount: 6 } },
+  { printer: /^Phrozen Sonic Mega 8K$/, source: `${PHROZEN}mega-8k`, move: { ...lift(7, 45, 4), BottomLiftHeight: 8, BottomLiftSpeed: 45, BottomWaitTimeBeforeCure: 4, RetractSpeed: 150 } },
+  { printer: /^Phrozen Sonic Mighty 8K$/, source: `${PHROZEN}sonic-mighty-8k`, move: { ...lift(8, 60), BottomLiftHeight: 8, BottomLiftSpeed: 60, RetractSpeed: 150 } },
+  { printer: /^Phrozen Sonic Mini 8K S$/, source: `${PHROZEN}sonic-mini-8k-s`, move: { ...lift(6, 60, 3), RetractSpeed: 150 } },
+  { printer: /^Anycubic Photon Mono M(7|7 Pro|7 Max|5|5s|5s Pro)$/, source: ANYCUBIC, own: true, move: { ...lift(8, 360, 0.5), RetractSpeed: 360 } },
+  { printer: /^Anycubic Photon P1( Max)?$/, source: ANYCUBIC, own: true, move: { ...lift(5, 180, 2), RetractSpeed: 180 } },
+  { printer: /^Anycubic Photon Mono 4 Ultra$/, source: ANYCUBIC, own: true, move: { ...lift(5, 480, 1), RetractSpeed: 480 } },
+  { printer: /^Anycubic Photon Mono 4$/, source: ANYCUBIC, own: true, move: { ...lift(6, 240), RetractSpeed: 240 } },
+  { printer: /^Anycubic Photon M3 Max$/, source: ANYCUBIC, move: lift(10, 120) },
+  { printer: /^Creality Halot (One CL-60|Sky CL-89|Lite CL-89L)$/, source: CREALITY, own: true, move: lift(7, 300, 2) },
+  { printer: /^Creality Halot One (Plus CL-79|Pro CL-70)$/, source: CREALITY, own: true, move: lift(7, 180, 1) },
+  { printer: /^Creality Halot Max CL-133$/, source: CREALITY, move: lift(7, 60, 1) },
+  { printer: /^Creality LD-006$/, source: CREALITY, move: lift(5, 60) },
+  { printer: /^Creality Halot (One CL-60|Sky CL-89|Lite CL-89L|One Plus CL-79|One Pro CL-70|Max CL-133)$/, source: CREALITY, kinds: /^castable$/, move: { ...lift(7, 60, 5), BottomLiftSpeed: 60 } },
+  { printer: /^Creality LD-006$/, source: CREALITY, kinds: /^castable$/, move: { LiftSpeed: 50, BottomLiftSpeed: 50 } },
+];
+/** Soft resins peel badly at speed, so they keep the slower profile. */
+const movesOf = (p: ResinPrinter, r: Resin): Record<string, number> => Object.assign({}, ...MOVES.filter((m) => m.printer.test(p.preset) && (!m.own || r.brand === p.brand && r.kind !== "flexible") && (!m.kinds || m.kinds.test(r.kind))).map((m) => m.move));
+
+/** What makes a published figure doubtful, to be read before printing. */
+function doubt(p: ResinPrinter, r: Resin, row: Row): string | undefined {
+  if (row.bottomExposure < row.exposure) return `The source gives the bottom layers less light (${row.bottomExposure} s) than the rest (${row.exposure} s), which may be a slip. Check it before printing.`;
+  if (p.preset === "Anycubic Photon P1 Max" && r.brand === "Anycubic") return "Anycubic's own pages differ for this printer, and its store gives shorter times. Print an exposure test first.";
+  return undefined;
+}
+
+// ---- Settings
+
+const num = (key: string, label: string, unit: string | undefined, min: number, max: number, more?: true): Field => ({ key, label, unit, type: "number", min, max, ...(more ? { more } : {}) });
+const flag = (key: string, label: string, more?: true): Field => ({ key, label, type: "bool", ...(more ? { more } : {}) });
+/** Values UVtools writes into the printer's file, rather than settings of the slicer. */
+const isMotion = (key: string) => /^[A-Z]/.test(key);
+const RESIN_KEYS = ["exposure_time", "initial_exposure_time", "faded_layers", "TransitionLayerCount"];
+
+function resinTabs(p: ResinPrinter): Tab[] {
+  const moves = p.brand !== "Prusa", lifts = moves && !p.tilt;
+  return [
+    { title: "Screen", kind: "process", groups: [
+      { title: "Edges", fields: [num("gamma_correction", "Smooth edges, 0 to 1", undefined, 0, 1), num("absolute_correction", "Outline offset", "mm", -0.3, 0.3, true)] },
+      ...(moves ? [{ title: "Waiting", fields: [num("WaitTimeBeforeCure", "Before light", "s", 0, 10), num("WaitTimeAfterCure", "After light", "s", 0, 5, true), num("WaitTimeAfterLift", "After lift", "s", 0, 5, true), num("BottomWaitTimeBeforeCure", "Before light, bottom layers", "s", 0, 30, true)] }] : []),
+      ...(lifts ? [{ title: "Lift", fields: [num("LiftHeight", "Height", "mm", 3, 15), num("LiftSpeed", "Speed", "mm/min", 20, 600), num("RetractSpeed", "Return speed", "mm/min", 20, 600, true), num("BottomLiftHeight", "Height, bottom layers", "mm", 3, 15, true), num("BottomLiftSpeed", "Speed, bottom layers", "mm/min", 20, 200, true)] }] : []),
+      ...(moves ? [{ title: "Light", fields: [num("LightPWM", "Power, 0 to 255", undefined, 1, 255, true)] }] : []),
+    ] },
+    { title: "Exposure", kind: "filament", groups: [
+      { title: "Exposure", fields: [num("exposure_time", "Each layer", "s", p.minExposure, Math.min(60, p.maxExposure))] },
+      { title: "Bottom layers", fields: [num("initial_exposure_time", "Exposure", "s", p.minBottomExposure, Math.min(120, p.maxBottomExposure)), num("faded_layers", "How many", undefined, 3, 20), ...(moves ? [num("TransitionLayerCount", "Layers to fade to normal", undefined, 0, 20)] : [])] },
+    ] },
+    { title: "Supports", kind: "process", groups: [
+      { title: "Supports", fields: [flag("supports_enable", "Supports"), { key: "support_points_density_relative", label: "Amount", unit: "%", type: "percent", min: 50, max: 300 }, { key: "support_tree_type", label: "Style", type: "enum", options: ["default", "branching"] }, flag("support_buildplate_only", "On the plate only", true), num("support_critical_angle", "Support below", "°", 0, 90, true)] },
+      { title: "Size", fields: [num("support_head_front_diameter", "Tip", "mm", 0.2, 1.2), num("support_head_penetration", "Tip depth", "mm", 0.1, 0.8), num("support_pillar_diameter", "Post", "mm", 0.5, 3), num("support_head_width", "Tip length", "mm", 1, 4, true), num("support_object_elevation", "Part above the plate", "mm", 5, 20, true)] },
+    ] },
+    { title: "Pad", kind: "process", groups: [{ title: "Pad", fields: [flag("pad_enable", "Pad"), num("pad_wall_thickness", "Thickness", "mm", 0.1, 3), num("pad_brim_size", "Edge", "mm", 0, 10), flag("pad_around_object", "Around the part", true)] }] },
+    { title: "Hollow", kind: "process", groups: [{ title: "Hollow", fields: [flag("hollowing_enable", "Hollow the part"), flag("drain_holes", "Make drain holes"), num("hollowing_min_thickness", "Wall", "mm", 1, 10), num("hollowing_closing_distance", "Fill narrow spaces", "mm", 0, 10, true), num("hollowing_quality", "Accuracy, 0 to 1", undefined, 0, 1, true)] }] },
+    { title: "Fit", kind: "process", groups: [{ title: "Fit", fields: [num("elefant_foot_compensation", "First layer shrink", "mm", 0, 0.5), num("zcorrection_layers", "Light bleed correction", "layers", 0, 10, true)] }] },
+  ];
+}
+
+// ---- Presets
+
+type Recipe = Pick<Look, "name" | "goodFor" | "tradeOff" | "avoid"> & { extra?: true; alone?: true; layer?: number; kinds?: RegExp; needs?: string; rules: Rules };
+const HELD = { supports_enable: "1", support_tree_type: "default" };
+const RECIPES: Recipe[] = [
+  { name: "Tabletop Mini", goodFor: "28 to 32 mm figures with small support marks", tradeOff: "Faint layer lines can show up close. Lean figures back 10 to 15°", avoid: "Heavy models or wide flat areas", layer: 0.05,
+    rules: { ...HELD, support_head_front_diameter: "0.4", support_head_penetration: "0.2", support_head_width: "3", support_pillar_diameter: "1", support_points_density_relative: "100", support_object_elevation: ">5" } },
+  { name: "Display Detail", goodFor: "Busts and hero figures seen up close", tradeOff: "About 1.7 times as many layers, so a much longer print", avoid: "Heavy parts", layer: 0.03,
+    rules: { ...HELD, support_head_front_diameter: "0.3", support_head_penetration: "0.15", support_head_width: "3", support_pillar_diameter: "1", support_points_density_relative: "120", support_object_elevation: ">5", faded_layers: ">6" } },
+  { name: "Hollow Figure", goodFor: "Busts and statues of 50 to 100 mm that would waste resin if solid", tradeOff: "Leaves two small holes to plug, needs washing inside, and the shell is weaker", avoid: "Small or thin models", layer: 0.05,
+    rules: { ...HELD, hollowing_enable: "1", drain_holes: "1", hollowing_min_thickness: "2", hollowing_quality: "0.7", hollowing_closing_distance: "2", support_head_front_diameter: "0.5", support_head_penetration: "0.3", support_head_width: "3", support_object_elevation: ">5" } },
+  { name: "Big Statue", goodFor: "Helmets, props and statues over 100 mm", tradeOff: "Heavier support marks, two holes to plug, and washing inside", avoid: "Parts where holes can't be hidden", layer: 0.05,
+    rules: { ...HELD, hollowing_enable: "1", drain_holes: "1", hollowing_min_thickness: "3", hollowing_closing_distance: "2", support_head_front_diameter: "0.8", support_head_penetration: "0.4", support_head_width: "3", support_pillar_diameter: "1.5", support_object_elevation: ">5" } },
+  { name: "Strong Hold", goodFor: "Brackets and heavy or tall parts that fall off light supports", tradeOff: "Bigger marks to sand, and more resin because the part stays solid", avoid: "Figures with fine faces or hands", layer: 0.05, kinds: /^(tough|abs-like|standard|high-speed|plant-based|water-wash|clear|other)$/, needs: "a rigid resin",
+    rules: { ...HELD, support_head_front_diameter: "0.8", support_head_penetration: "0.4", support_head_width: "3", support_pillar_diameter: "1.5", support_object_elevation: ">5", hollowing_enable: "0" } },
+  { name: "Resin Draft", goodFor: "Quick size and fit checks", tradeOff: "Visible steps on curves and larger support marks", avoid: "Figures and jewellery", layer: 0.1, kinds: /^(?!flexible|castable|dental)/, needs: "a rigid resin",
+    rules: { ...HELD, support_head_front_diameter: "0.6", support_head_penetration: "0.6", support_head_width: "3", support_pillar_diameter: "1.3", support_object_elevation: ">5" } },
+  { name: "Flexible Parts", goodFor: "Gaskets, grips, tyres and stamps", tradeOff: "Large support marks", avoid: "Anything that has to stay stiff", kinds: /^flexible$/, needs: "a flexible resin",
+    rules: { ...HELD, hollowing_enable: "0", support_head_front_diameter: "1.2", support_head_penetration: "0.5", support_head_width: "3", support_pillar_diameter: "1.5", support_points_density_relative: "150", support_object_elevation: ">6" } },
+  { name: "Jewellery Casting", goodFor: "Rings and small pieces to be cast in metal", tradeOff: "Needs careful washing and a full cure", avoid: "Walls thinner than 0.5 or thicker than 5 mm", layer: 0.05, kinds: /^castable$/, needs: "a castable resin",
+    rules: { ...HELD, support_head_front_diameter: "0.4", hollowing_enable: "0" } },
+  { name: "Dental Model", goodFor: "Study models and arches printed flat on the plate", tradeOff: "The base can grow slightly", avoid: "Removable dies, or anything worn in the mouth", layer: 0.05, kinds: /^dental$/, needs: "a dental model resin",
+    rules: { supports_enable: "0", pad_enable: "0", hollowing_enable: "0", elefant_foot_compensation: ">0.15" } },
+  { name: "Exposure Test", goodFor: "Test pieces for a new resin or layer height", tradeOff: "Closed gaps mean less exposure is needed, missing details mean more", avoid: "Real parts", alone: true,
+    rules: { supports_enable: "0", pad_enable: "0", hollowing_enable: "0" } },
+  { name: "Flat on Plate", extra: true, goodFor: "Bases, tiles, coins and terrain with one flat side", tradeOff: "The base spreads slightly and is harder to pry off", avoid: "Parts without a flat side",
+    rules: { supports_enable: "0", pad_enable: "0", hollowing_enable: "0", elefant_foot_compensation: ">0.15" } },
+];
+const heightName = (n: number) => `${n} mm`;
+
+function resinLooks(p: ResinPrinter, mine: Resin, layer: number): Look[] {
+  const all = resinsOf(p).filter((r) => r.brand !== "Other"), near = [...all.filter((r) => r.brand === mine.brand), ...all.filter((r) => r.brand === p.brand), ...all, ...resinsOf(p).filter((r) => r.brand === "Other")];
+  const suits = (r: Recipe, x: Resin) => !r.kinds || r.kinds.test(x.kind), has = (r: Recipe, x: Resin) => !r.layer || x.rows.some((y) => y.layer === r.layer && !y.hollowOnly);
+  return RECIPES.map((r) => {
+    const { name, goodFor, tradeOff, avoid, rules } = r, split = (own: boolean) => Object.fromEntries(Object.entries(rules).filter(([k]) => RESIN_KEYS.includes(k) === own));
+    const out: Look = { id: name.toLowerCase().replaceAll(" ", "-"), name, goodFor, tradeOff, avoid, extra: !!r.extra, alone: !!r.alone, process: split(false), filament: [split(true)], ...(r.layer && r.layer !== layer ? { at: heightName(r.layer) } : {}) };
+    if (suits(r, mine) && has(r, mine)) return out;
+    const other = near.find((x) => (suits(r, mine) ? x.kind === mine.kind : true) && suits(r, x) && has(r, x)) ?? near.find((x) => suits(r, x) && has(r, x));
+    return { ...out, no: suits(r, mine) ? `Needs a resin with an exposure time for ${r.layer} mm layers` : `Needs ${r.needs}`, ...(other ? { fix: { slots: [0], filament: other.name } } : {}) };
+  });
+}
+
+// ---- State, slicing and cost
+
+export const isResin = (printer?: string) => !!printer && resinPrinters().some((p) => p.preset === printer);
+const printerOf = (preset: string) => resinPrinters().find((p) => p.preset === preset)!;
+export const resinRoom = (preset: string) => { const [w, d, h] = printerOf(preset).size; return [w - 7, d - 7, h - 12]; };
+/** Brands with resin printers, those with exposure times first. */
+export function resinBrands(): { name: string; printers: string[] }[] {
+  const by = new Map<string, string[]>();
+  for (const p of resinPrinters()) by.set(p.brand, [...by.get(p.brand) ?? [], p.preset]);
+  const rank = (list: string[]) => list.some((p) => table.printers[p]) ? 0 : 1;
+  return [...by].map(([name, printers]) => ({ name, printers: printers.sort((a, b) => a.localeCompare(b, "en", { numeric: true })) })).sort((a, b) => rank(a.printers) - rank(b.printers) || a.name.localeCompare(b.name));
+}
+
+const looksLike = (a: string, b: string) => { const w = b.toLowerCase().split(/[ -]+/); return a.toLowerCase().split(/[ -]+/).filter((x) => w.includes(x)).length; };
+const heightIn = (process?: string | number) => parseFloat(String(process ?? "")) || undefined;
+function choose(p: ResinPrinter, name?: string, process?: string | number): { resin: Resin; row: Row } {
+  const all = resinsOf(p), own = all.filter((r) => r.brand === p.brand && r.kind === "standard"), was = table.resins.find((r) => r[0] === name);
+  const resin = all.find((r) => r.name === name)
+    // The same maker and kind on another printer, or else the printer maker's own standard resin.
+    ?? (was && all.filter((r) => r.brand === was[1] && r.kind === was[2]).sort((a, b) => looksLike(b.name, was[0]) - looksLike(a.name, was[0]))[0])
+    ?? (was && all.find((r) => r.kind === was[2])) ?? own.find((r) => /^\S+ Standard Resin/.test(r.name)) ?? own.find((r) => /standard/i.test(r.name)) ?? own[0] ?? all.find((r) => r.kind === "standard")!;
+  const want = heightIn(process) ?? 0.05, row = [...resin.rows].sort((a, b) => Math.abs(a.layer - want) - Math.abs(b.layer - want))[0];
+  return { resin, row };
+}
+const valuesFor = (p: ResinPrinter, resin: Resin, row: Row): Record<string, string> => ({
+  ...Object.fromEntries(Object.entries(resinDefaults(p.preset, row.layer)).map(([k, v]) => [k, v.replace(/%$/, "")])), support_tree_type: "default", drain_holes: "0", ...(p.brand === "Prusa" ? {} : { TransitionLayerCount: "0" }), ...p.notes, ...Object.fromEntries(Object.entries(movesOf(p, resin)).map(([k, v]) => [k, String(v)])),
+  layer_height: String(row.layer), exposure_time: String(row.exposure), initial_exposure_time: String(row.bottomExposure), faded_layers: String(row.bottomLayers),
+});
+
+export function resinState(q: { printer: string; process?: string; filaments?: string[] }) {
+  const p = printerOf(q.printer), [asked] = q.filaments ?? [], { resin, row } = choose(p, asked, q.process), kind = KINDS[resin.kind], all = resinsOf(p);
+  const by = new Map<string, string[]>();
+  for (const r of all) by.set(r.brand, [...by.get(r.brand) ?? [], r.name]);
+  const rank = (n: string) => n === p.brand ? 0 : n === "Other" ? 2 : 1;
+  const swapped = asked && asked !== resin.name && table.resins.some((r) => r[0] === asked);
+  return {
+    tech: "resin" as const, printer: p.preset, process: heightName(row.layer), filament: resin.name, bedType: "", slots: 1, nozzles: [], room: resinRoom(p.preset), layer: [0.01, 0.2],
+    screen: { pixels: p.pixels, pixel: p.pixel, size: p.size, format: p.format, tilt: p.tilt },
+    usual: { ...usualCosts(p), failurePercent: failPercent(resin.kind, "resin"), wastePercent: wastePercent(resin.kind, "resin") }, swaps: swapped ? [{ from: asked, to: resin.name }] : [],
+    rolls: [{ preset: resin.name, type: kind.label, values: valuesFor(p, resin, row), range: row.range, hardened: false, colours: resin.colours, resin: { source: row.source, quality: row.quality, hollowOnly: !!row.hollowOnly, wash: kind.wash, cure: kind.cure, note: [doubt(p, resin, row), kind.note].filter(Boolean).join(" ") || undefined, perKg: priceOf(resin.name, resin.kind).perKg }, price: priceOf(resin.name, resin.kind) }],
+    processes: [...new Set(resin.rows.map((r) => heightName(r.layer)))], filaments: all.map((r) => r.name),
+    makers: [...by].map(([name, filaments]) => ({ name, filaments })).sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name)),
+    beds: [], tabs: resinTabs(p), looks: resinLooks(p, resin, row.layer), bed: { area: [[0, 0], [p.size[0], 0], [p.size[0], p.size[1]], [0, p.size[1]]], height: p.size[2] },
+  };
+}
+
+/** Wear and power by the size of the plate: about 7, 10 and 13 inch screens. */
+const CLASSES = [{ upTo: 170, watts: 45, wear: 0.08, screen: 70, film: 6 }, { upTo: 240, watts: 60, wear: 0.13, screen: 130, film: 12 }, { upTo: Infinity, watts: 100, wear: 0.25, screen: 200, film: 20 }];
+const SCREEN_HOURS = 2000, FILM_LAYERS = 30_000;
+/** What the cost uses for a printer where the person has given no price, in USD. */
+const usualCosts = (p: ResinPrinter) => { const x = CLASSES.find((c) => p.size[0] <= c.upTo)!; return { resinWatts: x.watts, resinMachinePerHour: x.wear, alcoholPerLitre: 8, disposablesPerPrint: 0.42, filmPrice: x.film, screenPrice: x.screen }; };
+/** One litre of alcohol washes about a litre of resin, and no print takes less than 50 ml. */
+export function resinCost(r: { printer: string; name: string; ml: number; density: number; seconds: number; layers: number; copies: number; watts?: number }, c: CostConfig): Cost {
+  const p = printerOf(r.printer), usual = { ...usualCosts(p), ...Object.fromEntries(Object.entries(c).filter(([, v]) => v !== undefined)) } as ReturnType<typeof usualCosts> & CostConfig, of = resinsOf(p).find((x) => x.name === r.name)?.kind ?? "standard", kind = KINDS[of], hours = r.seconds / 3600;
+  const priced = priceOf(r.name, of), perKg = ownPrice(r.name, c) ?? priced.perKg, grams = r.ml * r.density, material = grams / 1000 * perKg;
+  // Even a tiny print leaves a film of resin on the plate, in the filter and in the wash.
+  const lost = Math.max(5 * r.density, grams * (c.wastePercent ?? wastePercent(of, "resin")) / 100), waste = lost / 1000 * perKg;
+  const ipa = /water/.test(kind.wash) ? 0 : Math.max(50, r.ml), wash = ipa / 1000 * usual.alcoholPerLitre + usual.disposablesPerPrint, film = usual.filmPrice * r.layers / FILM_LAYERS, screen = usual.screenPrice * hours / SCREEN_HOURS, wear = usual.resinMachinePerHour * hours;
+  const watts = r.watts ?? usual.resinWatts, lamp = 40 / 6, electricity = (watts * hours + lamp) / 1000 * c.electricityPerKwh, machine = film + screen + wear;
+  const s = settle([["Resin", material], ["Wastage", waste], ["Washing and gloves", wash], ["Electricity", electricity], ["Film and screen", film + screen], ["Machine wear", wear]], c.failurePercent ?? failPercent(of, "resin"), r.copies, c);
+  return {
+    currency: c.currency, material: round(material), waste: round(waste), electricity: round(electricity), machine: round(machine), ...s,
+    used: { ...s.used, filaments: [{ preset: r.name, grams: Math.round(grams * 100) / 100, perKg }], hours, watts, electricityPerKwh: c.electricityPerKwh, machinePerHour: usual.resinMachinePerHour, wash: round(wash), wasteGrams: Math.round(lost * 100) / 100, wastePercent: Math.round(lost / (grams || 1) * 1000) / 10,
+      resin: { layers: r.layers, lamp, alcohol: ipa, perLitre: usual.alcoholPerLitre, disposables: usual.disposablesPerPrint, film: usual.filmPrice, filmLayers: FILM_LAYERS, screen: usual.screenPrice, screenHours: SCREEN_HOURS } },
+    assumptions: [priceNote(r.name, perKg, c, priced.from), `${watts} W average power, ${round(c.electricityPerKwh)} ${c.currency} per kWh`],
+  };
+}
+/** What a resin costs per kg: its own price, or the usual one for its kind. */
+const priceOf = (name: string, kind: string): Priced => resinPrice(name, kind) ?? { perKg: KINDS[kind as keyof typeof KINDS].perKg, from: "kind" };
+
+export type ResinJob = SliceResult & { resin: { ml: number; supportMl?: number; height: number; format: string; checked: boolean } };
+/** Slices like any other job, so the rest of the app can open, show and price it. */
+export async function resinJob(req: SliceRequest, id: string): Promise<ResinJob> {
+  const p = printerOf(req.printer), given = req.filaments?.[0], asked = given?.preset ?? req.filament;
+  const own = Object.fromEntries(Object.entries({ ...req.overrides, ...given?.overrides }).map(([k, v]) => [k, String(v)]));
+  const height = heightIn(own.layer_height ?? req.process), { resin, row } = choose(p, asked, height), kind = KINDS[resin.kind];
+  if ((req.filaments?.length ?? 1) > 1) throw new Error("A resin printer prints one resin at a time.");
+  if (req.orient === "auto") throw new Error("The slicer can't choose the side for resin prints. Turn the part yourself, usually about 45°.");
+  const process = Object.fromEntries(Object.entries(own).filter(([k]) => !RESIN_KEYS.includes(k))), material = Object.fromEntries(Object.entries(own).filter(([k]) => RESIN_KEYS.includes(k)));
+  const r = await sliceResin({
+    model: req.model, printer: p.preset, ...(process.drain_holes === "1" ? { holes: "auto" as const } : {}), layerHeight: row.layer, copies: req.copies, scale: req.scale, rotate: req.rotate, extras: req.extras, places: req.places,
+    material: { name: resin.name, kind: resin.kind, exposure: Number(material.exposure_time ?? row.exposure), bottomExposure: Number(material.initial_exposure_time ?? row.bottomExposure), bottomLayers: Number(material.faded_layers ?? row.bottomLayers), density: kind.density },
+    settings: Object.fromEntries(Object.entries(process).filter(([k]) => !isMotion(k) && k !== "layer_height" && k !== "drain_holes")), motion: { ...movesOf(p, resin), ...Object.fromEntries(Object.entries(own).filter(([k]) => isMotion(k)).map(([k, v]) => [k, Number(v)])) },
+  }, id);
+  const light = r.material, warnings = [
+    ...(asked && asked !== resin.name ? [`There is no exposure time for ${asked} on this printer, so the one for ${resin.name} was used. Choose "Other resin" and set the time from the bottle instead.`] : []),
+    ...(height && Math.abs(height - row.layer) > 0.001 ? [`There is no exposure time for ${heightName(height)} layers with ${resin.name}, so it was sliced at ${heightName(row.layer)}.`] : []),
+    ...(light.bottomExposure < light.exposure ? [`The bottom layers get less light (${light.bottomExposure} s) than the rest (${light.exposure} s), so the print may not hold on to the plate. Check the time with the resin's maker first.`] : []),
+    ...(p.preset === "Creality Halot X1" ? ["It isn't confirmed that this printer's files come out the right way round. Print something small with lettering first."] : []),
+    ...r.warnings, ...(row.quality === "guess" && !material.exposure_time ? [`${table.printers[p.preset] ? "The exposure time is a usual one for this printer, not one for your resin." : "No exposure times are known for this printer, so this one is a rough guess."} Check the bottle and print an exposure test first.`] : []), ...(row.hollowOnly ? ["These exposure times are for hollow models only, with walls over 2 mm."] : [])];
+  const job: ResinJob = {
+    id, model: r.model, printer: r.printer, process: heightName(r.layerHeight), filament: resin.name, bedType: "", bedTemperature: 0, overrides: process, copies: r.copies, orient: "keep", scale: r.scale, rotate: r.rotate,
+    filaments: [{ preset: resin.name, material: kind.label, color: given?.color ?? resin.colours[0][1], overrides: material, grams: r.grams, wasteGrams: 0 } as unknown as SliceResult["filaments"][number]],
+    changes: 0, bodyFilaments: [], bands: [], extras: r.extras, ...(r.places ? { places: r.places } : {}), nozzle: 0, seconds: r.seconds, grams: r.grams, wasteGrams: 0, metres: 0, layers: r.layers, features: [], warnings,
+    cost: resinCost({ printer: p.preset, name: resin.name, ml: r.ml, density: kind.density, seconds: r.seconds, layers: r.layers, copies: r.copies, watts: loadConfig().printers.find((x) => x.preset === p.preset)?.averageWatts }, loadConfig().costs), gcode: r.file, project: r.file,
+    resin: { ml: r.ml, ...(r.supportMl === undefined ? {} : { supportMl: r.supportMl }), height: r.height, format: r.format, checked: r.checked },
+  };
+  keepJob(job);
+  return job;
+}
+export const keepJob = (job: ResinJob) => writeFileSync(join(dataDir(), "jobs", job.id, "slicebridge.json"), JSON.stringify(job));
+export type { ResinResult };

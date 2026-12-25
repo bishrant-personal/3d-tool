@@ -1,0 +1,12 @@
+{
+  "name": "Flexi Gecko",
+  "about": "A bendy gecko that comes off the plate already jointed, as a desk toy.",
+  "parts": [{ "file": "flexi-gecko.stl", "name": "Gecko", "copies": 1 }],
+  "material": "PLA",
+  "settings": { "layer_height": "0.2", "wall_loops": "3", "sparse_infill_density": "15%", "brim_type": "no_brim", "enable_support": "0" },
+  "supports": false,
+  "needs": [],
+  "assembly": ["Print it flat, as it lies, with no supports and no brim.", "Let the plate cool, then peel it off starting at the head.", "Hold two links next to each other and bend gently, one joint at a time, until each one lets go."],
+  "limits": "A toy, not for load. Each of the 13 joints turns 15 to 24 degrees to each side, flat on the table; it does not bend up and down. The gap between links is 0.41 mm, so a printer that over-extrudes can fuse a joint. The toes and the tail tip are thin, so it is not for small children who may bite pieces off. Only sliced and calculated, not printed yet.",
+  "sources": ["https://jlc3dp.com/blog/print-in-place-hinge", "https://blog.uavmodel.com/print-in-place-designs-clearance-tolerances-layer-adhesion-and-articulating-joints-2026-guide/"]
+}

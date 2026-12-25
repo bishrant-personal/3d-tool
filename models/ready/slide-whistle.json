@@ -1,0 +1,13 @@
+{
+  "category": "Music",
+  "name": "Slide Whistle",
+  "about": "A whistle with a sliding piston and note marks on the rod, worked out for one octave from C5 to C6.",
+  "parts": [{ "file": "slide-whistle-pipe.stl", "name": "Pipe", "copies": 1 }, { "file": "slide-whistle-block.stl", "name": "Mouthpiece block", "copies": 1 }, { "file": "slide-whistle-cap.stl", "name": "Cap (yellow)", "copies": 1 }, { "file": "slide-whistle-piston.stl", "name": "Piston", "copies": 1 }, { "file": "slide-whistle-rod.stl", "name": "Rod with ring (red)", "copies": 1 }],
+  "material": "PLA",
+  "settings": { "layer_height": "0.16", "wall_loops": "4", "brim_type": "outer_only", "brim_width": "6" },
+  "supports": false,
+  "needs": ["1 rubber O-ring, 11 mm inside and 2 mm thick", "A little silicone grease or lip balm", "Super glue", "Paper tape, if the cap sits loose"],
+  "assembly": ["Clean the window of the pipe. Its sharp edge must be straight and free of strings, because that is where the sound is made.", "Push the block into the mouthpiece with its flat side under the window, until it is level with the tip. A straight slot 1.2 mm high stays open for the breath. Try the sound first, then fix the block with one small drop of glue.", "Put the rod through the cap from the outside, then glue the piston on its end.", "Roll the O-ring into the groove of the piston, grease it lightly and slide the piston into the pipe.", "Push the cap 16 mm onto the pipe, with the letters facing the same way as the window.", "Tune it with a tuner app: set the rod so the line of the C near the piston is level with the outside of the cap, blow gently and move the cap in or out until the app shows C5. Now all marks fit. Pull out for low notes, push in for high notes."],
+  "limits": "The marks come from the formula for a closed pipe. The sound was not tested with a printed whistle, so expect to tune it with the cap, which can move about 5 mm each way. Marks near the ends can still be a little off, so use your ears. Low notes need a very soft breath, high notes about four times more pressure. Do not share it without cleaning, wash it in lukewarm water only, and do not leave it in a hot car. Small parts: not for children under 3 years.",
+  "sources": ["https://www.mmdigest.com/Tech/isingform.html", "https://www.chiffandfipple.com/t/open-source-3d-high-whistle-mouthpiece/98304", "https://www.chiffandfipple.com/t/whistlesmiths-really-having-a-hard-time-with-the-mouthpiece/149214"]
+}

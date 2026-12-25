@@ -82,9 +82,11 @@ export function flatten({ points, triangles }: Indexed): Float32Array {
   return out;
 }
 
+/** Slicers take an STL for text unless one of the 128 bytes after its 80 byte title is over 127, and whole-millimetre parts may have none there. A first normal of -0 always gives one. */
+export const markBinary = (stl: Buffer): Buffer => { if (stl.length > 84) stl.writeFloatLE(-0, 84); return stl; };
 export function toStl(p: Float32Array): Buffer {
   const n = p.length / 9, b = Buffer.alloc(84 + n * 50);
-  b.writeUInt32LE(n, 80);
+  b.writeUInt32LE(n, 80); markBinary(b);
   for (let t = 0, o = 84; t < n; t++, o += 50) for (let k = 0; k < 9; k++) b.writeFloatLE(p[t * 9 + k], o + 12 + k * 4);
   return b;
 }

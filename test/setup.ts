@@ -1,5 +1,5 @@
 // Shared by the end-to-end tests: the built server, stand-in printers, and two clients, one that can show the panel and ask the person, one that can do neither.
-import { mkdtempSync } from "node:fs";
+import { cpSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
@@ -16,6 +16,8 @@ export const call = async (c: Client, name: string, args: Record<string, unknown
 
 export async function setup() {
   const home = mkdtempSync(join(tmpdir(), "sb-home-")), prusa = await fakePrusa("prusa-pass"), bambu = await fakeBambu(SERIAL, "12345678");
+  // Presets already on this computer save downloading them again for every run.
+  if (process.env.TEST_PROFILES) cpSync(process.env.TEST_PROFILES, join(home, "profiles"), { recursive: true });
   /** What the person answers when the client asks, and what they were asked. */
   const person = { answer: "decline" as "accept" | "decline", asked: [] as string[] };
   async function start(capabilities: object, extra: Record<string, string> = {}) {

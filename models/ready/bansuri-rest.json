@@ -1,0 +1,13 @@
+{
+  "category": "Music",
+  "name": "Bansuri Hills",
+  "about": "A climbing wave that keeps four bansuri or other flutes ready on the table, each in its own valley.",
+  "parts": [{ "file": "bansuri-rest.stl", "name": "Rest", "copies": 1 }],
+  "material": "PLA",
+  "settings": { "wall_loops": "3" },
+  "supports": false,
+  "needs": ["4 stick-on rubber feet, about 8 mm wide (optional)", "Thin felt for the valleys, if your flutes are lacquered (optional)"],
+  "assembly": ["Print it on its side, the way the file lies.", "Stick the rubber feet under the base.", "Lay each flute with its middle over the rest. Put the longest and heaviest at the top, near the back."],
+  "limits": "For flutes from 18 to 34 mm thick, bass bansuri included. The rest is 120 mm wide, so the middle of the flute must lie on it. Calculated for a 740 mm flute of 150 g: a push down of about 0.3 N (30 g) at the very end tips the flute out of its valley, so keep it out of reach of small children and pets. Four flutes stay 85 mm or more from the tipping edges. Bamboo cracks in dry heat: keep it away from sun and heaters.",
+  "sources": ["https://www.auroville.com/bansuri.html", "https://punamflutes.com/shop/products/55/flutes_set_18_pieces_right_hand", "https://en.wikipedia.org/wiki/Bansuri"]
+}

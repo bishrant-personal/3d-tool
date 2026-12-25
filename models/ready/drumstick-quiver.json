@@ -1,0 +1,13 @@
+{
+  "category": "Music",
+  "name": "Drumstick Quiver",
+  "about": "Four stick wells with a slanted pan flute top, strapped to a hi-hat or cymbal stand.",
+  "parts": [{ "file": "drumstick-quiver.stl", "name": "Quiver", "copies": 1 }],
+  "material": "PETG",
+  "settings": { "wall_loops": "3", "sparse_infill_density": "15%" },
+  "supports": false,
+  "needs": ["2 hook-and-loop cable straps, 20 mm wide and at least 250 mm long", "A strip of thin rubber, about 80 x 30 mm, such as a piece of bicycle inner tube (optional)"],
+  "assembly": ["Print it standing up, the way the file lies.", "Thread one strap through each pair of slits at the back.", "Lay the groove against the tube of the stand, with the rubber in between if the tube is smooth.", "Pull both straps tight round the tube. Low on the stand is steadier.", "Drop the sticks in with the thick end down."],
+  "limits": "For round tubes from 19 to 32 mm. The wells are 19.5 mm wide and 76 to 102 mm deep, for two pairs of sticks up to 17 mm thick: 5A, 5B and 2B all fit, thick rods and mallet heads do not. Four sticks weigh about 0.25 kg, do not hang anything else on it. Vibration can loosen the straps, so pull them tight again now and then. Sizes were checked on the computer, not on a real stand.",
+  "sources": ["https://www.guitarcenter.com/faq/drumstick-sizes", "https://www.musiciansfriend.com/faq/drumstick-sizes", "https://hub.yamaha.com/drums/five-questions-to-ask-when-choosing-drum-hardware", "https://www.long-mcquade.com/151644/Drums/Hardware/Drum-Workshop/5500D-Heavy-Duty-3-Leg-Hi-Hat-Stand.htm"]
+}

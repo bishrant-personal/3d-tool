@@ -8,11 +8,12 @@ export type PrinterConfig = {
   id: string;
   /** Exact OrcaSlicer printer preset, e.g. "Bambu Lab P1S 0.4 nozzle". A job is only sent to a printer with the same preset. */
   preset: string;
-  connection: "prusalink" | "bambu-connect" | "bambu-lan";
+  connection: "prusalink" | "bambu-connect" | "bambu-lan" | "moonraker" | "octoprint" | "sdcp";
   host?: string;
   username?: string;
-  /** PrusaLink password or Bambu LAN access code. Never returned by a tool. */
+  /** PrusaLink password, Bambu LAN access code, or API key. Never returned by a tool. */
   secret?: string;
+  /** Serial number, or the number of a resin printer's network board. */
   serial?: string;
   /** SHA-256 of the printer's TLS certificate, recorded when the person adds the printer. */
   certFingerprint?: string;
@@ -22,33 +23,71 @@ export type PrinterConfig = {
 export type CostConfig = {
   currency: string;
   electricityPerKwh: number;
-  averageWatts: number;
+  /** Left out, each printer has its own figure. */
+  averageWatts?: number;
   machinePerHour: number;
   labourPerHour: number;
   labourMinutes: number;
-  failurePercent: number;
+  /** Left out, both go by the material. */
+  failurePercent?: number; wastePercent?: number;
   markupPercent: number;
+  /** No quote is lower than this. */
+  minimumQuote?: number;
   /** Price per kg by filament preset name; overrides the price in the profile. */
   filamentPerKg: Record<string, number>;
+  /** Resin printing. Left out, each has a usual figure for the size of the printer. */
+  alcoholPerLitre?: number; /** gloves, towel and filter */ disposablesPerPrint?: number; filmPrice?: number; screenPrice?: number; resinMachinePerHour?: number; resinWatts?: number;
+  /** What the panel shows amounts in, when prices are in USD. */
+  showIn?: "USD" | "NPR";
+  /** The person's own rate, instead of the published one. */
+  nprPerUsd?: number;
+  /** Prices given in rupees, by field, or "kg " and the preset. They stay as they are when the dollar moves. */
+  rupees?: Record<string, number>;
+  /** Which defaults the figures were saved with. */
+  since?: number;
 };
 
 export type Config = { printers: PrinterConfig[]; costs: CostConfig };
 
+/** Starting points, not market figures: Nepal's household tariff of about NRs 11, wear and upkeep of a mid-price printer, and half the cost on top to sell. */
 export const defaultCosts: CostConfig = {
-  currency: "USD", electricityPerKwh: 0.17, averageWatts: 120, machinePerHour: 0,
-  labourPerHour: 0, labourMinutes: 0, failurePercent: 0, markupPercent: 0, filamentPerKg: {},
+  currency: "USD", electricityPerKwh: 0.074, machinePerHour: 0.2, showIn: "NPR", since: 2,
+  labourPerHour: 0, labourMinutes: 0, markupPercent: 50, filamentPerKg: {},
 };
 
+/** Older versions saved their defaults with everything else. Those give way to the new ones. */
+const OLD: Partial<CostConfig> = { electricityPerKwh: 0.17, averageWatts: 120, failurePercent: 15 };
+const fresh = (c: Partial<CostConfig> = {}) => c.since ? c : Object.fromEntries(Object.entries(c).filter(([k, v]) => OLD[k as keyof CostConfig] !== v));
+
 const file = () => join(dataDir(), "config.json");
+
+/** The fields that are amounts of money. */
+export const MONEY = ["electricityPerKwh", "machinePerHour", "labourPerHour", "minimumQuote", "alcoholPerLitre", "disposablesPerPrint", "filmPrice", "screenPrice", "resinMachinePerHour"] as const;
+/** Rupees per dollar: the person's own, or the last one that was fetched. */
+export function lastRate(c: Partial<CostConfig>): number {
+  if (c.nprPerUsd) return c.nprPerUsd;
+  try { return Number(JSON.parse(readFileSync(join(dataDir(), "rate.json"), "utf8")).rate.nprPerUsd) || 0; } catch { return 0; }
+}
+/** Puts prices that were given in rupees in dollars, at today's rate. */
+function atRate(c: CostConfig): CostConfig {
+  const rate = c.rupees && lastRate(c);
+  if (!rate) return c;
+  const out = { ...c, filamentPerKg: { ...c.filamentPerKg } };
+  for (const [k, v] of Object.entries(c.rupees!)) if (k.startsWith("kg ")) out.filamentPerKg[k.slice(3)] = v / rate; else if ((MONEY as readonly string[]).includes(k)) out[k as typeof MONEY[number]] = v / rate;
+  return out;
+}
 
 export function loadConfig(): Config {
   let raw: Partial<Config> = {};
   try {
-    raw = JSON.parse(readFileSync(file(), "utf8"));
+    raw = JSON.parse(readFileSync(file(), "utf8").replace(/^\uFEFF/, ""));
+    if (!raw || typeof raw !== "object" || raw.printers && !Array.isArray(raw.printers)) throw new SyntaxError();
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw new Error(`Could not read ${file()}: ${(e as Error).message}`);
+    const code = (e as NodeJS.ErrnoException).code;
+    // The parser's own message quotes the file, passwords and all.
+    if (code !== "ENOENT") throw new Error(`Could not read ${file()}: ${code ?? "it is damaged. Correct it, or delete it and add your printers again"}`);
   }
-  return { printers: raw.printers ?? [], costs: { ...defaultCosts, ...raw.costs } };
+  return { printers: raw.printers ?? [], costs: atRate({ ...defaultCosts, ...fresh(raw.costs) }) };
 }
 
 export function saveConfig(c: Config) {

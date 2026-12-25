@@ -1,0 +1,39 @@
+{
+  "name": "Himalaya case, Apple AirPods Pro 2 with USB-C case and AirPods Pro 2 with Lightning case",
+  "about": "An earbud case cover drawn as a mountain range, with a jagged ridge line as the lid split.",
+  "kind": "resin",
+  "parts": [
+    {
+      "file": "himalaya-case-airpods-pro-2-body.stl",
+      "name": "Hills",
+      "copies": 1
+    },
+    {
+      "file": "himalaya-case-airpods-pro-2-lid.stl",
+      "name": "Snow peaks",
+      "copies": 1
+    }
+  ],
+  "material": "Tough or ABS-like resin, or standard resin with 10 to 20% flexible resin mixed in. Plain standard resin is brittle and can crack when the case is dropped or pushed in.",
+  "settings": {
+    "layer_height": "0.05"
+  },
+  "supports": true,
+  "needs": [
+    "About 23 ml of resin with supports, an estimate",
+    "Two thin strips of double-sided tape, about 0.1 mm thick, to hold the lid",
+    "Isopropyl alcohol, gloves and a UV lamp"
+  ],
+  "assembly": [
+    "Keep the parts turned as they are: opening down, leaning back. Put supports inside and on the back, none on the front.",
+    "Wash well between the raised lines, dry, then cure. Stop curing when the surface is no longer sticky, too long makes it brittle.",
+    "Sand the support marks off, then slide the body cover on from below without force.",
+    "Tape the lid cover on and open it slowly once to check that it clears.",
+    "Paint the peaks white, or rub a little light paint over the lines so that every ridge stands out."
+  ],
+  "limits": "Only checked on the computer, never on a real case. Room for the case is 0.2 mm all round, the wall under the pattern is about 1.5 mm. The lines are 2.6 mm apart and up to about 2 mm deep. In the model the lid opens to 115 degrees without touching. Wireless charging has up to 2.37 mm of resin and air and may be slower. Not made or approved by Apple.",
+  "sources": [
+    "https://developer.apple.com/download/files/accessories/dimensional-drawings/magsafe-charging-case-usb-c-for-airpods-pro-2nd-generation.pdf",
+    "https://developer.apple.com/download/files/accessories/dimensional-drawings/magsafe-charging-case-for-airpods-pro-2nd-generation.pdf"
+  ]
+}

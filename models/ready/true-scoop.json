@@ -1,0 +1,13 @@
+{
+  "category": "Essentials",
+  "name": "True Scoop",
+  "about": "A measuring scoop for dry things: 30 ml level with the rim, 15 ml at the step inside.",
+  "parts": [{ "file": "true-scoop.stl", "name": "Scoop", "copies": 1 }],
+  "material": "PETG",
+  "settings": { "wall_loops": "4" },
+  "supports": false,
+  "needs": ["PETG sold as food safe, in its natural colour, and a clean nozzle, best a stainless steel one"],
+  "assembly": ["Print it upside down, the way the file lies, so the rim comes out flat and true.", "Wash it by hand in warm water with soap before the first use.", "To check it, put it on a kitchen scale and fill it level with water: 30 ml weighs 30 g."],
+  "limits": "Measures 30.0 ml and 15.0 ml in the drawing. A print can differ by about 1 ml, so check it once with water. 30 ml of ground coffee is about 10 g, and changes with the grind. A print is not certified for food. Use it for short, dry contact such as coffee beans, ground coffee, rice or washing powder, not for hot, wet, oily or raw food. Layers can hold dirt, so replace it when it looks worn, and keep one scoop for one use. No dishwasher and nothing above 60 °C.",
+  "sources": ["https://help.prusa3d.com/article/food-safe-fdm-printing_112313", "https://pos.toasttab.com/blog/on-the-line/how-much-coffee-per-cup", "https://sca.coffee/s/SCA_Standard_310-2021.pdf"]
+}

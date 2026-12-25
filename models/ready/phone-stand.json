@@ -1,0 +1,12 @@
+{
+  "name": "Ribbon Phone Stand",
+  "about": "A one-piece stand for a phone or small tablet, with a way through for the charging cable.",
+  "parts": [{ "file": "phone-stand.stl", "name": "Stand", "copies": 1 }],
+  "material": "PLA",
+  "settings": { "wall_loops": "4", "sparse_infill_density": "20%" },
+  "supports": false,
+  "needs": ["6 stick-on rubber feet, 7.9 mm wide and 2.2 mm high (3M Bumpon SJ5302 or the same size)"],
+  "assembly": ["Print it on its side, the way the file lies.", "Stick four rubber feet in the round pockets under the base and two in the pockets at the top of the backrest.", "Pass the cable through the round hole at the back, then up through the slot in the cradle."],
+  "limits": "Screen angle 68 degrees. Takes devices up to 13 mm thick with the case. Calculated for a 250 g phone: the weight sits 40 mm behind the front feet and 50 mm ahead of the rear feet when upright, 30 mm and 60 mm sideways. It tips back only if you press the very top edge with more than about 1 N (100 g) upright or 2.5 N sideways, so hold a tall phone when you tap hard near the top. A 300 g tablet of 195 x 135 mm also balances, and is steadier sideways. The cable slot suits a plug up to 12.4 x 6.5 mm and works upright only, not for a port on the side. Not for a hot car: PLA softens.",
+  "sources": ["https://support.apple.com/125091", "https://www.phonearena.com/phones/compare/Apple-iPad-mini-A17-Pro,Apple-iPhone-17-Pro-Max/phones/12230,12496", "https://www.3m.com/3M/en_XW/p/d/v101668000/"]
+}

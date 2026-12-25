@@ -1,25 +1,32 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
+import { inflateRawSync } from "node:zlib";
 import { run } from "./orca.ts";
 import { decimate, flatten, isWatertight, weld, type Indexed } from "./solid.ts";
 
 /** Nine coordinates per triangle, mm. */
 export function parseStl(b: Buffer): Float32Array {
-  const n = b.length >= 84 ? b.readUInt32LE(80) : 0;
-  if (b.length === 84 + n * 50 && n) {
+  let n = b.length >= 84 ? b.readUInt32LE(80) : 0;
+  const whole = (b.length - 84) / 50, text = /^\s*(facet\s+normal|vertex)\s/im.test(b.toString("latin1", 0, 4096));
+  if (n !== whole && whole > 0 && !text) {
+    // Some programs leave the count empty or wrong, or fill the file up at the end. The length of the file decides, as in the slicers.
+    if (n > whole && n < 1e8) throw new Error(`This STL file is cut short: it says it has ${n} triangles, and only ${Math.floor(whole)} are there. Download or export it again.`);
+    if (Number.isInteger(whole)) { n = whole; while (n && b.subarray(34 + n * 50, 84 + n * 50).every((x) => !x)) n--; }
+  }
+  if (n && b.length >= 84 + n * 50 && (b.length - 84) % 50 === 0 && !(text && n !== whole)) {
     const out = new Float32Array(n * 9);
     for (let t = 0; t < n; t++) for (let k = 0; k < 9; k++) out[t * 9 + k] = b.readFloatLE(84 + t * 50 + 12 + k * 4);
     if (!out.every(Number.isFinite)) throw new Error("This STL file is damaged: it has corners that are nowhere");
     return out;
   }
   const v: number[] = [];
-  for (const m of b.toString("latin1").matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g)) v.push(+m[1], +m[2], +m[3]);
+  for (const m of b.toString("latin1").matchAll(/^\s*vertex\s+(\S+)\s+(\S+)\s+(\S+)/gm)) v.push(+m[1], +m[2], +m[3]);
   if (!v.length || v.length % 9 || !v.every(Number.isFinite)) throw new Error("This STL file is damaged or empty");
   return Float32Array.from(v);
 }
 
-export type Mesh = { /** Separate solids in the file, largest first. */ bodies: Indexed[]; triangles: number; min: number[]; size: number[]; volume: number; watertight: boolean };
+export type Mesh = { /** Separate solids in the file, largest first. */ bodies: Indexed[]; triangles: number; min: number[]; size: number[]; volume: number; watertight: boolean; /** How many of the bodies belong to each object, when a 3MF has several. */ objects?: number[] };
 
 function extent(bodies: Indexed[]) {
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
@@ -84,9 +91,58 @@ export function measure(positions: Float32Array, counts?: number[]): Mesh {
     let from = 0;
     bodies = counts.map((n) => weld(positions.subarray(from * 9, (from += n) * 9))).filter((b) => b.triangles.length);
   } else bodies = shells(weld(positions));
+  return about(bodies);
+}
+function about(bodies: Indexed[]): Mesh {
   if (!bodies.some((b) => b.triangles.length)) throw new Error("This model has no surfaces");
   const { min, max } = extent(bodies);
   return { bodies, triangles: bodies.reduce((n, b) => n + b.triangles.length / 3, 0), min, size: max.map((m, k) => m - min[k]), volume: bodies.reduce((v, b) => v + Math.abs(signedVolume(b)), 0), watertight: bodies.every(isWatertight) };
+}
+/** Several objects of one file, each where the file puts it. */
+export function together(objects: Indexed[][]): Mesh {
+  if (objects.reduce((n, o) => n + o.length, 0) > MOST_BODIES) objects = objects.map((o) => [merge(o)]);
+  // What stands alone goes down to the plate, as the slicer does it. What lies on another object stays there.
+  const boxes = objects.map(extent), low = Math.min(...boxes.map((b) => b.min[2]));
+  objects.forEach((o, i) => {
+    const a = boxes[i];
+    if (a.min[2] > low && !boxes.some((b, j) => j !== i && [0, 1].every((k) => a.min[k] < b.max[k] && b.min[k] < a.max[k]))) for (const { points } of o) for (let v = 2; v < points.length; v += 3) points[v] -= a.min[2] - low;
+  });
+  // Slicers keep each plate of a project far from the next. That gap means nothing here.
+  for (const k of [0, 1]) {
+    let end = -Infinity, back = 0;
+    for (const { o, min, max } of objects.map((o) => ({ o, ...extent(o) })).sort((a, b) => a.min[k] - b.min[k])) {
+      if (end > -Infinity && min[k] - end > 50) back += min[k] - end - 10;
+      end = Math.max(end, max[k]);
+      if (back) for (const { points } of o) for (let i = k; i < points.length; i += 3) points[i] -= back;
+    }
+  }
+  return { ...about(objects.flat()), objects: objects.map((o) => o.length) };
+}
+/** The bodies of each separate object. */
+export function objectsOf(m: Pick<Mesh, "bodies" | "objects">): Indexed[][] {
+  let from = 0;
+  return m.objects ? m.objects.map((n) => m.bodies.slice(from, from += n)) : [m.bodies];
+}
+/** Whether a 3MF has colours painted on it, which only OrcaSlicer itself can read. */
+export function painted(path: string): boolean {
+  if (!/\.3mf$/i.test(path)) return false;
+  const b = readFileSync(path);
+  for (let at = b.length - 22; at >= 0 && at > b.length - 66_000; at--) if (b.readUInt32LE(at) === 0x06054b50) {
+    for (let p = b.readUInt32LE(at + 16), n = b.readUInt16LE(at + 10); n--; p += 46 + b.readUInt16LE(p + 28) + b.readUInt16LE(p + 30) + b.readUInt16LE(p + 32)) {
+      if (!/\.model$/i.test(b.toString("utf8", p + 46, p + 46 + b.readUInt16LE(p + 28)))) continue;
+      const o = b.readUInt32LE(p + 42), from = o + 30 + b.readUInt16LE(o + 26) + b.readUInt16LE(o + 28), data = b.subarray(from, from + b.readUInt32LE(p + 20)), x = b.readUInt16LE(p + 10) === 8 ? inflateRawSync(data) : data;
+      if (x.includes("paint_color=") || x.includes("mmu_segmentation=")) return true;
+    }
+    break;
+  }
+  return false;
+}
+/** OrcaSlicer on Windows can't open a path of 260 characters or more, so it gets a copy. */
+export function reachable(path: string, dir: string): string {
+  if (process.platform !== "win32" || path.length < 260) return path;
+  const near = join(dir, `model${extname(path)}`);
+  copyFileSync(path, near);
+  return near;
 }
 
 const recent = new Map<string, Promise<Mesh>>();
@@ -107,10 +163,11 @@ async function readMesh(path: string): Promise<Mesh> {
   if (extname(path).toLowerCase() === ".stl") return measure(parseStl(readFileSync(path)), existsSync(known) ? JSON.parse(readFileSync(known, "utf8")) : undefined);
   const dir = mkdtempSync(join(tmpdir(), "slicebridge-"));
   try {
-    const { code } = await run(["--outputdir", dir, "--export-stl", path], dir, 300_000);
-    const stl = readdirSync(dir, { recursive: true, encoding: "utf8" }).find((f) => /\.stl$/i.test(f));
-    if (code !== 0 || !stl) throw new Error(`OrcaSlicer could not read ${path}`);
-    return measure(parseStl(readFileSync(join(dir, stl))));
+    // It writes a file for each object, and would move them apart if it arranged them.
+    const { code } = await run(["--arrange", "0", "--outputdir", dir, "--export-stl", reachable(path, dir)], dir, 300_000, false);
+    const order = new Intl.Collator("en", { numeric: true }), stls = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((f) => /\.stl$/i.test(f)).sort(order.compare).map((f) => parseStl(readFileSync(join(dir, f))));
+    if (code !== 0 || !stls.length) throw new Error(`OrcaSlicer could not read ${path}`);
+    return stls.length === 1 ? measure(stls[0]) : together(stls.map((p) => shells(weld(p))));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

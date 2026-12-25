@@ -1,0 +1,12 @@
+{
+  "name": "Folded Planter",
+  "about": "A pleated pot for a 90 to 100 mm nursery pot, with a saucer that carries the pleats down to the table.",
+  "parts": [{ "file": "folded-planter-pot.stl", "name": "Pot", "copies": 1 }, { "file": "folded-planter-saucer.stl", "name": "Saucer", "copies": 1 }],
+  "material": "PETG",
+  "settings": { "wall_loops": "3" },
+  "supports": false,
+  "needs": ["A plant in a nursery pot up to 100 mm wide and 95 mm high, base up to 80 mm"],
+  "assembly": ["Set the pot in the saucer and turn it until the pleats line up. A 3.4 mm shadow gap stays between them.", "Put the nursery pot inside. Water drains through seven holes."],
+  "limits": "The saucer holds about 30 ml before water reaches the pot, so empty it after watering. The pot has holes and must stand in its saucer. Printed walls can seep: check the saucer with water before you put it on wood. Fits a 105 mm nursery pot only if it is 80 mm high or less. Sizes were checked on the computer, not in real life.",
+  "sources": ["https://www.oaklandgardens.co.uk/105-cm-black-short-plant-pot--thermoformed-plastic-nursery-pot-43753-p.asp", "https://store.bonsaitonight.com/collections/supplies/products/poly-pot"]
+}

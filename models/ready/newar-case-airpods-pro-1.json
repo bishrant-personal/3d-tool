@@ -1,0 +1,49 @@
+{
+  "name": "Newar window case, Apple AirPods Pro 1",
+  "kind": "resin",
+  "about": "The body is a brick wall with an ankhijhyal, the carved lattice window of Newar houses in the Kathmandu Valley, whose wooden battens cross at 45 degrees. The lid is a two-tier roof of jhingati clay tiles, held up by carved tundal struts and topped by a gajur pinnacle.",
+  "parts": [
+    {
+      "file": "newar-case-airpods-pro-1-body.stl",
+      "name": "House, the body",
+      "copies": 1
+    },
+    {
+      "file": "newar-case-airpods-pro-1-lid.stl",
+      "name": "Roof, the lid",
+      "copies": 1
+    },
+    {
+      "file": "newar-case-airpods-pro-1-fit-ring.stl",
+      "name": "Fit ring, print this first",
+      "copies": 1
+    }
+  ],
+  "material": "Tough or ABS-like resin, or standard resin with 10 to 20% flexible resin mixed in",
+  "settings": {
+    "layer_height": "0.05"
+  },
+  "supports": true,
+  "needs": [
+    "Tough or ABS-like resin. Plain standard resin is brittle and can crack when dropped",
+    "Thin double-sided tape, about 0.1 mm, for the roof"
+  ],
+  "assembly": [
+    "Print the fit ring first and try it on the charging case. If it is tight or loose, scale all parts by the same small amount.",
+    "Wash and dry both parts well, then remove the supports before the final cure.",
+    "Cure as the resin maker says. Too much makes the thin eaves and struts brittle.",
+    "Slide the body on from below and the roof on from above. Hold the roof with a thin strip of double-sided tape inside its top.",
+    "Open the lid fully once by hand and check that nothing rubs before daily use."
+  ],
+  "limits": "Sliced and checked by calculation only, never tried on a real case. Unofficial accessory. Resin can chip at the eaves and struts if it is dropped. Several sizes of this charging case were read from photos, so 1 to 2 mm off is possible: that is why there is a fit ring. The port, light, button and hinge stay open. Wireless charging is from the back through up to about 2.5 mm of resin, Apple's upper limit, so it may be slower. Made for: AirPods Pro 1 with Wireless Charging Case, AirPods Pro 1 with MagSafe Charging Case.",
+  "sources": [
+    "https://whc.unesco.org/en/list/121/",
+    "https://www.globalinch.org/?p=1320",
+    "https://en.wikipedia.org/wiki/Newar_architecture",
+    "https://en.wikipedia.org/wiki/Newar_window",
+    "https://www.nepaltraveller.com/sidetrack/3397",
+    "https://nepaltraveller.com/sidetrack/tundal-in-nepalese-architecture",
+    "https://support.apple.com/en-us/111859",
+    "https://developer.apple.com/download/files/accessories/dimensional-drawings/magsafe-charging-case-for-airpods-pro-2nd-generation.pdf"
+  ]
+}

@@ -1,16 +1,23 @@
 import assert from "node:assert/strict";
+import { abrasive, bedMax, cautions, clogs, drying, shipped } from "../src/nozzles.ts";
 import { test } from "node:test";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bambuConnectUrl } from "../src/bambu.ts";
 import { addToFile } from "../src/cli.ts";
 import { evaluate } from "../src/condition.ts";
+import { filamentSlots } from "../src/orca.ts";
 import { defaultCosts } from "../src/config.ts";
+import { fromExchangeRateApi, fromRastraBank } from "../src/rate.ts";
 import { cost } from "../src/cost.ts";
+import { filamentPrice } from "../src/prices.ts";
 import { packLayers, parseGcode } from "../src/gcode.ts";
-import { Profiles } from "../src/profiles.ts";
-import { applyOverrides } from "../src/settings.ts";
+import { Profiles, forCommandLine, forNozzle } from "../src/profiles.ts";
+import { looks } from "../src/looks.ts";
+import { apply, stack } from "../src/rules.ts";
+import { unmet } from "../src/fields.ts";
+import { applyOverrides, TABS, tabsFor } from "../src/settings.ts";
 import { readUserPresets } from "../src/user-presets.ts";
 
 const near = (a: number, b: number, e = 0.01) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`);
@@ -63,10 +70,19 @@ test("overrides are checked", () => {
     assert.throws(() => go(bad as never), JSON.stringify(bad));
 });
 
+const plain = { type: "PLA", from: "maker" as const }, power = { watts: 100, from: "usual" as const };
 test("cost", () => {
-  const c = cost({ filaments: [{ preset: "x", grams: 60, perKg: 25 }, { preset: "y", grams: 40, perKg: 12.5 }], seconds: 7200, copies: 2 }, { ...defaultCosts, electricityPerKwh: 0.5, averageWatts: 100, machinePerHour: 1, labourPerHour: 30, labourMinutes: 10, failurePercent: 20, markupPercent: 50 });
-  // attempt = 2 + 0.10 + 2 = 4.10; with failures 5.125; plus 5 labour
-  near(c.failures, 1.025); near(c.total, 10.13); near(c.quote, 15.19); near(c.perPart, 5.06);
+  const c = cost({ filaments: [{ ...plain, preset: "x", grams: 60, perKg: 25 }, { ...plain, preset: "y", grams: 40, perKg: 12.5 }], seconds: 7200, copies: 2, power }, { ...defaultCosts, electricityPerKwh: 0.5, machinePerHour: 1, labourPerHour: 30, labourMinutes: 10, wastePercent: 10, failurePercent: 20, markupPercent: 50 });
+  // making = 2 + 0.2 waste + 0.10 + 2 = 4.30; a fifth more for failures; plus 5 labour
+  near(c.waste!, 0.2); near(c.failures, 0.86); near(c.total, 10.16); near(c.quote, 15.24); near(c.perPart, 5.08);
+  // Small prints still add up to the paisa in rupees, and a price typed in rupees reads as one.
+  const small = { filaments: [{ ...plain, preset: "x", grams: 1.3, perKg: 15.99 }], seconds: 700, copies: 1, power }, s = cost(small, { ...defaultCosts, electricityPerKwh: 14 / 148.86 });
+  assert.ok(Math.abs((s.lines!.reduce((a, [, v]) => a + v, 0) - s.total) * 148.86) < 0.005);
+  assert.match(s.assumptions[1], / 0\.094048 USD per kWh$/);
+  assert.equal(cost(small, { ...defaultCosts, minimumQuote: 3 }).quote, 3);
+  // A harder material fails more often, and a filament that isn't used doesn't count.
+  const hard = (grams: number) => cost({ ...small, filaments: [...small.filaments, { ...plain, type: "PA-CF", preset: "z", grams, perKg: 60 }] }, defaultCosts).used.failurePercent;
+  assert.ok(hard(5) > s.used.failurePercent); assert.equal(hard(0), s.used.failurePercent);
 });
 
 test("G-code: arcs, relative and absolute extrusion, travel, both comment styles", () => {
@@ -108,4 +124,225 @@ test("setup keeps an app's other settings, and leaves a file it can't read alone
   writeFileSync(f, "{ // comment\n}");
   assert.throws(() => addToFile(f, "node", []), /left alone/);
   assert.equal(readFileSync(f, "utf8"), "{ // comment\n}");
+});
+
+test("the rupee rate is the newest one published, per dollar", () => {
+  const day = (date: string, sell: string, unit = 1) => ({ date, rates: [{ currency: { iso3: "INR", unit: 100 }, sell: "160.15" }, { currency: { iso3: "USD", unit }, sell }] });
+  assert.deepEqual(fromRastraBank({ data: { payload: [day("2026-12-22", "148.10"), day("2026-12-23", "148.77")] } }), { nprPerUsd: 148.77, date: "2026-12-23", source: "Nepal Rastra Bank" });
+  assert.equal(fromRastraBank({ data: { payload: [day("2026-12-23", "1487.7", 10)] } }).nprPerUsd, 148.77);
+  assert.throws(() => fromRastraBank({ data: { payload: [] } }));
+  assert.deepEqual(fromExchangeRateApi({ rates: { NPR: 148.657286 }, time_last_update_unix: 1798070551 }), { nprPerUsd: 148.66, date: "2026-12-24", source: "exchangerate-api.com" });
+  assert.throws(() => fromExchangeRateApi({ rates: {} }));
+});
+
+test("printer presets the command line would refuse are corrected, and others left alone", () => {
+  const ring = forCommandLine({ name: "x", printable_area: ["0x0", "255x0", "255x255", "0x255"], bed_exclude_area: ["0x0", "255x0", "255x255", "0x255", "0x0", "2x2", "2x253", "253x253", "253x2", "2x2"], retraction_distances_when_cut: ["0"] });
+  assert.deepEqual(ring.printable_area, ["2x2", "253x2", "253x253", "2x253"]);
+  assert.deepEqual([ring.bed_exclude_area, ring.retraction_distances_when_cut], [[], ["18"]]);
+  const corner = { name: "y", printable_area: ["0x0", "256x0", "256x256", "0x256"], bed_exclude_area: ["0x0", "18x0", "18x28", "0x28"], retraction_distances_when_cut: ["12"] };
+  assert.deepEqual(forCommandLine(corner), corner);
+  const old = { name: "z", gcode_flavor: "marlin", layer_change_gcode: ";LAYER" };
+  assert.equal(forCommandLine(old, "Anycubic").layer_change_gcode, ";LAYER\nG92 E0");
+  assert.deepEqual(forCommandLine({ ...old, use_relative_e_distances: "0" }, "Anycubic"), { ...old, use_relative_e_distances: "0" }, "absolute extrusion must not be reset");
+  assert.match(String(forCommandLine({ ...old, before_layer_change_gcode: ";G92 E0.0" }, "Anycubic").layer_change_gcode), /G92 E0$/, "a commented line is no reset");
+  assert.deepEqual(forCommandLine(old, "BBL"), old);
+});
+
+test("the model list keeps names, hides what was deleted, and never touches files elsewhere", async () => {
+  const { deleteAsset, library, renameAsset } = await import("../src/library.ts"), was = process.env.SLICEBRIDGE_HOME, home = mkdtempSync(join(tmpdir(), "library-"));
+  process.env.SLICEBRIDGE_HOME = home;
+  try {
+    mkdirSync(join(home, "models")); mkdirSync(join(home, "jobs", "abcd1234"), { recursive: true });
+    const copy = join(home, "models", "a.stl"), other = join(mkdtempSync(join(tmpdir(), "elsewhere-")), "b.stl");
+    writeFileSync(copy, "x"); writeFileSync(other, "x");
+    writeFileSync(join(home, "jobs", "abcd1234", "slicebridge.json"), JSON.stringify({ model: other, seconds: 60, cost: { quote: 2 }, printer: "P" }));
+    const names = () => library().filter((a) => a.path === copy || a.path === other).map((a) => a.name).sort();
+    assert.deepEqual(names(), ["a.stl", "b.stl"]);
+    renameAsset(copy, "  My   part "); assert.deepEqual(names(), ["My part", "b.stl"]);
+    deleteAsset(other, false); deleteAsset(copy, false); assert.deepEqual(names(), []);
+    deleteAsset(copy, true); assert.deepEqual(names(), ["My part"]);
+    const notes = JSON.parse(readFileSync(join(home, "library.json"), "utf8")), old = new Date(Date.now() - 3_600_000);
+    utimesSync(copy, old, old);
+    writeFileSync(join(home, "library.json"), JSON.stringify({ ...notes, deleted: { [copy]: Date.now() - 600_000, [other]: Date.now() - 600_000 } }));
+    utimesSync(other, old, old); utimesSync(join(home, "jobs", "abcd1234", "slicebridge.json"), old, old);
+    assert.deepEqual(names(), []);
+    assert.deepEqual([existsSync(copy), existsSync(other)], [false, true]);
+    assert.throws(() => deleteAsset("C:/nowhere.stl", false), /isn't in the list/);
+  } finally { if (was === undefined) delete process.env.SLICEBRIDGE_HOME; else process.env.SLICEBRIDGE_HOME = was; }
+});
+
+test("parts of one model share a folder, and a model can be put in another", async () => {
+  const { deleteAsset, library, placeAssets, renameAsset } = await import("../src/library.ts"), was = process.env.SLICEBRIDGE_HOME, home = mkdtempSync(join(tmpdir(), "folders-"));
+  process.env.SLICEBRIDGE_HOME = home;
+  try {
+    mkdirSync(join(home, "models")); mkdirSync(join(home, "cuts", "ab12"), { recursive: true });
+    const model = join(home, "models", "box.stl"), piece = (n: number) => join(home, "cuts", "ab12", `piece-${n}.stl`), dowel = join(home, "cuts", "ab12", "dowel.stl");
+    for (const f of [model, piece(1), piece(2), dowel]) writeFileSync(f, "x");
+    writeFileSync(join(home, "cuts", "ab12", "cut.json"), JSON.stringify({ model, printer: "P", pieces: [1, 2].map((id) => ({ id, file: piece(id) })), dowels: [{ file: dowel, diameter: 5, count: 4 }] }));
+    const at = (path: string) => library().find((a) => a.path === path)!;
+    assert.deepEqual([at(piece(1)).name, at(piece(1)).set?.name, at(dowel).copies, at(model).set], ["Piece 1", "box.stl, cut", 4, undefined]);
+    assert.equal(at(piece(1)).set!.id, at(dowel).set!.id);
+    const cap = library().find((a) => a.name === "Cap")!; assert.deepEqual([cap.category, cap.set?.name], ["Home", "Bottle"]);
+    renameAsset(at(piece(1)).set!.id, "My box"); assert.equal(at(piece(2)).set!.name, "My box");
+    placeAssets([model, piece(1)], " Boxes ", "Spares"); assert.deepEqual([at(model).category, at(model).set?.name, at(piece(1)).set?.id === at(model).set?.id], ["Boxes", "Spares", true]);
+    placeAssets([model], "", ""); assert.deepEqual([at(model).category, at(model).set], ["New models", undefined]);
+    deleteAsset(piece(2), false); assert.equal(at(piece(2)), undefined); assert.ok(existsSync(piece(2)));
+  } finally { if (was === undefined) delete process.env.SLICEBRIDGE_HOME; else process.env.SLICEBRIDGE_HOME = was; }
+});
+
+test("preset rules limit the maker's value and never raise a ceiling or lower a floor", () => {
+  assert.deepEqual([apply("<60", "200"), apply("<60", "45"), apply("<60", "0"), apply("<60", "50%"), apply("<60", undefined)], ["60", undefined, undefined, undefined, undefined]);
+  assert.deepEqual([apply(">6", "2"), apply(">6", "8"), apply(">6", undefined)], ["6", undefined, "6"]);
+  assert.deepEqual([apply("x1.05", "0.98"), apply("gyroid", "grid"), apply("gyroid", "gyroid")], ["1.029", "gyroid", undefined]);
+  // One preset on top of another starts from what the first one left, and layers stay within the printer's limits.
+  assert.deepEqual(stack({ top: "5", layer_height: "0.2" }, [{ top: "<4", layer_height: "0.28" }, { top: ">5" }], [0.08, 0.25]), { layer_height: "0.25" });
+});
+
+test("preset rules can follow the layer height, whichever preset set it", () => {
+  const gap = [{ support_top_z_distance: ">=0.2mm", top_shell_layers: ">3, >1mm thick" }], of = (layer: string, sets = gap as Record<string, string>[], hand?: string) => stack({ layer_height: layer, support_top_z_distance: "0.1", top_shell_layers: "3" }, sets, [0.04, 0.56], hand);
+  assert.deepEqual(of("0.2"), { support_top_z_distance: "0.2", top_shell_layers: "5" });
+  assert.deepEqual(of("0.08"), { support_top_z_distance: "0.24", top_shell_layers: "13" });
+  assert.deepEqual(of("0.42"), { support_top_z_distance: "0.42" });
+  assert.equal(of("0.2", [...gap, { layer_height: "0.28" }]).support_top_z_distance, "0.28", "a preset put on later counts too");
+  assert.equal(of("0.2", gap, "0.12").support_top_z_distance, "0.24", "so does a height set by hand");
+  assert.equal(stack({ filament_flow_ratio: "1.02" }, [{ filament_flow_ratio: "x1.05, <1.05" }]).filament_flow_ratio, "1.05");
+});
+
+test("filaments are known by name where their type says too little", () => {
+  assert.ok(abrasive("Elegoo PLA-CF @System", "PLA") && abrasive("Generic PLA Glow", "PLA") && abrasive("Bambu PA6-GF", "PA6-GF"));
+  assert.ok(!abrasive("Generic PA @System", "PA", 40) && !abrasive("Bambu PLA Galaxy", "PLA", 3) && !abrasive("Bambu PLA Basic", "PLA", 3));
+  assert.ok(clogs("Bambu PLA Wood", "PLA", 0.2) && !clogs("Bambu PLA Wood", "PLA", 0.4) && clogs("Bambu PLA-CF", "PLA-CF", 0.4, true) && clogs("Bambu TPU 85A", "TPU", 0.3));
+  assert.deepEqual([shipped("Bambu Lab P1S 0.4 nozzle"), shipped("Anycubic Kobra 2 Neo 0.4 nozzle").maxTemp, shipped("Bambu Lab X1 Carbon 0.4 nozzle").material], [{ material: "stainless", maxTemp: 300 }, 260, "hardened"]);
+});
+
+test("a filament only for supports has no say in the presets", () => {
+  const roll = (preset: string, type: string) => ({ preset, filament: { filament_type: [type] } as never }), of = (...rolls: ReturnType<typeof roll>[]) => looks("Bambu Lab P1S 0.4 nozzle", "BBL", { nozzle_diameter: ["0.4"] } as never, rolls, { layer_height: "0.2", inner_wall_line_width: "0.45" });
+  assert.equal(of(roll("Bambu PLA Basic", "PLA"), roll("Bambu Support For PLA", "PLA")).find((l) => l.id === "strong")?.no, undefined);
+  assert.match(of(roll("Bambu Support For PLA", "PLA")).find((l) => l.id === "strong")!.no!, /supports/);
+});
+
+test("presets follow the printer and the filament", () => {
+  const m = { nozzle_diameter: ["0.4"], min_layer_height: ["0.08"], max_layer_height: ["0.25"], printer_structure: "i3" }, values = { layer_height: "0.2", wall_loops: "2" };
+  const others = { nozzles: [0.25, 0.4, 0.6].map((size) => ({ size, preset: `Prusa MK4S ${size} nozzle` })), filaments: [{ preset: "Generic PLA", type: "PLA" }, { preset: "Generic TPU", type: "TPU" }, { preset: "Generic ABS", type: "ABS" }, { preset: "Generic PLA Silk", type: "PLA" }] };
+  const of = (types: string | string[], machine: object = m, printer = "Prusa MK4S 0.4 nozzle", vendor = "Prusa") => Object.fromEntries(looks(printer, vendor, machine as never, [types].flat().map((type) => ({ preset: `Generic ${type}`, filament: { filament_type: [type] } as never })), values, others).map((l) => [l.id, l]));
+  const pla = of("PLA");
+  assert.deepEqual([pla["soft-flex"].no, pla["warp-guard"].no, pla["silk-shine"].no], ["Needs TPU", "Barely warps. A brim is enough", "Needs a silk filament"]);
+  // What can't be used says what to change, and as little as possible.
+  assert.deepEqual([pla["soft-flex"].fix, pla["silk-shine"].fix], [{ slots: [0], filament: "Generic TPU" }, { slots: [0], filament: "Generic PLA Silk" }]);
+  assert.equal(of("TPU")["soft-flex"].no, undefined);
+  const wide = of("PLA", { ...m, nozzle_diameter: ["0.6"] }).miniature;
+  assert.match(wide.no!, /Lines are wider/); assert.equal(wide.fix!.nozzle!.size, 0.4); assert.equal(wide.fix!.filament, undefined);
+  assert.match(of("ABS", m, "Bambu Lab A1 mini 0.4 nozzle", "BBL")["warp-guard"].no!, /too cool/);
+  // Every filament in the print has to suit, and the one that doesn't is the one to change.
+  const two = of(["PLA", "TPU"]);
+  assert.match(two.smooth.no!, /\(filament 2 is TPU\)/); assert.deepEqual(two.smooth.fix!.slots, [1]);
+  assert.equal(of(["PLA", "PETG"]).watertight.filament.length, 2);
+});
+
+test("a preset only advises a filament this printer and print can take", () => {
+  const spool = (preset: string, type: string, heat: number, low: number, high: number, plate = 60) => ({ preset, type, heat, range: [low, high], plate });
+  const PLA = spool("Generic PLA", "PLA", 220, 190, 240), ABS = spool("Generic ABS", "ABS", 260, 240, 280, 90), PC = spool("Generic PC", "PC", 270, 260, 290, 110), CF = spool("Generic PA-CF", "PA-CF", 280, 260, 300, 90), HOT = spool("Generic PA", "PA", 300, 280, 320, 90), TPU = spool("Generic TPU", "TPU", 230, 200, 250, 35), SUP = spool("Generic Support For PLA", "PLA", 220, 190, 240);
+  const fix = (id: string, rolls: ReturnType<typeof spool>[], filaments: ReturnType<typeof spool>[], printer = "Prusa MK4S 0.4 nozzle") => looks(printer, "Prusa", { nozzle_diameter: ["0.4"] } as never, rolls.map((r) => ({ preset: r.preset, filament: { filament_type: [r.type], nozzle_temperature: [String(r.heat)], nozzle_temperature_range_low: [String(r.range[0])], nozzle_temperature_range_high: [String(r.range[1])] } as never })), { layer_height: "0.2" }, { nozzles: [], filaments }).find((l) => l.id === id)!.fix;
+  // Too hot for the nozzle, too hot for the plate, and fibre on brass.
+  assert.equal(fix("warp-guard", [PLA], [CF, HOT, ABS])!.filament, "Generic ABS");
+  assert.equal(fix("warp-guard", [PLA], [CF, HOT]), undefined);
+  assert.equal(fix("warp-guard", [PLA], [PC, ABS], "Bambu Lab P1S 0.4 nozzle")!.filament, "Generic ABS");
+  assert.equal(fix("warp-guard", [PLA], [CF, ABS], "Bambu Lab X1 Carbon 0.4 nozzle")!.filament, "Generic PA-CF");
+  // What stays in the print decides what can join it. A support filament that can't stay is changed too.
+  assert.deepEqual(fix("strong", [PLA, TPU], [ABS, PLA]), { slots: [1], filament: "Generic PLA" });
+  assert.equal(fix("strong", [PLA, TPU], [ABS]), undefined);
+  assert.deepEqual([fix("warp-guard", [PLA, SUP], [ABS])!.slots, fix("soft-flex", [PLA, SUP], [TPU])!.slots], [[0, 1], [0]]);
+});
+
+test("presets suit the material and the machine", () => {
+  const of = (preset: string, type: string, printer = "Bambu Lab P1S 0.4 nozzle", structure?: string) => Object.fromEntries(looks(printer, "BBL", { nozzle_diameter: ["0.4"], printer_structure: structure } as never, [{ preset, filament: { filament_type: [type] } as never }], { layer_height: "0.2" }).map((l) => [l.id, l]));
+  assert.equal(of("Generic PLA", "PLA")["fast-draft"].process.sparse_infill_density, "<10");
+  assert.deepEqual([of("Generic PC", "PC").watertight.no, of("Generic PA", "PA").watertight.no], [undefined, undefined]); assert.match(of("Generic PA-CF", "PA-CF").watertight.no!, /Filler/);
+  assert.match(of("Generic PLA", "PLA").watertight.note!, /^If it leaks/);
+  assert.match(of("Generic ASA", "ASA")["costume-helmet"].note!, /door shut/); assert.match(of("Generic ASA", "ASA", "Bambu Lab A1 0.4 nozzle")["costume-helmet"].no!, /warp/);
+  assert.match(of("Eolas Prints TPU D60 UV Resistant", "TPU")["soft-flex"].no!, /stiff/); assert.deepEqual([of("Generic TPU 95A", "TPU")["soft-flex"].no, of("COEX TPE 30D", "TPU")["soft-flex"].no], [undefined, undefined]);
+  const speed = (printer: string, structure?: string) => of("Generic PLA", "PLA", printer, structure).lithophane.process.outer_wall_speed;
+  assert.deepEqual([speed("Prusa XL 0.4 nozzle"), speed("Prusa XL 5T 0.4 nozzle"), speed("Anycubic Predator 0.4 nozzle"), speed("Bambu Lab P1S 0.4 nozzle", "corexy"), speed("Prusa MK4S 0.4 nozzle"), speed("Bambu Lab A1 0.4 nozzle", "i3")], ["<60", "<60", "<60", "<60", "<30", "<30"]);
+});
+
+test("settings are checked the way OrcaSlicer reads them", () => {
+  const p = new Profiles(store()), f = { ...p.resolve("Prusa", "filament", "Generic PLA @P"), nozzle_temperature_range_low: ["190"], nozzle_temperature_range_high: ["240"] };
+  const pr = { ...p.resolve("Prusa", "process", "0.10mm Fast"), support_type: "tree(auto)", support_style: "organic", support_line_width: "0.42" };
+  const go = (o: Record<string, string | number | boolean>) => applyOverrides(Object.assign(Object.create(p), { knownKeys: (k: string) => new Set(k === "process" ? ["support_line_width", "flush_into_objects"] : ["nozzle_temperature_range_high"]) }), pr, f, o);
+  for (const [o, why] of [[{ wall_loops: 2.5 }, /whole number/], [{ raft_layers: "3.7" }, /whole number/], [{ line_width: "0,5" }, /number or a percentage/], [{ line_width: 99999 }, /0 to 10 mm/], [{ line_width: "5000%" }, /0 to 1000 %/], [{ scarf_joint_speed: 0 }, /1 mm\/s or more/], [{ tree_support_tip_diameter: 0 }, /0.1 to 10/],
+    [{ infill_wall_overlap: "900%" }, /-100 to 100 %/], [{ support_top_z_distance: 99 }, /0 to 5/], [{ support_line_width: "0,4" }, /is not a number/], [{ flush_into_objects: true }, /lose its colours/], [{ nozzle_temperature_range_high: 400, nozzle_temperature: 300 }, /190 to 240/]] as const) assert.throws(() => go(o as never), why, JSON.stringify(o));
+  assert.deepEqual(go({ line_width: "120 %", infill_wall_overlap: "-5%", flush_into_objects: false, adaptive_infill_mode: "lobes", support_line_width: "105%" }).applied, { line_width: "120%", infill_wall_overlap: "-5%", flush_into_objects: "0", adaptive_infill_mode: "lobes", support_line_width: "105%" });
+  assert.equal(go({ support_type: "normal(auto)" }).process.support_style, "default");
+  assert.equal(go({}).process.support_style, "organic");
+});
+
+test("old names of settings become the new ones, and the nearest preset wins", () => {
+  const s = store() as any;
+  s.Prusa.filament.old = { chamber_temperatures: ["0"] }; s.Prusa.filament.kid = { inherits: "old", chamber_temperature: ["60"] }; s.Prusa.filament.late = { inherits: "kid", chamber_temperatures: ["45"] };
+  s.Prusa.process.old = { wall_infill_order: "inner wall/outer wall/infill", sparse_infill_anchor: "2,5" };
+  const p = new Profiles(s), at = (n: string) => p.resolve("Prusa", "filament", n);
+  assert.deepEqual([at("kid").chamber_temperature, at("late").chamber_temperature, at("late").chamber_temperatures], [["60"], ["45"], undefined]);
+  const o = p.resolve("Prusa", "process", "old");
+  assert.deepEqual([o.wall_sequence, o.infill_anchor], ["inner wall/outer wall", "2.5"]);
+  assert.deepEqual(applyOverrides(p, o, at("old"), { chamber_temperatures: 50 }).filament.chamber_temperature, ["50"]);
+});
+
+test("a setting says what it needs first", () => {
+  const all = new Map(TABS.flatMap((t) => t.groups.flatMap((g) => g.fields.map((f) => [f.key, f] as const)))), say = (k: string, v: Record<string, string>) => unmet(all.get(k)!, (x) => v[x])?.say;
+  for (const f of all.values()) for (const n of f.needs ?? []) { const lead = all.get(n.key); assert.ok(lead, `${f.key} needs ${n.key}`); for (const v of [...n.is ?? [], ...n.not ?? []]) if (lead.options) assert.ok(lead.options.includes(v), `${n.key} has no ${v}`); }
+  assert.match(say("ironing_speed", { ironing_type: "no ironing" })!, /Ironing/);
+  assert.equal(say("ironing_speed", { ironing_type: "top" }), undefined);
+  assert.equal(say("ironing_speed", {}), undefined, "unknown is not a reason to refuse");
+  assert.match(say("prime_tower_width", { enable_prime_tower: "1", wipe_tower_wall_type: "rib" })!, /own width/);
+  const field = (name: string, v: string, k: string) => tabsFor({ name, support_chamber_temp_control: "1" }, v).flatMap((t) => t.groups.flatMap((g) => g.fields)).find((f) => f.key === k);
+  assert.deepEqual([field("Bambu Lab X1E 0.4 nozzle", "BBL", "chamber_temperature")?.max, field("Bambu Lab H2D 0.4 nozzle", "BBL", "chamber_temperature")?.max], [60, 65]);
+  assert.ok(!field("x", "BBL", "wipe_tower_wall_type")!.options!.includes("cone") && !field("x", "BBL", "prime_volume") && field("x", "Prusa", "prime_volume"));
+});
+
+test("settings a printer has no use for are left out", () => {
+  const keys = (m: object, v: string) => tabsFor(m as never, v).flatMap((t) => t.groups.flatMap((g) => g.fields.map((f) => f.key)));
+  assert.ok(keys({ auxiliary_fan: "1" }, "BBL").includes("additional_cooling_fan_speed"));
+  assert.ok(!keys({}, "Prusa").includes("additional_cooling_fan_speed"));
+  assert.ok(!keys({}, "Prusa").includes("filament_prime_volume"));
+});
+
+test("each filament has its own price, and says where it is from", () => {
+  const at = (filamentPerKg: Record<string, number>, preset = "Generic PETG @K1") => cost({ filaments: [{ preset, type: "PETG", grams: 1000, ...filamentPrice(preset, "PETG", 1400) }], seconds: 0, copies: 1, power }, { ...defaultCosts, filamentPerKg });
+  const usual = at({}).material; assert.ok(usual > 10 && usual < 40); assert.match(at({}).assumptions[0], /usual price for its kind/);
+  // A price given on one printer counts on the next.
+  assert.equal(at({ "Generic PETG @Bambu Lab P1S 0.4 nozzle": 31 }).material, 31);
+});
+
+test("Anycubic filaments print at the temperature for the nozzle, and what was typed stays", () => {
+  const roll = (printer: string, more = {}) => ({ instantiation: "true", compatible_printers: [printer], nozzle_temperature: ["205"], nozzle_temperature_HS: ["270"], nozzle_temperature_BRASS: ["260"], fan_max_speed: ["100"], fan_max_speed_HS: ["0"], ...more });
+  const empty = { machine: {}, process: {}, filament: {} }, pr = new Profiles({ BBL: empty, Prusa: empty, OrcaFilamentLibrary: empty, Anycubic: { ...empty, filament: { X: roll("Anycubic Kobra X 0.4 nozzle"), S: roll("Anycubic Kobra S1 0.4 nozzle"), N: roll("Anycubic Kobra X 0.4 nozzle", { nozzle_temperature_HS: ["0"] }) } } } as never);
+  const of = (n: string) => pr.resolve("Anycubic", "filament", n), t = (p: object) => (p as any).nozzle_temperature[0];
+  assert.deepEqual(["X", "S", "N"].map((n) => t(of(n))), ["270", "260", "205"]); assert.deepEqual(of("X").fan_max_speed, ["0"]);
+  assert.equal(t(forNozzle(of("X"), "brass", "hardened")), "260");
+  assert.equal(t(forNozzle({ ...of("X"), nozzle_temperature: ["245"] }, "brass", "hardened")), "245");
+  pr.setUser({ stamp: "1", presets: { machine: {}, process: {}, filament: { Mine: { inherits: "X", nozzle_temperature: ["240"] } } } } as never);
+  assert.equal(t(of("Mine")), "240");
+});
+
+test("official values that contradict the maker are corrected", () => {
+  const empty = { machine: {}, process: {}, filament: {} }, base = { instantiation: "true", filament_density: ["1.04"], hot_plate_temp: ["100"], hot_plate_temp_initial_layer: ["100"], textured_plate_temp: ["0"], cool_plate_temp: ["0"] };
+  const pr = new Profiles({ BBL: empty, Prusa: empty, Anycubic: empty, OrcaFilamentLibrary: { ...empty, filament: { "Fiberon PA612-CF @System": base, "Generic PC @System": base, "Generic PLA @Anycubic": base, "Generic PCTG @System": base } } } as never), of = (n: string) => pr.resolve("BBL", "filament", n);
+  const pa = of("Fiberon PA612-CF @System"); assert.deepEqual([pa.hot_plate_temp, pa.hot_plate_temp_initial_layer, pa.cool_plate_temp], [["50"], ["50"], ["0"]]);
+  assert.deepEqual(["Generic PC @System", "Generic PCTG @System"].map((n) => of(n).filament_density), [["1.2"], ["1.04"]]);
+  assert.deepEqual(of("Generic PLA @Anycubic").textured_plate_temp, ["100"]);
+});
+
+test("plate and nozzle limits, and what to watch out for", () => {
+  assert.deepEqual(["Bambu Lab A1 mini", "Bambu Lab P1S", "Bambu Lab P2S", "Bambu Lab H2D", "Prusa MINI", "Prusa CORE One", "Anycubic Kobra 3 Max V2", "Anycubic Kobra 3 V2", "Anycubic Kobra X", "Bambu Lab A2L", "Anycubic Kobra S1 Max", "Anycubic Kobra Plus", "Anycubic Kobra 2 Plus", "Anycubic Kobra 2"].map((p) => bedMax(`${p} 0.4 nozzle`)), [80, 100, 110, 120, 100, 120, 90, 110, 100, 80, 120, 100, 90, 110]);
+  assert.deepEqual(["Bambu Lab X1 Carbon 0.2", "Bambu Lab H2D Pro 0.2", "Bambu Lab A1 0.6", "Bambu Lab A1 0.4", "Bambu Lab H2D Pro 0.8"].map((p) => shipped(`${p} nozzle`).material), ["stainless", "stainless", "hardened", "stainless", "carbide"]);
+  assert.deepEqual(["S1 Max", "X", "S1", "3 V2", "3"].map((p) => filamentSlots(`Anycubic Kobra ${p} 0.4 nozzle`, "Anycubic", 1, p === "3" ? "" : "T[next_extruder]".repeat(9))), [16, 16, 8, 8, 1]);
+  assert.deepEqual(["Anycubic Kobra X", "Anycubic Kobra 3", "Prusa XL 5T", "Anycubic Kobra 2", "Anycubic Kobra Max", "Anycubic Kobra", "Anycubic Kobra 3 Max V2"].map((p) => shipped(`${p} 0.4 nozzle`).maxTemp), [300, 300, 290, 260, 260, 260, 350]);
+  assert.ok(abrasive("FILL3D PPCF @System", "PP") && !abrasive("FILL3D PP @System", "PP"));
+  assert.ok(clogs("COEX TPU 60A", "TPU", 0.3) && clogs("COEX TPE 30D", "TPU", 0.3) && !clogs("Bambu TPU 95A HF", "TPU", 0.3));
+  const f = (preset: string, type: string) => ({ preset, type }), tpu = f("Bambu TPU 95A HF @BBL P1S", "TPU"), P1S = "Bambu Lab P1S 0.4 nozzle", A1 = "Bambu Lab A1 0.4 nozzle";
+  assert.match(cautions([f("Bambu PLA Basic", "PLA"), tpu], P1S, "Textured PEI Plate", "AMS").join(), /^Bambu TPU 95A HF can jam in an AMS/);
+  assert.deepEqual([cautions([tpu], P1S, "Textured PEI Plate"), cautions([f("Bambu TPU for AMS", "TPU-AMS")], P1S, "Textured PEI Plate", "AMS"), cautions([f("Generic ABS", "ABS")], P1S, "High Temp Plate")], [[], [], []]);
+  assert.match(cautions([f("Generic PETG", "PETG")], A1, "High Temp Plate").join(), /glue stick/);
+  const both = cautions([f("Generic ABS", "ABS"), f("Generic ASA", "ASA")], A1, "Textured PEI Plate", "AMS"); assert.equal(both.length, 1); assert.match(both[0], /^Generic ABS and Generic ASA can warp/);
+  assert.deepEqual([drying("Bambu PLA Basic", "PLA"), drying("Fiberon PA612-CF", "PA"), drying("Generic HIPS", "HIPS")], ["55 °C for 8 hours", "100 °C for 10 hours", undefined]);
 });

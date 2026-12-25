@@ -6,7 +6,7 @@ import { createInterface } from "node:readline/promises";
 import { loadConfig, type PrinterConfig } from "./config.ts";
 import { localPanel } from "./local.ts";
 import { orcaVersion, profiles } from "./orca.ts";
-import { connect, savePrinter } from "./printers.ts";
+import { connect, savePrinter, waysOf } from "./printers.ts";
 
 const home = homedir(), roaming = process.env.APPDATA ?? join(home, "AppData/Roaming");
 /** Apps that keep MCP servers in a JSON file under "mcpServers". */
@@ -73,13 +73,15 @@ async function addPrinter() {
   const preset = found.length === 1 ? found[0] : found[Number(await ask("Number: ")) - 1];
   if (!preset) throw new Error("That number isn't in the list");
   const id = await ask("A short name for it: ");
-  let connection: PrinterConfig["connection"] = "prusalink";
-  if (pr.vendorOf(preset) !== "Prusa") connection = /^2/.test(await ask("1. Bambu Connect: you press print in Bambu's app\n2. LAN Developer Mode: direct control, not supported by Bambu Lab\nNumber: ")) ? "bambu-lan" : "bambu-connect";
+  const ways = await waysOf(preset);
+  let connection: PrinterConfig["connection"] = ways[0];
+  if (ways[1] !== "bambu-lan") connection = ways[Number(await ask(`${ways.map((w, i) => `${i + 1}. ${w}`).join("\n")}\nNumber: `)) - 1] ?? ways[0];
+  else connection = /^2/.test(await ask("1. Bambu Connect: you press print in Bambu's app\n2. LAN Developer Mode: direct control, not supported by Bambu Lab\nNumber: ")) ? "bambu-lan" : "bambu-connect";
   const p: PrinterConfig = { id, preset, connection };
   if (connection !== "bambu-connect") {
     p.host = await ask("Address, e.g. 192.168.1.20: ");
     if (connection === "bambu-lan") p.serial = await ask("Serial number: ");
-    p.secret = await hidden(connection === "prusalink" ? "PrusaLink password (not shown): " : "Access code (not shown): ");
+    if (connection !== "sdcp") p.secret = await hidden({ prusalink: "PrusaLink password (not shown): ", "bambu-lan": "Access code (not shown): ", octoprint: "API key (not shown): ", moonraker: "API key, if it has one (not shown): ", sdcp: "" }[connection]);
   }
   await savePrinter(p);
   console.log(`Saved ${id}.`);

@@ -1,0 +1,12 @@
+{
+  "name": "Ribbon Cat",
+  "about": "One band that twists, crosses over and under itself and becomes a cat sitting tall.",
+  "parts": [{ "file": "ribbon-cat.stl", "name": "Cat", "copies": 1 }],
+  "material": "PLA",
+  "settings": { "wall_loops": "4", "sparse_infill_density": "20%", "brim_type": "outer_only", "brim_width": "5" },
+  "supports": false,
+  "needs": [],
+  "assembly": ["Print it standing, just as it loads.", "Peel off the brim."],
+  "limits": "A desk or shelf object. The tail can hold a few rings, nothing heavy, and it can snap if the cat is dropped. It should stay up when tilted up to about 20 degrees, worked out from its centre of gravity as if it were solid all through. Sliced and calculated only, not printed.",
+  "sources": []
+}

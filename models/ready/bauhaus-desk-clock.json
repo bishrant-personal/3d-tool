@@ -1,0 +1,75 @@
+{
+  "name": "Bauhaus Desk Clock",
+  "category": "Clocks",
+  "about": "A round desk clock held between a square and a triangle.",
+  "parts": [
+    {
+      "file": "bauhaus-desk-clock-drum.stl",
+      "name": "Dial (white)",
+      "copies": 1
+    },
+    {
+      "file": "bauhaus-desk-clock-backing.stl",
+      "name": "Disc behind the dial (black)",
+      "copies": 1
+    },
+    {
+      "file": "bauhaus-desk-clock-bar.stl",
+      "name": "Bar (black)",
+      "copies": 1
+    },
+    {
+      "file": "bauhaus-desk-clock-square.stl",
+      "name": "Square (blue)",
+      "copies": 1
+    },
+    {
+      "file": "bauhaus-desk-clock-triangle.stl",
+      "name": "Triangle (yellow)",
+      "copies": 1
+    },
+    {
+      "file": "bauhaus-desk-clock-hour-hand.stl",
+      "name": "Hour hand (red)",
+      "copies": 1
+    },
+    {
+      "file": "bauhaus-desk-clock-minute-hand.stl",
+      "name": "Minute hand (black)",
+      "copies": 1
+    },
+    {
+      "file": "bauhaus-desk-clock-cap.stl",
+      "name": "Cap (red)",
+      "copies": 1
+    }
+  ],
+  "material": "PLA",
+  "settings": {
+    "wall_loops": "3",
+    "sparse_infill_density": "15%"
+  },
+  "supports": false,
+  "needs": [
+    "1 quartz clock movement, Euroshaft type, 56 x 56 x 16 mm, 16 mm shaft for dials 0 to 6 mm thick, hour hand hole 5.0 mm, minute hand hole 4 x 3 mm, with its hex nut (13 mm wide or less, 2.5 mm high or less), brass washer and hand nut",
+    "1 AA alkaline battery",
+    "A few drops of superglue"
+  ],
+  "assembly": [
+    "Print everything the way the files lie. The front of the dial, the square and the triangle lie on the plate, so a textured plate gives them a fine matt face.",
+    "Lay the coloured disc behind the dial, stops towards you, until it lies flat.",
+    "Put the movement between the four stops without its rubber washer, shaft through the hole. Fit the brass washer and the hex nut from the front.",
+    "Glue the square and the triangle into the slots of the bar.",
+    "Set the dial in its round seat with the key under it in the slot. It can stay loose, so you can lift it out to change the battery.",
+    "Push the hour hand on straight, collar first, at 12. Press it down until it holds. If it is too tight, turn a 5 mm drill in the hole by hand.",
+    "Set the minute hand on the flat shaft at 12 and hold it with the hand nut. Finger tight is enough.",
+    "Turn the minute hand through 12 hours by hand, or with the wheel on the back. The hands must not touch each other or the dial.",
+    "Press the cap over the hand nut, then put in the battery."
+  ],
+  "limits": "200 mm wide, 135 mm high, 42 mm deep at the foot and 58 mm with the hands. The dial with its disc is 5 mm thick, so a 16 mm shaft is needed. It tips forward at 19 degrees and back at 33 degrees, movement and battery not counted. The hand holes suit a Takane type Euroshaft movement with a 5.0 mm hour pipe and a 4 x 3 mm minute shaft. German UTS movements (3.5 x 2.8 mm) and push-on movements (3.1 or 3.5 mm round) need another minute hand. Sizes were checked on the computer, not with a real movement.",
+  "sources": [
+    "https://www.clockshop.com.au/euroshaft-step-clock-movement-by-takane-16mm-shaft",
+    "https://www.flume.de/media/7e/53/92/1599048721/pimFile_0000004841.pdf",
+    "https://itpnyu.github.io/clock-club/Making_Custom_Clock_Hands"
+  ]
+}

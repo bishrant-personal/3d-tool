@@ -1,0 +1,44 @@
+{
+  "name": "Teeth case, Samsung Galaxy Buds4 and Buds4 Pro",
+  "kind": "resin",
+  "about": "A two-part cover shaped like a dental plaster cast, so the case opens like a mouth. Unofficial, not made or approved by the maker of the earbuds.",
+  "parts": [
+    {
+      "file": "teeth-case-galaxy-buds-4-body.stl",
+      "name": "Lower teeth, for the case",
+      "copies": 1
+    },
+    {
+      "file": "teeth-case-galaxy-buds-4-lid.stl",
+      "name": "Upper teeth, for the lid",
+      "copies": 1
+    },
+    {
+      "file": "teeth-case-galaxy-buds-4-fit-ring.stl",
+      "name": "Fit ring, print and try this first",
+      "copies": 1
+    }
+  ],
+  "material": "ABS-like or tough resin",
+  "settings": {
+    "layer_height": "0.05"
+  },
+  "supports": true,
+  "needs": [
+    "Thin double-sided tape, about 0.1 mm thick and 5 mm wide, 60 mm of it"
+  ],
+  "assembly": [
+    "Print the fit ring first and slide it over the lower half of the case. If it is tight or loose, scale all parts a little before you print the cover.",
+    "Print both parts the way the files lie, with supports. The teeth face up and the supports stand on the inside and the rim.",
+    "Wash, take off the supports, then cure. Sand the marks inside until they are flat.",
+    "Slide the case into the lower teeth. If it is loose, add a strip of tape inside the front.",
+    "Put two strips of tape inside the upper teeth, press them onto the closed lid and hold for 30 seconds.",
+    "Open and close the lid slowly the first time. If it touches anywhere, take the cover off and sand that spot."
+  ],
+  "limits": "Not printed and not tried on a real case. Fit was checked on a computer against a model of the case: 0.2 mm clearance all round, and the lid turns 95 degrees without touching. The outside size is from the maker, but the corners, the split, the hinge and the openings were measured in photos or guessed, and can be 1 to 2 mm off. Walls are 1.5 mm or more, thinner only at the rounded edges. Standard resin is brittle and can crack if dropped, so use a tough or ABS-like one. Wireless charging goes through 1.6 mm of resin plus the 0.2 mm gap. No limit from Samsung was found; Apple allows 2.5 mm for its own cases, so slower charging and a weaker magnet are possible. Sliced for an Elegoo Mars 3 at 0.05 mm: lower teeth 2.5 h and 21 ml, upper teeth 2.4 h and 23 ml, supports included.",
+  "sources": [
+    "https://news.samsung.com/global/samsung-unveils-all-new-galaxy-buds4-series-with-ultimate-sound",
+    "https://www.gsmarena.com/samsung_galaxy_buds4_pro_review-news-72379.php",
+    "https://developer.apple.com/accessories/Accessory-Design-Guidelines.pdf"
+  ]
+}

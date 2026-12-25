@@ -1,0 +1,12 @@
+{
+  "name": "Twist Vase",
+  "about": "A tall twisted vase for dried flowers, printed as one unbroken spiral wall.",
+  "parts": [{ "file": "twist-vase.stl", "name": "Vase", "copies": 1 }],
+  "material": "PLA",
+  "settings": { "spiral_mode": "1", "outer_wall_line_width": "0.6", "bottom_shell_layers": "6" },
+  "supports": false,
+  "needs": ["About 250 g of dry sand or fine gravel for weight"],
+  "assembly": ["Keep vase mode on. Without it the file prints as a solid block.", "Pour in the sand, about 30 mm deep, then add the flowers. The neck is 33 mm wide inside."],
+  "limits": "For dried flowers only: a single 0.6 mm wall is not sure to hold water. Use the sand. Calculated with 30 g of flowers, it tips at a lean of 12 degrees without sand and 35 degrees with 250 g of it. A push at the lip of about 0.5 N (50 g) can still tip it, so keep it away from edges, children and pets.",
+  "sources": []
+}

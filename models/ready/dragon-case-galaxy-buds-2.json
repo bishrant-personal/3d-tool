@@ -1,0 +1,47 @@
+{
+  "name": "Dragon case, Samsung Galaxy Buds2, Buds2 Pro, Buds Pro and Buds FE",
+  "about": "An earbud case cover made of overlapping dragon scales, with one half-open eye.",
+  "kind": "resin",
+  "parts": [
+    {
+      "file": "dragon-case-galaxy-buds-2-body.stl",
+      "name": "Body",
+      "copies": 1
+    },
+    {
+      "file": "dragon-case-galaxy-buds-2-lid.stl",
+      "name": "Lid",
+      "copies": 1
+    },
+    {
+      "file": "dragon-case-galaxy-buds-2-fit-ring.stl",
+      "name": "Fit ring, print and try this first",
+      "copies": 1
+    }
+  ],
+  "material": "Tough or ABS-like resin, or standard resin with 10 to 20% flexible resin mixed in. Plain standard resin is brittle and can crack when the case is dropped or pushed in.",
+  "settings": {
+    "layer_height": "0.05"
+  },
+  "supports": true,
+  "needs": [
+    "About 37 ml of resin with supports, an estimate",
+    "Two thin strips of double-sided tape, about 0.1 mm thick, to hold the lid",
+    "Isopropyl alcohol, gloves and a UV lamp"
+  ],
+  "assembly": [
+    "Keep the parts turned as they are: opening down, leaning back. Put supports inside and on the back, none on the front.",
+    "Print the fit ring first. It should slide on without force and line up with the split, the light and the port.",
+    "Wash well between the raised lines, dry, then cure. Stop curing when the surface is no longer sticky, too long makes it brittle.",
+    "Sand the support marks off, then slide the body cover on from below without force.",
+    "Tape the lid cover on and open it slowly once to check that it clears.",
+    "Wash dark paint into the scales and wipe it off the high places. A drop of gloss varnish makes the eye look wet."
+  ],
+  "limits": "Only checked on the computer, never on a real case. Room for the case is 0.2 mm all round, the wall under the pattern is about 1.5 mm. The scales are 4.6 to 9.6 mm wide on every size and up to about 2.5 mm deep. Some sizes of this case were read from photos, so try the fit ring first. In the model the lid opens to 95 degrees without touching. Wireless charging has up to 1.8 mm of resin and air and may be slower. Not made or approved by Samsung. The slicer finds small hollows under the lid's scales that can pull on the film. Lift slowly, and check the lid after washing.",
+  "sources": [
+    "https://www.samsung.com/global/galaxy/galaxy-buds2/specs/",
+    "https://www.samsungmobilepress.com/media-assets/galaxy-buds2-pro?tab=specs",
+    "https://www.samsung.com/ae/support/mobile-devices/galaxy-buds-fe-specifications-and-design/",
+    "https://m.gsmarena.com/samsung_galaxy_buds2_leak_through_fcc_pictures_of_buds_and_case-news-49356.php"
+  ]
+}

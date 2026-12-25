@@ -1,7 +1,11 @@
-// Shows the panel in an ordinary browser tab, for `slicebridge ui`. The page stands in for the AI app.
-import { AppBridge, PostMessageTransport } from "@modelcontextprotocol/ext-apps/app-bridge";
+// The page for `slicebridge ui`.
+import { no3D, showPanel } from "./frame.ts";
+import { loader } from "./loader.ts";
+import { setupCard } from "./setup.ts";
 
-const token = location.hash.slice(1), dark = matchMedia("(prefers-color-scheme: dark)"), theme = () => dark.matches ? "dark" as const : "light" as const;
+// Kept for this tab only, so that a reload still works.
+const token = location.hash.slice(1) || sessionStorage.getItem("token") || "";
+sessionStorage.setItem("token", token);
 history.replaceState(null, "", "/"); // keep the token out of the address bar and history
 async function ask(path: string, body?: unknown): Promise<any> {
   let r: Response;
@@ -11,23 +15,18 @@ async function ask(path: string, body?: unknown): Promise<any> {
   return { isError: true, content: [{ type: "text", text: r.status === 403 ? "This tab is no longer allowed in. Open the link from the terminal again." : await r.text() }] };
 }
 
-const start = await ask("/start");
-if (!start.html) document.body.textContent = start.content[0].text;
-else {
-  const f = document.createElement("iframe");
-  f.sandbox.add("allow-scripts");
-  f.title = "SliceBridge";
-  document.body.replaceChildren(f);
-  // Already as big as it gets, so there is no full screen button.
-  const context = () => ({ theme: theme(), displayMode: "fullscreen" as const, availableDisplayModes: ["inline" as const] });
-  const bridge = new AppBridge(null, { name: "slicebridge-local", version: "1.0.0" }, { serverTools: {}, updateModelContext: { text: {} } }, { hostContext: context() });
-  bridge.oncalltool = (p) => ask("/call", p);
-  bridge.onupdatemodelcontext = async () => ({});
-  const ready = new Promise<void>((r) => { bridge.oninitialized = () => r(); });
-  await bridge.connect(new PostMessageTransport(f.contentWindow!, f.contentWindow!));
-  f.srcdoc = start.html;
-  await ready;
-  dark.onchange = () => bridge.setHostContext(context());
-  await bridge.sendToolInput({ arguments: {} });
-  await bridge.sendToolResult(start.result);
+// While the tool is being worked on, a new build reloads the page.
+const build = document.body.dataset.dev;
+if (build) setInterval(async () => { const now = await fetch("/dev").then((r) => r.ok ? r.text() : build, () => build); if (now !== build) location.reload(); }, 1500);
+
+const wait = loader(document.getElementById("wait")!, "Opening 3D Tool");
+let start = await ask("/start");
+if (start.setup) {
+  wait.show(setupCard(start.setup));
+  // The installer needs a moment to finish after the program first appears.
+  let tries = 0;
+  while (start.setup || start.result?.isError && ++tries < 20) { await new Promise((r) => setTimeout(r, 3000)); start = await ask("/start"); if (start.isError) break; if (!start.setup) wait.show(); }
 }
+const blind = no3D();
+if (!start.html || blind) wait.say(blind ?? start.content[0].text);
+else await showPanel(start, (p) => ask("/call", p)).then(wait.stop, (e) => wait.say((e as Error).message));

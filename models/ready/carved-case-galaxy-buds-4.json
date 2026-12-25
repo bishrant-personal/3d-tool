@@ -1,0 +1,42 @@
+{
+  "name": "Carved case, Galaxy Buds4",
+  "kind": "resin",
+  "about": "A protective cover for an earbud case, with carved ribs that flow over the lid without a break.",
+  "parts": [
+    {
+      "file": "carved-case-galaxy-buds-4-body.stl",
+      "name": "Lower case",
+      "copies": 1
+    },
+    {
+      "file": "carved-case-galaxy-buds-4-lid.stl",
+      "name": "Lid",
+      "copies": 1
+    },
+    {
+      "file": "carved-case-galaxy-buds-4-fit-ring.stl",
+      "name": "Test ring",
+      "copies": 1
+    }
+  ],
+  "material": "ABS-like resin",
+  "settings": {},
+  "supports": true,
+  "needs": [
+    "Tough or ABS-like resin. Standard resin is brittle and can crack when dropped",
+    "Thin double-sided tape, 0.1 mm, for the lid"
+  ],
+  "assembly": [
+    "Print the test ring first and slide the closed case in from above. It should go in without force, with the top edge of the ring just below the split of the case and the light and port in the openings.",
+    "Print both parts the way the files lie, with supports. Most supports stand inside, on the rim and on the plain back.",
+    "Wash, take off the supports, then cure. Sand the marks inside until the case slides in without force.",
+    "Slide the lower cover on from below.",
+    "Put two strips of tape inside the lid cover and press it onto the lid.",
+    "Open the lid slowly the first time and check that nothing rubs at the hinge."
+  ],
+  "limits": "An unofficial accessory, not made or approved by Samsung, and not tried on a real case. Check the fit with the test ring first. Only the outside size (51 x 28.3 x 51 mm) is published. The split, corners, hinge and openings come from photos and can be 1 to 2 mm off. 0.2 mm of room all round, wall 1.7 mm. With the hinge where it is assumed, the lid opens to 95 degrees without touching. The cover adds 1.9 mm under the case. Apple allows a wireless charger up to 2.5 mm away, so charging should work but may be slower, and Samsung gives no figure. Sliced for an Elegoo Mars 5 Ultra at 0.05 mm: lower case 99 min and 16.5 ml, lid 103 min and 18.4 ml, supports included.",
+  "sources": [
+    "https://news.samsung.com/global/samsung-unveils-all-new-galaxy-buds4-series-with-ultimate-sound",
+    "https://www.gsmarena.com/samsung_galaxy_buds4_pro_review-news-72379.php"
+  ]
+}

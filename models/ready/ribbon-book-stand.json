@@ -1,0 +1,17 @@
+{
+  "name": "Ribbon Book Stand",
+  "about": "One folded ribbon that keeps four books lying flat on a desk, with a small shelf on top.",
+  "parts": [{ "file": "ribbon-book-stand.stl", "name": "Stand", "copies": 1 }],
+  "material": "PETG",
+  "settings": { "wall_loops": "5", "sparse_infill_density": "10%", "sparse_infill_pattern": "gyroid", "brim_type": "outer_only", "brim_width": "3" },
+  "supports": false,
+  "needs": ["About 760 g of PETG (one full 1 kg spool)", "Optional: 4 stick-on rubber feet, 8 to 10 mm wide and up to 2 mm high"],
+  "assembly": [
+    "Print it lying on its side, as the file comes. Do not stand it up.",
+    "Peel off the thin brim and stand it on the long, wide end.",
+    "If you want rubber feet, stick one under each corner of the foot.",
+    "Put the thickest book at the bottom. Slots open to the right, left, right and left, and each book rests on the shelf below it."
+  ],
+  "limits": "Made for 1 kg on each shelf. Calculated with the infill ignored and 1500 MPa stiffness (the data sheet value for printed PETG): highest stress about 2.1 MPa, and the shelf edges sink up to 4 to 6 mm. PETG slowly gives way under a constant load, so allow twice that over time. Clear slot heights from the bottom are 50, 43, 40 and 36 mm. With that sinking counted, use books up to 43, 38, 35 and 34 mm thick for long storage. Weight resting anywhere on the top shelf stays inside the foot, but an empty stand tips from a sideways push of about 2 N (200 g) at the top, so put a book in the bottom slot first. Keep PLA prints away from sun and heaters. Needs a true 220 x 220 mm plate: 212 mm long, 218 mm with the brim. Sliced and calculated only.",
+  "sources": ["https://cdn.shopify.com/s/files/1/1745/6181/files/PETG_TechSheet_ENG.pdf"]
+}

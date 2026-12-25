@@ -1,0 +1,27 @@
+{
+  "category": "Camera",
+  "name": "Phone Tripod Clamp",
+  "about": "A sliding clamp that puts a phone on any tripod, upright or sideways.",
+  "parts": [
+    { "file": "phone-tripod-clamp-body.stl", "name": "Body", "copies": 1 },
+    { "file": "phone-tripod-clamp-jaw.stl", "name": "Sliding jaw", "copies": 1 },
+    { "file": "phone-tripod-clamp-knob.stl", "name": "Knob (orange)", "copies": 1 }
+  ],
+  "material": "PETG",
+  "settings": { "wall_loops": "4", "sparse_infill_density": "30%" },
+  "supports": false,
+  "needs": [
+    "2 steel hex nuts 1/4-20 (11.1 mm across the flats, 5.6 mm thick)",
+    "1 hex bolt M5 x 20 and 1 M5 nut",
+    "Self-adhesive rubber or foam, 1 mm thick: 2 pieces of 11 x 22 mm"
+  ],
+  "assembly": [
+    "Push the two 1/4-20 nuts into the slots in the side of the body. A drop of glue keeps them there.",
+    "Press the M5 nut into the six-sided pocket inside the sliding jaw. Pulling it in with the bolt is the easy way.",
+    "Press the M5 bolt into the knob and turn it into the jaw.",
+    "Stick the rubber in both jaws.",
+    "Slide the jaw onto the bar with its lip pointing down. Push it onto the phone, then tighten the knob until the bolt sits in a groove."
+  ],
+  "limits": "For phones 55 to 85 mm wide and up to 13 mm thick, case included. Safe load 0.5 kg, a phone with a small microphone or light. Calculated stress in the bar is 3 MPa for three times that kind of load, against about 45 MPa for PETG along the layers. Tighten the tripod screw by hand only. Do not use it over people or on a moving vehicle. Sliced and calculated only, not load tested.",
+  "sources": ["https://cdn.standards.iteh.ai/samples/55918/c73a7958dcef45ada49bf2fdcc959786/ISO-1222-2010.pdf", "https://www.mcmaster.com/products/uncoated-6061-aluminum-hex-nuts/", "https://www.phonearena.com/phones/compare/Apple-iPhone-17-Pro-Max,Samsung-Galaxy-S25-Ultra/phones/12496,12343"]
+}

@@ -1,0 +1,46 @@
+{
+  "name": "Dragon case, Samsung Galaxy Buds3, Buds3 Pro and Buds3 FE",
+  "about": "An earbud case cover made of overlapping dragon scales, with one half-open eye.",
+  "kind": "resin",
+  "parts": [
+    {
+      "file": "dragon-case-galaxy-buds-3-body.stl",
+      "name": "Body",
+      "copies": 1
+    },
+    {
+      "file": "dragon-case-galaxy-buds-3-lid.stl",
+      "name": "Lid",
+      "copies": 1
+    },
+    {
+      "file": "dragon-case-galaxy-buds-3-fit-ring.stl",
+      "name": "Fit ring, print and try this first",
+      "copies": 1
+    }
+  ],
+  "material": "Tough or ABS-like resin, or standard resin with 10 to 20% flexible resin mixed in. Plain standard resin is brittle and can crack when the case is dropped or pushed in.",
+  "settings": {
+    "layer_height": "0.05"
+  },
+  "supports": true,
+  "needs": [
+    "About 31 ml of resin with supports, an estimate",
+    "Two thin strips of double-sided tape, about 0.1 mm thick, to hold the lid",
+    "Isopropyl alcohol, gloves and a UV lamp"
+  ],
+  "assembly": [
+    "Keep the parts turned as they are: opening down, leaning back. Put supports inside and on the back, none on the front.",
+    "Print the fit ring first. It should slide on without force and line up with the split, the light and the port.",
+    "Wash well between the raised lines, dry, then cure. Stop curing when the surface is no longer sticky, too long makes it brittle.",
+    "Sand the support marks off, then slide the body cover on from below without force.",
+    "Tape the lid cover on and open it slowly once to check that it clears.",
+    "Wash dark paint into the scales and wipe it off the high places. A drop of gloss varnish makes the eye look wet."
+  ],
+  "limits": "Only checked on the computer, never on a real case. Room for the case is 0.2 mm all round, the wall under the pattern is about 1.5 mm. The scales are 4.6 to 9.6 mm wide on every size and up to about 2.5 mm deep. Some sizes of this case were read from photos, so try the fit ring first. In the model the lid opens to 105 degrees without touching. Wireless charging has up to 2.48 mm of resin and air and may be slower. Not made or approved by Samsung.",
+  "sources": [
+    "https://www.samsung.com/ca/mobile-accessories/galaxy-buds3-pro-charging-case-ep-qr630cwegca",
+    "https://news.samsung.com/global/samsung-introduces-galaxy-buds3-fe",
+    "https://www.soundguys.com/samsung-galaxy-buds3-pro-review-119540"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "name": "Fox Lamp",
+  "about": "A sleeping fox wrapped open round a glowing ball, for a bedside or a shelf.",
+  "parts": [
+    { "file": "fox-lamp-fox.stl", "name": "Fox", "copies": 1 },
+    { "file": "fox-lamp-ball.stl", "name": "Ball (white)", "copies": 1 },
+    { "file": "fox-lamp-cup.stl", "name": "Cup (white)", "copies": 1 },
+    { "file": "fox-lamp-stand.stl", "name": "Light stand", "copies": 1 },
+    { "file": "fox-lamp-nose.stl", "name": "Nose (black)", "copies": 1 }
+  ],
+  "material": "PLA",
+  "settings": { "wall_loops": "3", "sparse_infill_density": "10%" },
+  "supports": false,
+  "needs": [
+    "Round USB LED puck for printed lamps (sold as LED Lamp Kit 001 or compatible), 59.5 mm wide and 8.3 mm high, 5 V, 4 W at most, warm white, cable up to 5 mm thick",
+    "5 V USB charger",
+    "A small drop of glue for the nose"
+  ],
+  "assembly": [
+    "Push the nose into its hole with a small drop of glue.",
+    "Lay the LED puck on the light stand, light side up, and lead its cable down through the slot in the edge.",
+    "Set the cup over the puck with its notch at the cable, inside the rim of the stand.",
+    "Drop the collar of the ball into the top of the cup.",
+    "Hold the fox over the stand, line up the three lugs with the three gaps, bring them together and turn a sixth of a round until it stops. The slot now meets the notch at the back of the fox.",
+    "Press the cable into the notch. To change the light, hold the bar under the stand and turn it back."
+  ],
+  "limits": "Only for a 5 V LED puck, never a mains bulb. Only sliced and calculated, not printed. The heat was not measured: PLA goes soft near 55 C, so use PETG for the cup and stand if the puck gets more than hand warm. The LED sizes come from shop pages, so measure yours before printing. It tips only past about 37 degrees, worked out from the centre of gravity 49 mm up and 38 mm inside the edge of the foot. The top inside the head and the top of the ball print as short bridges.",
+  "sources": [
+    "https://www.newegg.com/3dzwman-led-lamp-kit-001/p/1GS-0178-005D4",
+    "https://stemfinity.com/collections/all/products/bambu-labs-led-lamp-kit"
+  ]
+}

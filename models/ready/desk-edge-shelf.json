@@ -1,0 +1,52 @@
+{
+  "name": "Desk Edge Shelf",
+  "about": "A cubby for small books that slips over the desk edge and clamps from below, with a low rail around the desk top.",
+  "parts": [
+    {
+      "file": "desk-edge-shelf-body.stl",
+      "name": "Shelf",
+      "copies": 1
+    },
+    {
+      "file": "desk-edge-shelf-screw.stl",
+      "name": "Thumb screw",
+      "copies": 2
+    },
+    {
+      "file": "desk-edge-shelf-nut.stl",
+      "name": "Nut",
+      "copies": 2
+    },
+    {
+      "file": "desk-edge-shelf-pad.stl",
+      "name": "Pad (print in TPU 95A, or in PETG with a felt disc on top)",
+      "copies": 2
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "5",
+    "sparse_infill_density": "30%",
+    "brim_type": "outer_only",
+    "brim_width": "5"
+  },
+  "supports": false,
+  "needs": [
+    "Pads in PETG only: 2 stick-on felt discs, 28 mm wide, 1 mm thick",
+    "Optional: 1 mm felt or silicone tape, 12 mm wide, about 400 mm, for the foot of the rail, on desk tops up to 28 mm"
+  ],
+  "assembly": [
+    "Drop a nut into each square seat from above, flange up.",
+    "Turn a screw into each nut from below until the thread ends level with the top of the nut.",
+    "Set a pad on each screw tip, flat side up.",
+    "Slide the shelf over the desk edge until the uprights stop it.",
+    "Tighten both screws with your fingers only, a little on each side in turn. Check them again after a day, because plastic settles."
+  ],
+  "limits": "Safe load 2 kg in the cubby, desk tops 18 to 30 mm thick with a square edge and 106 mm of free space underneath. Many IKEA tops are about 35 mm and do not fit. Calculated for solid walls with 2 kg and 60 N on each screw: 10 MPa at the uprights along the layers, and 4 MPa where the rail arms start, across the layers. With 1.4 times for the rounded corners that is 14 and 6 MPa. Against 45 MPa along and 18 MPa across the layers for PETG, the safety factor is about 3. Books up to about 180 mm long fit lying down. Don't lean on it, don't use tools on the screws, and keep it out of hot cars and off heaters. Sliced and calculated only, not load tested.",
+  "sources": [
+    "https://asked3d.com/guides/3d-printed-replacement-parts",
+    "https://shop.polymaker.com/blogs/news/petg-vs-pla",
+    "https://www.ikea.com/us/en/p/linnmon-tabletop-white-00251135/",
+    "https://www.ikea.com/us/en/p/idasen-tabletop-black-60403881/"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "category": "Music",
+  "name": "Pick Sunrise",
+  "about": "A desk stand where seven slots spread your guitar picks like the rays of a rising sun.",
+  "parts": [{ "file": "pick-sunrise-stand.stl", "name": "Stand", "copies": 1 }, { "file": "pick-sunrise-sun.stl", "name": "Sun (yellow or orange)", "copies": 1 }],
+  "material": "PLA",
+  "settings": { "sparse_infill_density": "15%" },
+  "supports": false,
+  "needs": ["A drop of super glue for the sun"],
+  "assembly": ["Print both parts on their backs, the way the files lie.", "Glue the sun into the half-round pocket, flat side level with the base.", "Slide the picks in with the point first."],
+  "limits": "Each slot is 2.6 mm wide, 19 mm deep and 33 mm long. It takes picks up to 32 mm wide and 1.5 mm thick, or two or three thin ones, so 7 to 21 picks. Checked on the computer with a 30 x 26 mm pick, not with real ones.",
+  "sources": ["https://www.guitarcenter.com/DAndrea/Pro-Plec-Guitar-Picks-Small-Pointed-Teardrop-One-Dozen.gc", "https://www.zzounds.com/item--DNP41812?siid=3001"]
+}

@@ -1,0 +1,18 @@
+{
+  "category": "Organisers",
+  "name": "Shape Cups",
+  "about": "A round, a square and a three-sided cup for pens and small things, standing in one long base.",
+  "parts": [
+    { "file": "shape-cups-base.stl", "name": "Base (black)", "copies": 1 },
+    { "file": "shape-cups-round.stl", "name": "Round cup (blue)", "copies": 1 },
+    { "file": "shape-cups-square.stl", "name": "Square cup (red)", "copies": 1 },
+    { "file": "shape-cups-triangle.stl", "name": "Three-sided cup (yellow)", "copies": 1 }
+  ],
+  "material": "PLA",
+  "settings": { "wall_loops": "3", "sparse_infill_density": "15%" },
+  "supports": false,
+  "needs": ["Optional: 4 stick-on rubber feet, 8 mm wide"],
+  "assembly": ["Print each part in its own colour. The cups stand upright, the base lies flat.", "Set the cups in the base. They sit 9 mm deep with 0.25 mm of room, so they lift out to be emptied."],
+  "limits": "The round cup is 52 mm wide inside and 102 mm deep, for pens, scissors and rulers. The square one is 44 mm and 76 mm deep, the three-sided one 50 mm deep for clips and rubbers. The whole weighs about 170 g, so a hard push at the top of the round cup can tip it. Rubber feet stop it sliding.",
+  "sources": ["https://pmc.ncbi.nlm.nih.gov/articles/PMC3769683", "https://artsandculture.google.com/story/OwURAJwcVUkTow"]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Gear Bearing",
+  "about": "A fidget of eight gears that roll inside each other, printed already meshed.",
+  "parts": [{ "file": "gear-bearing.stl", "name": "Gear bearing", "copies": 1 }],
+  "material": "PLA",
+  "settings": { "layer_height": "0.2", "wall_loops": "3", "sparse_infill_density": "15%", "brim_type": "no_brim", "enable_support": "0" },
+  "supports": false,
+  "needs": ["Optional: a 1/4 inch (6.35 mm) hex bit or hex key to spin the middle gear"],
+  "assembly": ["Print it flat, as it lies, with no supports and no brim.", "Hold the ring, push a 1/4 inch hex bit into the middle and turn it back and forth until the gears let go.", "Spin it a few minutes to wear the teeth in."],
+  "limits": "A fidget, not a machine bearing: no load or speed rating was worked out. The gap between teeth is 0.42 mm, so there is a little play, and a printer that over-extrudes can fuse it. Teeth: sun 17, six planets of 10, ring 37, and (17 + 37) / 6 = 9, so the planets sit evenly. Only sliced and calculated, not printed yet.",
+  "sources": ["https://e-university.tu-sofia.bg/e-conf/files/169/paper_10.47978@TUS.2022.72.01.006.pdf", "https://gist.github.com/mccv/646f4d65c8b6eebbd4ff3ac5f39683dd", "https://jlc3dp.com/blog/print-in-place-hinge"]
+}

@@ -1,6 +1,6 @@
 // The built server, the real OrcaSlicer, and stand-in printers. Needs OrcaSlicer; run `npm run build` first.
 import assert from "node:assert/strict";
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { call, CORE, MODEL, P1S, root, SERIAL, setup, TWO } from "./setup.ts";
@@ -120,7 +120,7 @@ test("printers", async (t) => {
     assert.match(c, /0.6 mm nozzle/);
   });
   await t.test("a saved password isn't sent to a new address", async () => {
-    assert.match((await add({ id: "core", preset: CORE, connection: "prusalink", host: "127.0.0.1:9" })).text, /password or access code are needed/);
+    assert.match((await add({ id: "core", preset: CORE, connection: "prusalink", host: "127.0.0.1:9" })).text, /password, access code or API key is needed/);
   });
   await t.test("a job for another printer is refused", async () => {
     const r = await call(client, "start_print", { job_id: await sliced(P1S), printer_id: "core" });
@@ -203,21 +203,101 @@ test("colours, nozzles and mixed plates", async (t) => {
   });
 });
 
+test("objects print where they are put", async (t) => {
+  const slice = (o: object) => call(client, "slice_model", { model: MODEL, printer: P1S, ...o });
+  /** Each part's outer walls, as [left, right, front, back] from the middle of a 256 mm plate. A part is any run of walls near the place it should be. */
+  const walls = (gcode: string, at: number[][]) => {
+    const boxes = at.map(() => [Infinity, -Infinity, Infinity, -Infinity]);
+    let x = 0, y = 0, on = false;
+    for (const l of readFileSync(gcode, "utf8").split("\n")) {
+      if (l.startsWith("; FEATURE:")) on = l.includes("Outer wall");
+      else if (/^G[0-3] /.test(l)) {
+        x = +(/ X([-\d.]+)/.exec(l)?.[1] ?? x); y = +(/ Y([-\d.]+)/.exec(l)?.[1] ?? y);
+        if (!on || !/ E\.?\d/.test(l)) continue;
+        const [u, v] = [x - 128, y - 128], k = at.map((p, i) => [Math.hypot(u - p[0], v - p[1]), i]).sort((a, b) => a[0] - b[0])[0][1], b = boxes[k];
+        b[0] = Math.min(b[0], u); b[1] = Math.max(b[1], u); b[2] = Math.min(b[2], v); b[3] = Math.max(b[3], v);
+      }
+    }
+    return boxes;
+  };
+  const near = (b: number[], [x, y]: number[], w: number, d: number) => assert.ok([b[0] - (x - w / 2), b[1] - (x + w / 2), b[2] - (y - d / 2), b[3] - (y + d / 2)].every((v) => Math.abs(v) < 2.8), `${b.map((v) => v.toFixed(1))} should be ${w} × ${d} around ${x}, ${y}`);
+  await t.test("each with its own turn and size", async () => {
+    const at = [[-60, 40], [70, -60]], r = await slice({ places: [{ at: at[0] }, { at: at[1], rotate: [0, 0, 90], scale: 0.5 }] });
+    assert.ok(!r.error, r.text);
+    const b = walls(r.data.job.gcode, at);
+    near(b[0], at[0], 50, 45); near(b[1], at[1], 22.5, 25);
+    assert.deepEqual(r.data.job.warnings, []);
+  });
+  await t.test("several solids, models and filaments", async () => {
+    const at = [[-70, 60], [70, 60], [0, -50]], r = await slice({ model: TWO, filaments: [{ color: "#FF0000" }, { color: "#0000FF" }], body_filaments: [1, 2], places: [{ at: at[0] }, { at: at[1] }], extra_models: [{ model: MODEL, filament: 2, places: [{ at: at[2], rotate: [0, 0, 90] }] }] });
+    assert.ok(!r.error, r.text);
+    near(walls(r.data.job.gcode, at)[2], at[2], 45, 50);
+    assert.ok(r.data.job.filaments.every((f: any) => f.grams > 1), r.text);
+  });
+  await t.test("overlaps are pointed out, and the edge is refused", async () => {
+    const [joined, over] = await Promise.all([slice({ places: [{ at: [0, 0] }, { at: [20, 0] }] }), slice({ places: [{ at: [0, 0] }, { at: [115, 0] }] })]);
+    assert.ok(joined.error); assert.match(joined.text, /Two objects overlap.*Move them apart/);
+    assert.ok(over.error); assert.match(over.text, /hangs over the edge/);
+  });
+  await t.test("without places, unlike copies are arranged", async () => {
+    const r = await slice({ places: [{}, { scale: 0.5 }, { rotate: [0, 0, 45] }] });
+    assert.ok(!r.error, r.text); assert.deepEqual(r.data.job.warnings, []);
+  });
+});
+
+test("uploads, cancelling and misspelled settings", async () => {
+  const send = async (name: string, data: string) => (await call(client, "panel_upload", { name, data: Buffer.from(data).toString("base64"), first: true, last: true })).data.path as string;
+  const a = await send("杯子.stl", "one"), b = await send("钥匙.stl", "two"), c = await send("杯子.stl", "three");
+  assert.deepEqual([a, b, c].map((p) => p.split(/[\\/]/).pop()), ["杯子.stl", "钥匙.stl", "杯子 (2).stl"]);
+  assert.equal(await send("杯子.stl", "one"), a, "the same file again is only opened");
+  assert.equal(readFileSync(a, "utf8"), "one");
+  // However many there are and however old, a model stays until the person deletes it.
+  utimesSync(a, 1, 1);
+  for (let i = 0; i < 32; i++) await send(`m${i}.stl`, String(i));
+  const { models } = (await call(client, "panel_library", {})).data;
+  assert.ok(statSync(a).size && models.some((m: { path: string }) => m.path === a));
+  const quick = await start({}, { SLICEBRIDGE_WAIT_MS: "1" });
+  try {
+    const ids = await Promise.all([1, 2].map(async () => /job (\w{8})/.exec((await call(quick, "slice_model", { model: MODEL, printer: P1S, copies: 4 })).text)![1]));
+    for (const job_id of ids.reverse()) assert.match((await call(quick, "cancel_job", { job_id })).text, /was cancelled/);
+    for (const job_id of ids) { const r = await call(quick, "slice_status", { job_id }); assert.ok(r.error && /was cancelled/.test(r.text), r.text); }
+  } finally { await quick.close(); }
+  const wrong = await call(client, "slice_model", { model: MODEL, printer: P1S, bedType: "x" }).catch((e) => ({ error: true, text: String(e.message) }));
+  assert.ok(wrong.error && /bedType/.test(wrong.text), wrong.text);
+});
+
 test("cutting, by tool", async (t) => {
   let id = "", pieces = 0;
   await t.test("an oversize part becomes pieces that fit", async () => {
     const r = await call(client, "cut_model", { model: MODEL, printer: P1S, scale: 6 });
     assert.ok(!r.error, r.text);
     ({ id } = r.data.cut); pieces = r.data.cut.pieces.length;
-    assert.ok(pieces >= 2 && r.data.cut.joints.every((j: any) => j.dowels >= 1), r.text);
+    assert.ok(pieces >= 2 && r.data.cut.joints.every((j: any) => j.count >= 1 && j.pieces.length === 2 && j.why), r.text);
+    assert.match(r.text, /^Suggested joints: /m);
     assert.match(readFileSync(r.data.cut.guide, "utf8"), /## Assemble/);
     assert.equal((await call(client, "cut_status", { cut_id: id })).text, r.text);
   });
+  await t.test("the panel hears how far it is, and gets a suggestion", async () => {
+    const tip = (await call(client, "panel_cut_suggest", { model: MODEL, printer: P1S, scale: 6 })).data;
+    assert.ok(tip.connector && /^[A-Z].*\.$/.test(tip.why), JSON.stringify(tip));
+    const { id: other } = (await call(client, "panel_cut", { model: MODEL, printer: P1S, scale: 6, connector: "dovetail" })).data, parts: number[] = [];
+    for (;;) {
+      const { cut, progress } = (await call(client, "panel_cut_wait", { id: other })).data;
+      parts.push(progress.part); assert.ok(progress.step);
+      if (cut) { assert.ok(cut.extras.length && cut.steps.length); break; }
+    }
+    assert.ok(parts.at(-1) === 1 && parts.every((p, i) => p >= (parts[i - 1] ?? 0)), parts.join());
+  });
+  await t.test("printers with a closed border can cut too", async () => {
+    for (const printer of ["Anycubic Kobra 3 0.4 nozzle", "Anycubic Kobra 3 Max 0.4 nozzle"]) { const r = await call(client, "cut_model", { model: MODEL, printer, scale: 10, connector: "none" }); assert.ok(!r.error && r.data.cut.pieces.length >= 2, r.text); }
+  });
   await t.test("every piece and the dowels slice", async () => {
     const r = await call(client, "slice_pieces", { cut_id: id, overrides: { layer_height: 0.28, sparse_infill_density: 5 } });
-    assert.equal(r.text.match(/^Piece \d+: job/gm)?.length, pieces, r.text);
-    assert.match(r.text, /^Dowels, [\d.]+ mm: job/m);
-    assert.match(r.text, /^All together: /m);
+    // On a busy computer some are still going when the tool has to answer.
+    for (const [, job] of r.text.matchAll(/still slicing, job (\w+)/g)) { let text = ""; for (let i = 0; i < 12 && !text.startsWith("Job " + job + ":"); i++) ({ text } = await call(client, "slice_status", { job_id: job })); assert.match(text, /^Estimated /m); }
+    assert.equal(r.text.match(/^Piece \d+: (job|still slicing)/gm)?.length, pieces, r.text);
+    assert.match(r.text, /^Dowels, [\d.]+ mm.*: (job|still slicing)/m);
+    assert.match(r.text, /^(All together|Without the \d+ not finished): /m);
   });
   await t.test("mistakes give a clear reason", async () => {
     assert.match((await call(client, "cut_model", { model: MODEL, printer: P1S })).text, /already fits/);

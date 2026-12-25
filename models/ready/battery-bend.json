@@ -1,0 +1,13 @@
+{
+  "category": "Organisers",
+  "name": "Battery Bend",
+  "about": "Holds 21 AA and 24 AAA batteries in two lanes. Take one from the bottom and the rest roll down.",
+  "parts": [{ "file": "battery-bend.stl", "name": "Holder", "copies": 1 }],
+  "material": "PLA",
+  "settings": { "sparse_infill_density": "10%" },
+  "supports": false,
+  "needs": ["AA batteries (14.5 x 50.5 mm at most) and AAA batteries (10.5 x 44.5 mm at most)", "Optional: 4 stick-on rubber feet, 8 mm wide"],
+  "assembly": ["Print it on its back, the way the file lies, then stand it on its flat foot. It leans back 8 degrees.", "Push batteries in from the front at the top of a lane: AA in the wide lane, AAA in the narrow one. Turn them all the same way.", "Take a battery from the bottom end by its front, which sticks out."],
+  "limits": "The lanes slope 10 degrees. If a battery with a sticky label stops, tap it. Full, it weighs about 900 g and its weight sits 16 mm inside the back edge and 24 mm inside the front edge of the foot, so it stands on its own. Put full batteries in only, and keep them away from small children. Not for coin cells or loose lithium cells. Rolling was calculated, not tried in real life.",
+  "sources": ["https://data.energizer.com/pdfs/E91_Max_NA.pdf", "https://data.energizer.com/pdfs/EN92EU0126.pdf"]
+}

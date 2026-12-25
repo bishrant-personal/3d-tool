@@ -1,0 +1,44 @@
+{
+  "category": "Music",
+  "name": "Stand Cable Clip",
+  "about": "A one-piece clip that snaps onto a microphone stand and keeps the cable tidy along it.",
+  "parts": [
+    {
+      "file": "stand-cable-clip-16.stl",
+      "name": "Clip for a 16 mm tube",
+      "copies": 2,
+      "size": "16 mm"
+    },
+    {
+      "file": "stand-cable-clip-20.stl",
+      "name": "Clip for a 20 mm tube",
+      "copies": 2,
+      "size": "20 mm"
+    },
+    {
+      "file": "stand-cable-clip-25.stl",
+      "name": "Clip for a 25 mm tube",
+      "copies": 2,
+      "size": "25 mm"
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "5",
+    "seam_position": "back"
+  },
+  "supports": false,
+  "assembly": [
+    "Measure the tubes of your stand and print only the sizes you need. The boom is thinner than the upright.",
+    "Print the clips flat, the way the files lie. Standing up they would split between the layers.",
+    "Push the big curl onto the tube until it snaps.",
+    "Press the cable into the small curl. Use two clips on the upright and two on the boom, and leave a loop at the joint."
+  ],
+  "limits": "Each clip fits its tube size to about 0.5 mm. For cables 5.8 to 6.4 mm thick, such as a 6 mm microphone cable. Thinner cables can slip out. Snapping on stretches the plastic about 1 percent, which PETG takes many times. PLA can crack and loosens after some weeks on the stand. Only for the cable, do not hang anything heavy on it. Fit and spring force are calculated, not tested.",
+  "sources": [
+    "https://www.thomann.co.uk/km_kabelhalter_20mm.htm",
+    "https://www.fullcompass.com/prod/552790-akg-5069243-akg-k-m-20mm-diameter-boom-cable-clip",
+    "https://cdn.shopify.com/s/files/1/0559/4195/5744/files/mogami_2534_dataSheet.pdf"
+  ],
+  "sizes": "Stand tube"
+}

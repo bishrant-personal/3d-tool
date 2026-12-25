@@ -1,7 +1,7 @@
 // `slicebridge ui` in a real browser. Needs OrcaSlicer and Chromium; run `npm run build` first.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { cpSync, mkdtempSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,9 +9,18 @@ import { test } from "node:test";
 import { chromium } from "playwright-core";
 
 const root = join(import.meta.dirname, "..");
+test("without its token the hosted page doesn't start, and nothing is left running", async () => {
+  const p = spawn(process.execPath, [join(root, "dist/server.js"), "ui"], { env: { ...process.env, SLICEBRIDGE_HOME: mkdtempSync(join(tmpdir(), "sb-ui-")), SLICEBRIDGE_ORIGIN: "https://x.invalid", SLICEBRIDGE_TOKEN: "" }, stdio: "ignore" });
+  const timer = setTimeout(() => p.kill(), 10_000), code = await new Promise((ok) => p.once("exit", ok));
+  clearTimeout(timer);
+  assert.equal(code, 1);
+});
+
 test("the panel runs in a browser tab, and only for the person with the link", async () => {
-  const p = spawn(process.execPath, [join(root, "dist/server.js"), "ui", "test/fixtures/nema17_bracket.stl"], { cwd: root, env: { ...process.env, SLICEBRIDGE_HOME: mkdtempSync(join(tmpdir(), "sb-ui-")), SLICEBRIDGE_OPEN: process.platform === "win32" ? "whoami" : "true" } });
   const browser = await chromium.launch();
+  const home = mkdtempSync(join(tmpdir(), "sb-ui-"));
+  if (process.env.TEST_PROFILES) cpSync(process.env.TEST_PROFILES, join(home, "profiles"), { recursive: true });
+  const p = spawn(process.execPath, [join(root, "dist/server.js"), "ui", "test/fixtures/nema17_bracket.stl"], { cwd: root, env: { ...process.env, SLICEBRIDGE_HOME: home, SLICEBRIDGE_OPEN: process.platform === "win32" ? "whoami" : "true" } });
   try {
     const link = await new Promise<string>((ok, bad) => { let s = ""; p.stdout.on("data", (d) => { s += d; const m = /http:\S+/.exec(s); if (m) ok(m[0]); }); p.once("exit", () => bad(new Error("it stopped"))); });
     const [base, token] = link.split("#"), { port } = new URL(base);

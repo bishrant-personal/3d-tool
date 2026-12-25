@@ -1,0 +1,13 @@
+{
+  "category": "Organisers",
+  "name": "Under-Desk Anchor",
+  "about": "One ribbon under the desk with two wide cradles for headphones and a game controller.",
+  "parts": [{ "file": "under-desk-anchor.stl", "name": "Anchor", "copies": 1 }],
+  "material": "PETG",
+  "settings": { "wall_loops": "5", "sparse_infill_density": "30%" },
+  "supports": false,
+  "needs": ["2 countersunk wood screws 4 x 16 mm (head 7.5 mm, DIN 7997 or the same size) for a desk top at least 15 mm thick"],
+  "assembly": ["Print it on its front edge, the way the file lies.", "Hold it under the desk and mark the two holes, 58 mm apart. Drill them 2.5 mm wide and 10 mm deep, not through the top.", "Pass the screwdriver up through the hole in each cradle and drive the screws until they are level.", "Hang headphones by the band. Set a controller in the cradle with its grips down on both sides."],
+  "limits": "Safe load 1 kg in each cradle. Calculated for a knock of 50 N (5 kg) on one side: 6 MPa along the layers, against about 40 MPa for PETG. Each cradle is 54 mm wide inside and 40 mm deep, with 63 mm of free height above its edge. It hangs 114 mm below the desk, so mount it where your knees don't go. The screw goes 11 mm into the desk: a longer one can come through a thin top. Not for glass desks or hollow-core tops. Controllers differ in shape, and this was checked by size only, not in real life.",
+  "sources": ["https://www.fasten.it/en/norms/norm/din_7997", "https://shop.ee.co.uk/add-to-plan/xbox-wireless-controller", "https://www.whathifi.com/advice/sony-wh-1000xm5-vs-apple-airpods-max-which-are-better", "https://cdn.shopify.com/s/files/1/1745/6181/files/prusament-petg-v0-technical-data-sheet.pdf"]
+}

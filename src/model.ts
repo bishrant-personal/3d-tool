@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { basename, extname, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dataDir } from "./config.ts";
+import { markBinary } from "./solid.ts";
 
 export const MODEL_TYPES = [".stl", ".3mf", ".obj", ".step", ".stp"];
 
@@ -14,6 +15,8 @@ export function findModel(given: string): string {
   let path = given.trim().replace(/^(["'])(.*)\1$/, "$2");
   if (/^file:\/\//i.test(path)) path = fileURLToPath(path);
   if (/^~(?=$|[\\/])/.test(path)) path = join(homedir(), path.slice(1));
+  // Looking up a network path signs this computer in to whatever machine it names.
+  if (process.platform === "win32" && /^[\\/]{2}/.test(path)) throw new Error("That file is on another computer. Copy it to this one first.");
   if (!isAbsolute(path)) throw new Error(`Give the model's full path, not "${given}"`);
   if (!existsSync(path) || !statSync(path).isFile()) throw new Error(`No file at ${path} on this computer`);
   if (/\.gcode(\.3mf)?$/i.test(path)) throw new Error("That file is already sliced. Give the original model.");
@@ -44,7 +47,7 @@ export async function sliceable(path: string): Promise<string> {
   const count = r.success ? r.meshes.reduce((n, m) => n + m.index.array.length / 3, 0) : 0;
   if (!count) throw new Error(`Could not read a solid from ${path}. Try exporting it again as STEP AP214 or AP242, or as 3MF.`);
   const stl = Buffer.alloc(84 + count * 50);
-  stl.writeUInt32LE(count, 80);
+  stl.writeUInt32LE(count, 80); markBinary(stl);
   let o = 84;
   for (const m of r.meshes) {
     const p = m.attributes.position.array, ix = m.index.array;
@@ -58,6 +61,12 @@ export async function sliceable(path: string): Promise<string> {
   keepNewest(dir, 60);
   return out;
 }
+
+/** A name that is safe for a file, in whatever script it was written. */
+export const plainName = (name: string, longest = 60) => {
+  const clean = [...name.normalize("NFC").replace(/[^\p{L}\p{M}\p{N}_.-]+/gu, "_")].slice(0, longest).join("");
+  return /[\p{L}\p{N}]/u.test(clean) ? clean : "model";
+};
 
 /** Deletes all but the newest entries, except any from the last hour, which may be in use. */
 export function keepNewest(dir: string, count: number, only: RegExp = /./) {

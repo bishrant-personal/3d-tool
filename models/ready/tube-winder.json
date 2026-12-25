@@ -1,0 +1,16 @@
+{
+  "category": "Essentials",
+  "name": "Tube Winder",
+  "about": "A small stand and key that roll a toothpaste tube up from its end and press out the last of it.",
+  "parts": [
+    { "file": "tube-winder-stand.stl", "name": "Stand", "copies": 1 },
+    { "file": "tube-winder-key.stl", "name": "Key (blue)", "copies": 1 }
+  ],
+  "material": "PETG",
+  "settings": { "wall_loops": "5", "sparse_infill_density": "30%" },
+  "supports": false,
+  "needs": ["A soft plastic or laminate tube up to 40 mm wide where it is round, which is 63 mm wide where it is pressed flat. That covers most 75 and 100 ml tubes."],
+  "assembly": ["Print the key lying flat, the way the file lies, so its long slit runs along the layers.", "Push the flat end of the tube up through the slit in the stand.", "Slide the key through both ears so the end of the tube goes into the slit in the key.", "Turn the key. It rolls the tube up and pulls it through the stand."],
+  "limits": "Turn it with two fingers, not with a tool. At 1 Nm, about as hard as fingers can turn, the calculated stress is 9 MPa against about 40 MPa along the layers for PETG. The slit in the stand is 2.4 mm wide, so a very stiff tube end may need to be pressed flat first. It has no lock, so the key can turn back a little. Not for metal tubes with sharp ends. Measure your tube: sizes differ by brand. Not tried in real life.",
+  "sources": ["https://www.alltub.com/wp-content/uploads/2024/04/ft-tubes-lamines-en.pdf", "https://www.slashgear.com/2062716/3d-printer-projects-upgrade-home/", "https://cdn.shopify.com/s/files/1/1745/6181/files/prusament-petg-v0-technical-data-sheet.pdf"]
+}

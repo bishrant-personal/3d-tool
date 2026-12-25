@@ -1,0 +1,59 @@
+{
+  "name": "Roller Calendar",
+  "category": "Clocks",
+  "about": "A desk calendar that never runs out: four rollers for the weekday, the date and the month, with no battery.",
+  "parts": [
+    {
+      "file": "roller-calendar-body.stl",
+      "name": "Body (cream)",
+      "copies": 1
+    },
+    {
+      "file": "roller-calendar-weekday.stl",
+      "name": "Weekday roller (dark blue)",
+      "copies": 1
+    },
+    {
+      "file": "roller-calendar-tens.stl",
+      "name": "First digit roller (orange red)",
+      "copies": 1
+    },
+    {
+      "file": "roller-calendar-ones.stl",
+      "name": "Second digit roller (orange red)",
+      "copies": 1
+    },
+    {
+      "file": "roller-calendar-month.stl",
+      "name": "Month roller (dark blue)",
+      "copies": 1
+    },
+    {
+      "file": "roller-calendar-axle.stl",
+      "name": "Axle",
+      "copies": 1
+    }
+  ],
+  "material": "PLA",
+  "settings": {
+    "wall_loops": "3",
+    "sparse_infill_density": "15%"
+  },
+  "supports": false,
+  "needs": [
+    "White or cream acrylic paint and a cloth, or a paint marker, for the letters",
+    "Optional: 4 stick-on felt or rubber feet, 8 mm wide"
+  ],
+  "assembly": [
+    "Print the body with its front on the plate and the rollers standing on end, the way the files lie.",
+    "Fill the letters with paint and wipe the sides clean while it is still wet. Let it dry.",
+    "Slide the rollers onto the axle: weekday, first digit, second digit, month, all letters the same way up. They must turn freely. If not, clean the holes with a 9 mm drill by hand.",
+    "Hold the body with its back up and lower the axle into the two slots. Keep one flat side of each roller on its spring, then push the axle home until it snaps in.",
+    "Each morning, turn a roller with one finger at the top. It clicks into place at every side."
+  ],
+  "limits": "109 mm wide, 64 mm high, 64 mm deep. Shows any day in English; the eighth side of the weekday roller says OFF, and two sides of the second digit roller are blank. You set it by hand, so it does not know how long a month is. The springs are part of the body: they bend 0.9 to 2.1 mm at each click with a calculated stress of 7 to 12 MPa, well below what PLA takes. How firm the click feels was calculated, not tried.",
+  "sources": [
+    "https://en.wikipedia.org/wiki/Perpetual_calendar",
+    "https://makerworld.com/models/2867353"
+  ]
+}

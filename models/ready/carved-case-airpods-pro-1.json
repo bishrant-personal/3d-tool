@@ -1,0 +1,42 @@
+{
+  "name": "Carved case, AirPods Pro 1",
+  "kind": "resin",
+  "about": "A protective cover for an earbud case, with carved ribs that flow over the lid without a break.",
+  "parts": [
+    {
+      "file": "carved-case-airpods-pro-1-body.stl",
+      "name": "Lower case",
+      "copies": 1
+    },
+    {
+      "file": "carved-case-airpods-pro-1-lid.stl",
+      "name": "Lid",
+      "copies": 1
+    },
+    {
+      "file": "carved-case-airpods-pro-1-fit-ring.stl",
+      "name": "Test ring",
+      "copies": 1
+    }
+  ],
+  "material": "ABS-like resin",
+  "settings": {},
+  "supports": true,
+  "needs": [
+    "Tough or ABS-like resin. Standard resin is brittle and can crack when dropped",
+    "Thin double-sided tape, 0.1 mm, for the lid"
+  ],
+  "assembly": [
+    "Print the test ring first and slide the closed case in from above. It should go in without force, with the top edge of the ring just below the split of the case and the light and port in the openings.",
+    "Print both parts the way the files lie, with supports. Most supports stand inside, on the rim and on the plain back.",
+    "Wash, take off the supports, then cure. Sand the marks inside until the case slides in without force.",
+    "Slide the lower cover on from below.",
+    "Put two strips of tape inside the lid cover and press it onto the lid.",
+    "Open the lid slowly the first time and check that nothing rubs at the hinge."
+  ],
+  "limits": "An unofficial accessory, not made or approved by Apple, and not tried on a real case. Check the fit with the test ring first. Only the outside size (60.6 x 45.2 x 21.7 mm) is published. The rest is taken from the AirPods Pro 2 case of the same size. 0.2 mm of room all round, wall 1.7 mm. With the hinge where it is assumed, the lid opens to 115 degrees without touching. The cover adds 1.9 mm behind the case. Apple allows a wireless charger up to 2.5 mm away, so charging should work but may be slower. An Apple Watch charger does not reach through it. Sliced for an Elegoo Mars 5 Ultra at 0.05 mm: lower case 104 min and 15.2 ml, lid 73 min and 8.3 ml, supports included.",
+  "sources": [
+    "https://support.apple.com/en-us/111859",
+    "https://developer.apple.com/download/files/accessories/dimensional-drawings/magsafe-charging-case-for-airpods-pro-2nd-generation.pdf"
+  ]
+}

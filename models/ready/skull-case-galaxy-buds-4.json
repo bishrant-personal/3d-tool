@@ -1,0 +1,46 @@
+{
+  "name": "Skull case, Samsung Galaxy Buds4 and Buds4 Pro",
+  "about": "A sculpted skull cover for a flat earbud case. The split is the bite, so the lid opens like a mouth.",
+  "kind": "resin",
+  "parts": [
+    {
+      "file": "skull-case-galaxy-buds-4-body.stl",
+      "name": "Lower jaw",
+      "copies": 1
+    },
+    {
+      "file": "skull-case-galaxy-buds-4-lid.stl",
+      "name": "Upper skull",
+      "copies": 1
+    },
+    {
+      "file": "skull-case-galaxy-buds-4-fit-ring.stl",
+      "name": "Fit ring, print and try this first",
+      "copies": 1
+    }
+  ],
+  "material": "Tough or ABS-like resin, or standard resin with 10 to 20% flexible resin mixed in. Plain standard resin is brittle and can crack when the case is dropped or pushed in.",
+  "settings": {
+    "layer_height": "0.05",
+    "support_points_density_relative": "160"
+  },
+  "supports": true,
+  "needs": [
+    "About 39 ml of resin with supports",
+    "Two thin strips of double-sided tape, about 0.1 mm thick, to hold the lid",
+    "Isopropyl alcohol, gloves and a UV lamp"
+  ],
+  "assembly": [
+    "Keep the parts turned as they are. In other positions the eyes and nose can pull on the film like suction cups or start in mid-air.",
+    "Print the fit ring first. It should slide on without force and line up with the split, the light and the port.",
+    "Wash well inside the eyes and teeth, dry, then cure. Stop curing when the surface is no longer sticky, too long makes it brittle.",
+    "Sand the support marks off, then slide the body cover on from below without force.",
+    "Tape the lid cover on and open it slowly once to check that it clears.",
+    "For an old bone look, wash dark brown paint into the teeth and joints and wipe it off the high places."
+  ],
+  "limits": "Only checked on the computer, never on a real case. Room for the case is 0.2 mm all round, walls are at least 1.2 mm. Some sizes of this case were read from photos, so try the fit ring first. The lid opened to 95 degrees without touching. Wireless charging has 1.9 mm of resin and may be slower. The fine joints on the skull cap are about 0.5 mm deep. Not made or approved by Samsung.",
+  "sources": [
+    "https://news.samsung.com/global/samsung-unveils-all-new-galaxy-buds4-series-with-ultimate-sound",
+    "https://www.gsmarena.com/samsung_galaxy_buds4_pro_review-news-72379.php"
+  ]
+}

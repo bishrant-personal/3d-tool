@@ -80,8 +80,21 @@ function arc(x: number, y: number, nx: number, ny: number, i: number, j: number,
   }
 }
 
+/** The same bytes, arranged so they squeeze to about a third: each line is given from the end of the one before, and like bytes stand together. */
+export function columns(b: Buffer): Buffer {
+  const n = b.length / 12, out = Buffer.allocUnsafe(b.length);
+  let px = 0, py = 0;
+  for (let i = 0, o = 0; i < n; i++, o += 12) {
+    const x1 = b.readUInt16LE(o), y1 = b.readUInt16LE(o + 2), x2 = b.readUInt16LE(o + 4), y2 = b.readUInt16LE(o + 6), d = [x1 - px, y1 - py, x2 - x1, y2 - y1];
+    for (let k = 0; k < 4; k++) { out[k * 2 * n + i] = d[k]; out[(k * 2 + 1) * n + i] = d[k] >> 8; }
+    for (let k = 8; k < 12; k++) out[k * n + i] = b[o + k];
+    px = x2; py = y2;
+  }
+  return out;
+}
+
 /** 12 bytes a segment: four uint16 positions in 0.01 mm offset by 50 mm, uint16 width in 0.001 mm, uint8 feature, uint8 filament. */
-export function packLayers(layers: Layer[], from: number, maxBytes: number) {
+export function packLayers(layers: Layer[], from: number, maxBytes: number, far = false) {
   const out: { z: number; height: number; count: number }[] = [];
   const parts: Buffer[] = [];
   let bytes = 0, i = from;
@@ -99,5 +112,5 @@ export function packLayers(layers: Layer[], from: number, maxBytes: number) {
     parts.push(b); bytes += b.length;
     out.push({ z: l.z, height: l.height, count: n });
   }
-  return { layers: out, data: Buffer.concat(parts).toString("base64"), next: i < layers.length ? i : null, total: layers.length };
+  return { layers: out, data: (far ? columns(Buffer.concat(parts)) : Buffer.concat(parts)).toString("base64"), ...(far ? { columns: true } : {}), next: i < layers.length ? i : null, total: layers.length };
 }

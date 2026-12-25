@@ -1,0 +1,53 @@
+{
+  "category": "Camera",
+  "name": "Follow Focus Gear Ring",
+  "about": "Slips over the focus ring of a photo lens so a follow focus or a focus motor can turn it.",
+  "parts": [
+    {
+      "file": "lens-gear-ring-60.stl",
+      "name": "Ring for 60 to 65 mm lenses",
+      "copies": 1,
+      "size": "60 to 65 mm wide"
+    },
+    {
+      "file": "lens-gear-ring-66.stl",
+      "name": "Ring for 66 to 71 mm lenses",
+      "copies": 1,
+      "size": "66 to 71 mm wide"
+    },
+    {
+      "file": "lens-gear-ring-72.stl",
+      "name": "Ring for 72 to 77 mm lenses",
+      "copies": 1,
+      "size": "72 to 77 mm wide"
+    },
+    {
+      "file": "lens-gear-ring-78.stl",
+      "name": "Ring for 78 to 83 mm lenses",
+      "copies": 1,
+      "size": "78 to 83 mm wide"
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "layer_height": "0.16",
+    "wall_loops": "3"
+  },
+  "supports": false,
+  "needs": [
+    "Optional: a rubber band 10 mm wide around the focus ring, if the gear slips"
+  ],
+  "assembly": [
+    "Measure across the focus ring of your lens and print only the size that fits.",
+    "Turn the gear in the direction the blades trail while you push it on, so they fold instead of catching.",
+    "Set your follow focus so that the teeth touch with a hair of play.",
+    "Turn slowly to both ends of the focus range before you film."
+  ],
+  "limits": "Module 0.8 teeth (32 pitch), 11 mm wide, 98 to 122 teeth. Calculated grip before it slips is 0.1 Nm on the smallest lens of each size and about 0.3 to 0.5 Nm on the largest. That suits smooth focus rings, not stiff ones. The blades bend by up to 1.6 percent, which PETG takes. PLA can crack. If the focus ring turns harder with the gear on, use the next size up. The teeth were checked on the computer against a 40 tooth gear, not on a real follow focus.",
+  "sources": [
+    "https://www.abelcine.com/buy/lenses-accessories/follow-focus/arri-metric-follow-focus-gear-for-prime-lenses-and-smaller-zooms-08-32-pitch-35-teeth-10mm-face",
+    "https://www.bhphotovideo.com/c/product/1562191-REG/tilta_ta_fgr_5658_seamless_focus_gear_ring.html",
+    "https://www.cined.com/creating-affordable-follow-focus-gears-using-a-3d-printer/"
+  ],
+  "sizes": "Your lens"
+}

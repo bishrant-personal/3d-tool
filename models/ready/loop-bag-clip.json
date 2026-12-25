@@ -1,0 +1,27 @@
+{
+  "category": "Essentials",
+  "name": "Loop Bag Clip",
+  "about": "A one-piece clip with waved jaws, a round spring and a snap that keeps a bag shut.",
+  "parts": [
+    {
+      "file": "loop-bag-clip.stl",
+      "name": "Clip",
+      "copies": 2
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "5"
+  },
+  "supports": false,
+  "assembly": [
+    "Print it flat and open, the way the file lies, so the spring and the snap bend along the layers.",
+    "Fold the top of the bag over once, lay it between the jaws and press them together until the end snaps.",
+    "To open, pull the small tab outwards."
+  ],
+  "limits": "For bags up to 105 mm wide where they are folded. The jaws are made to press 0.7 mm into each other in the middle, about 13 N (1.3 kg). The spring bends 0.9 percent and the snap 2.4 percent each time, under the 3.5 percent where PETG starts to stay bent. PLA cracks sooner, so use PETG. It closes a bag well but not airtight. Keep it on the outside of the bag, not in the food, and wash it by hand in warm water. Calculated only, not tried in real life.",
+  "sources": [
+    "https://cdn.shopify.com/s/files/1/1745/6181/files/prusament-petg-v0-technical-data-sheet.pdf",
+    "https://help.prusa3d.com/article/food-safe-fdm-printing_112313"
+  ]
+}

@@ -1,0 +1,77 @@
+// What is known about the printers of the brands that came after Bambu Lab, Prusa and Anycubic. Each figure is from the page named beside it.
+// A limit nobody gives is left out, and then the cautious ones below count and the slice says so. Nozzle materials are those in OrcaSlicer's own presets.
+import type { Material } from "./nozzles.ts";
+
+/** `hot` and `bed` are the hottest the nozzle and the plate get. */
+type Made = { hot?: number; bed?: number; /** only a third party's list says so: it counts where it is lower than the cautious limit */ said?: { hot?: number; bed?: number }; tip?: Material; closed?: true; /** how many filaments it swaps by itself, with every unit it takes */ colours?: number; /** answers over Klipper's Moonraker, and what its owner has to know for that */ klipper?: string; url?: string };
+export const CAUTIOUS = { hot: 240, bed: 100 };
+
+const list = (name: string) => `https://simplyprint.io/compatibility/${name}`, shop = "https://store.creality.com/", CR = `${shop}ca/blogs/all/cr-series-3d-printers-parameter-comparison`, K1 = "https://www.creality.com/pages/compare-k1-flagship-series", K2 = `${shop}blogs/buying-guides/creality-k2-plus-vs-k2-pro-vs-k2`, ENDER = `${shop}blogs/all/ender-series-3d-printers-parameter-comparison`;
+const QIDI = "https://qidi3d.com/pages/product-comparison-1", CFS = 16, WEB = "Copy the address you open Mainsail or Fluidd with, port and all.";
+const CREALITY = "Creality leaves Moonraker closed or without a web page on some models. Where it needs root access, set that up first. If Fluidd opens on port 4408, add :4408 to the address.";
+const NEPTUNE = "Moonraker is on port 80 here: add :80 to the address.", MOD = "This needs the community's Klipper Mod in place of Flashforge's own firmware.";
+
+/** First match wins. */
+const MADE: [RegExp, Made][] = [
+  // Creality
+  [/^Creality K1 SE/, { hot: 300, bed: 100, tip: "hardened", klipper: CREALITY, url: K1 }], [/^Creality K1/, { hot: 300, bed: 100, closed: true, klipper: CREALITY, url: K1 }],
+  [/^Creality K2 Plus/, { hot: 350, bed: 120, tip: "hardened", closed: true, colours: CFS, klipper: CREALITY, url: K2 }], [/^Creality K2 Pro/, { hot: 300, bed: 110, tip: "hardened", closed: true, colours: CFS, klipper: CREALITY, url: K2 }],
+  [/^Creality K2 SE/, { hot: 300, bed: 100, tip: "hardened", colours: CFS, klipper: CREALITY, url: "https://www.creality.com/support/k2-se" }], [/^Creality K2/, { hot: 300, bed: 100, tip: "hardened", closed: true, colours: CFS, klipper: CREALITY, url: K2 }],
+  [/^Creality Hi/, { hot: 300, bed: 100, tip: "hardened", colours: CFS, klipper: CREALITY, url: `${shop}ca/pages/compare` }],
+  [/^Creality SPARKX i7/, { hot: 300, bed: 100, tip: "hardened", colours: 4, klipper: CREALITY, url: `${shop}products/sparkx-i7-3d-printer` }],
+  [/^Creality Ender-3 V4/, { hot: 300, bed: 100, tip: "hardened", colours: CFS, klipper: CREALITY, url: "https://www.creality.com/support/ender-3-v4-3d-printer" }],
+  [/^Creality Ender-3 V3 SE/, { hot: 260, bed: 100, url: `${shop}ca/blogs/all/ender-3-v3-se-vs-ke` }], [/^Creality Ender-3 V3 KE/, { hot: 300, bed: 100, klipper: CREALITY, url: `${shop}ca/blogs/all/ender-3-v3-se-vs-ke` }],
+  [/^Creality Ender-3 V3 Plus/, { hot: 300, klipper: CREALITY, url: ENDER }], [/^Creality Ender-3 V3/, { hot: 300, bed: 110, tip: "hardened", klipper: CREALITY, url: "https://www.creality.com/products/creality-ender-3-v3" }],
+  [/^Creality Ender-3 (V2 Neo|V2|Neo)/, { hot: 260, bed: 100, url: `${shop}blogs/all/ender-3-v2-3-neo-3-v2-neo-comparison-guide` }],
+  [/^Creality Ender-3 S1 Pro/, { hot: 300, bed: 110, url: "https://www.creality.com/uk/blog/ender-3-s1-pro-a-mythical-3d-printer-that-returns-with-improvements" }],
+  [/^Creality Ender-2 Pro/, { said: { bed: 80 }, url: list("creality-ender-2-pro") }],
+  [/^Creality Ender-5 Max/, { hot: 300, bed: 100, klipper: CREALITY, url: "https://www.creality.com/support/creality-ender-5-max" }],
+  [/^Creality CR-6 Max/, { hot: 260, bed: 90, url: CR }], [/^Creality CR-6 SE/, { hot: 260, bed: 110, url: CR }], [/^Creality CR-10 (V3|Max)|^Creality CR-10S Pro/, { hot: 250, bed: 100, url: CR }],
+  [/^Creality CR-10 Smart Pro|^Creality CR-M4 \d/, { hot: 300, bed: 100, url: CR }], [/^Creality CR-10 Smart/, { hot: 260, bed: 100, url: CR }],
+  [/^Creality CR-10 SE/, { hot: 300, bed: 110, tip: "hardened", klipper: CREALITY, url: `${shop}blogs/all/creality-cr-10-se-printing-parameter-settings` }],
+  [/^Creality Sermoon D3 Pro/, { hot: 300, bed: 120, closed: true, colours: 2, url: `${shop}products/sermoon-d3-pro-3d-printer` }], [/^Creality Sermoon D3/, { closed: true, url: list("creality-sermoon-d3") }],
+  [/^Creality Sermoon V1 Pro/, { closed: true, url: list("creality-sermoon-v1-pro") }], [/^Creality Sermoon V1/, { said: { bed: 80 }, closed: true, url: list("creality-sermoon-v1") }],
+  // Elegoo. The Centauris speak Elegoo's own language, which isn't built in here.
+  [/^Elegoo Centauri Carbon 2/, { hot: 350, bed: 110, tip: "hardened", closed: true, colours: 4, url: "https://www.matterhackers.com/store/l/elegoo-centauri-carbon-2-combo-3d-printer/sk/M6AN7MQE" }],
+  [/^Elegoo Centauri Carbon/, { hot: 320, bed: 110, tip: "hardened", closed: true, colours: 4, url: "https://all3dp.com/1/the-elegoo-centauri-carbon-is-a-lot-of-3d-printer-for-300/" }],
+  [/^Elegoo Centauri 2/, { hot: 350, tip: "hardened", colours: 4, url: "https://tomshardware.com/3d-printing/elegoo-centauri-2-combo-review" }], [/^Elegoo Centauri/, { tip: "hardened" }],
+  [/^Elegoo Neptune 4 Max/, { hot: 300, bed: 85, klipper: NEPTUNE, url: "https://wiki.elegoo.com/faq/neptune-4-max-faq" }], [/^Elegoo Neptune 4/, { hot: 300, bed: 110, klipper: NEPTUNE, url: "https://www.matterhackers.com/store/l/elegoo-neptune-4-max-3d-printer/sk/MA708MT0" }],
+  [/^Elegoo Neptune 3 (Pro|Plus|Max)/, { hot: 260, bed: 100, url: "https://www.elegoo.com/blogs/3d-printer-user-guide/neptune-3-series-comparison-pro-vs-plus-vs-max" }],
+  [/^Elegoo OrangeStorm Giga/, { klipper: WEB, url: list("elegoo-orangestorm-giga") }],
+  // Sovol
+  [/^Sovol Zero/, { hot: 350, bed: 120, tip: "hardened", closed: true, klipper: WEB, url: "https://sovol3d.com/it/products/sovol-zero-3d-printer" }],
+  [/^Sovol SV08 MAX/i, { hot: 300, bed: 100, klipper: WEB, url: "https://www.sovol3d.com/products/sovol-sv08-max-3d-printer" }], [/^Sovol SV08/, { hot: 300, bed: 100, klipper: WEB, url: "https://www.sovol3d.com/blogs/news/sovol-sv08-klipper-corexy-features-guide-3d-printing" }],
+  [/^Sovol SV06 (Plus )?ACE/, { hot: 300, bed: 100, klipper: WEB, url: "https://www.sovol3d.com/products/sovol-sv06-ace" }], [/^Sovol SV07/, { hot: 300, bed: 100, klipper: WEB, url: "https://3dpros.com/printers/sovol-sv07" }],
+  [/^Sovol SV06 (\d|High)/, { hot: 300, bed: 100, url: "https://clevercreations.org/sovol-sv06-3d-printer-review-specs/" }], [/^Sovol SV05/, { hot: 260, bed: 110, url: "https://all3dp.com/1/sovol-sv05-review-3d-printer-specs/" }],
+  // Qidi
+  [/^Qidi Q2/, { hot: 370, bed: 120, tip: "stainless", closed: true, colours: 16, klipper: WEB, url: QIDI }], [/^Qidi X-(Plus|Max) 4/, { hot: 370, bed: 120, tip: "hardened", closed: true, colours: 16, klipper: WEB, url: QIDI }],
+  [/^Qidi X-Plus 5/, { hot: 370, bed: 120, tip: "hardened", closed: true, colours: 16, klipper: WEB, url: "https://qidi3d.com/pages/qidi-plus5-techspecs" }],
+  [/^Qidi (Q1 Pro|X-Plus 3|X-Max 3)/, { hot: 350, bed: 120, tip: "hardened", closed: true, klipper: WEB, url: QIDI }], [/^Qidi X-Smart 3/, { tip: "hardened", closed: true, klipper: WEB, url: list("qidi-x-smart-3") }],
+  [/^Qidi X-Smart 5/, { hot: 300, bed: 80, tip: "hardened", url: "https://qidi3d.com/pages/makebuddy-smart5-techspecs" }], [/^Qidi X-(Max|Plus) \d\./, { tip: "hardened", closed: true, url: list("qidi-x-max") }], [/^Qidi/, { tip: "hardened" }],
+  // Flashforge. Its own network language isn't built in here.
+  [/^Flashforge Adventurer 5M Pro/, { tip: "stainless", closed: true, klipper: MOD, url: list("flashforge-adventurer-5m-pro") }], [/^Flashforge Adventurer 5M/, { tip: "stainless", klipper: MOD, url: list("flashforge-adventurer-5m") }],
+  [/^Flashforge AD5X/, { hot: 300, bed: 110, tip: "hardened", colours: 4, url: "https://www.flashforge.com/products/ad5x-3d-printer" }],
+  [/^Flashforge Creator 5 Pro/, { hot: 320, bed: 120, tip: "hardened", closed: true, colours: 4, url: "https://www.flashforge.com/collections/all-products/products/flashforge-creator-5-pro" }], [/^Flashforge Creator 5/, { tip: "hardened", colours: 4, url: list("flashforge-creator-5") }],
+  [/^Flashforge Guider 3 Ultra/, { closed: true, url: list("flashforge-guider-3-ultra") }], [/^Flashforge Guider 4 Pro/, { closed: true, url: "https://all3dp.com/4/flashforge-reveals-the-guider-4-and-guider-4-pro-3d-printers/" }],
+  [/^Flashforge Adventurer [34]/, { tip: "stainless", closed: true, url: list("flashforge-adventurer-4") }],
+  // Artillery
+  [/^Artillery Sidewinder X4/, { hot: 300, bed: 100, klipper: WEB, url: "https://3dwithus.com/?p=29773" }], [/^Artillery Sidewinder X3/, { hot: 300, bed: 100, url: "https://www.3djake.com/artillery/sidewinder-x3-plus" }],
+  [/^Artillery M1 Pro/, { tip: "hardened", closed: true, url: list("artillery-3d-m1-pro") }],
+  // Voron. Everyone builds their own, so the limits are those of the parts they chose.
+  [/^Voron (0|2|Trident)/, { closed: true, klipper: WEB }], [/^Voron/, { klipper: WEB }],
+];
+const NEW = /^(Creality|Elegoo|Sovol|Qidi|Flashforge|Artillery|Voron) /;
+/** What is known about a printer, or undefined for the brands kept in nozzles.ts. `colours` is 1 unless a source and its preset both say more. */
+export function madeBy(printer: string): (Made & { colours: number }) | undefined {
+  if (!NEW.test(printer)) return;
+  const made = MADE.find(([r]) => r.test(printer))?.[1] ?? {};
+  // The K1 swaps filament only with Creality's upgrade kit, which has presets of its own.
+  return { ...made, colours: / with CFS /.test(printer) ? CFS : made.colours ?? 1 };
+}
+/** Its limits, and whether a source gives them. */
+export const limits = (m: Made) => ({ hot: m.hot ?? Math.min(CAUTIOUS.hot, m.said?.hot ?? Infinity), bed: m.bed ?? Math.min(CAUTIOUS.bed, m.said?.bed ?? Infinity), sureHot: m.hot !== undefined, sureBed: m.bed !== undefined });
+
+/** Names in OrcaSlicer's presets that don't follow its own pattern, made to: brand, model, kind of nozzle, size, "nozzle". */
+export const cleanName = (name: string): string => NEW.test(name) ? name
+  .replace(/_CFS-C/, " with CFS").replace(/ \((\d\.\d+ nozzle)\)$/i, " $1").replace("Guider4", "Guider 4").replace(/ HS Nozzle$/, " HS 0.4 nozzle")
+  .replace(/ (\d\.\d+) (HF|High-Speed|Hardened Steel) nozzle$/i, " $2 $1 nozzle").replace(/ Nozzle$/, " nozzle") : name;

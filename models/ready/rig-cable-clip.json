@@ -1,0 +1,46 @@
+{
+  "category": "Camera",
+  "name": "Rig Cable Clip",
+  "about": "Snaps on a camera rod or a tripod leg and keeps two cables in line.",
+  "parts": [
+    {
+      "file": "rig-cable-clip-15.stl",
+      "name": "Clip for 15 mm rods",
+      "copies": 2,
+      "size": "15 mm rod"
+    },
+    {
+      "file": "rig-cable-clip-22.stl",
+      "name": "Clip for 22 mm legs",
+      "copies": 1,
+      "size": "22 mm leg"
+    },
+    {
+      "file": "rig-cable-clip-25.stl",
+      "name": "Clip for 25 mm legs",
+      "copies": 1,
+      "size": "25 mm leg"
+    },
+    {
+      "file": "rig-cable-clip-28.stl",
+      "name": "Clip for 28 mm legs",
+      "copies": 1,
+      "size": "28 mm leg"
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "5"
+  },
+  "supports": false,
+  "assembly": [
+    "Measure the leg and print only the size you need. The number in the file name is the tube size in mm.",
+    "Press the open side onto the tube until it snaps.",
+    "Push a cable into each pocket from the side."
+  ],
+  "limits": "Holds cables 5 to 6.5 mm thick, one in each pocket. Tubes up to 0.3 mm thicker or thinner than the size fit well. The clip opens by about 1 percent when it snaps on, which PETG takes many times. PLA can crack. Only for cables, not for hanging gear. Sizes were calculated, not tested on real tubes.",
+  "sources": [
+    "https://www.lemac.com.au/Products/MID49LIFTLensSupport15mmLW.aspx"
+  ],
+  "sizes": "Rod or leg"
+}

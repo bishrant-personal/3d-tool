@@ -1,0 +1,16 @@
+{
+  "category": "Organisers",
+  "name": "Drop Hook Rail",
+  "about": "A wall rail with four hooks that drop in from above and hide the screws.",
+  "parts": [
+    { "file": "drop-hook-rail-rail.stl", "name": "Rail", "copies": 1 },
+    { "file": "drop-hook-rail-hook.stl", "name": "Hook (black)", "copies": 4 }
+  ],
+  "material": "PETG",
+  "settings": { "wall_loops": "5", "sparse_infill_density": "30%" },
+  "supports": false,
+  "needs": ["2 to 4 countersunk wood screws 4 x 40 mm (head 7.5 mm, DIN 7997 or the same size)", "Wall plugs that suit the wall and the screws, usually 6 mm for brick or concrete"],
+  "assembly": ["Print the hooks lying on their side, the way the file lies. Standing up they break much sooner.", "Hold the rail level on the wall with the open slots up and mark the holes. They are 52 mm apart. Use the two outer ones at least.", "Drill, push in the plugs and screw the rail on until the heads are below the slot floor.", "Drop a hook into each slot. Lift it straight up to take it out."],
+  "limits": "Safe load 3 kg on a hook and 6 kg on the whole rail with four screws in a solid wall. Calculated at 3 kg: under 4 MPa in the hook and in the edges of the rail, against about 40 MPa along the layers and 16 MPa across them for PETG. The wall plug is usually the weak point, so go by its own limit, and in plasterboard use hollow-wall anchors. Not for climbing, children or safety gear. Each hook takes a strap up to 21 mm thick. Calculated only, not load tested.",
+  "sources": ["https://www.fasten.it/en/norms/norm/din_7997", "https://cdn.shopify.com/s/files/1/1745/6181/files/prusament-petg-v0-technical-data-sheet.pdf"]
+}

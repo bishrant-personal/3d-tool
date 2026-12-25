@@ -1,0 +1,13 @@
+{
+  "category": "Music",
+  "name": "Headphone Bloom",
+  "about": "A headphone stand that twists up from a round foot and opens into a soft saddle.",
+  "parts": [{ "file": "headphone-bloom.stl", "name": "Stand", "copies": 1 }],
+  "material": "PLA",
+  "settings": { "wall_loops": "3", "sparse_infill_density": "12%", "bottom_shell_layers": "6" },
+  "supports": false,
+  "needs": ["3 or 4 stick-on rubber feet, about 8 mm wide (optional)"],
+  "assembly": ["Print it standing up, the way the file lies. It is 244 mm high, so your printer needs at least 250 mm of height.", "Stick the rubber feet under the base, near the edge.", "Hang the headphones over the saddle with one ear cup on each side."],
+  "limits": "For headphones up to about 400 g. The headband lies on a curved saddle 85 mm long and 53 mm deep, so it is not bent open or marked by an edge. The cups hang free if there is at least 50 mm between the ear pads. Calculated with 350 g headphones: a sideways push of about 1.2 N (120 g) at the very top starts to tip it, so lift the headphones straight up. The waist is 27 mm thick: do not carry it by the saddle with something heavy on it.",
+  "sources": ["https://www.sony.ca/en/electronics/headband-headphones/wh-1000xm5/specifications", "https://nedis.com/HPST200AL", "https://www.adamhall.com/shop/en/stands-tripods/hp-htt-01-b-ghphtt01b"]
+}

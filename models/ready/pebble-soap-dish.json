@@ -1,0 +1,16 @@
+{
+  "category": "Essentials",
+  "name": "Pebble Soap Dish",
+  "about": "A soap dish that drains itself through a small spout, with a ribbed rest that lifts out to be rinsed.",
+  "parts": [
+    { "file": "pebble-soap-dish-tray.stl", "name": "Tray (white)", "copies": 1 },
+    { "file": "pebble-soap-dish-rest.stl", "name": "Rest (terracotta)", "copies": 1 }
+  ],
+  "material": "PETG",
+  "settings": { "wall_loops": "4", "sparse_infill_density": "25%" },
+  "supports": false,
+  "needs": ["Optional: 4 stick-on rubber feet, 8 mm wide"],
+  "assembly": ["Lay the rest on the two low walls inside the tray.", "Stand the dish with the tip of the spout past the edge of the basin.", "Rinse the tray and the rest under warm water once a week."],
+  "limits": "For a bar up to about 105 x 68 mm. The floor falls 6 mm towards the spout, so the water runs out by itself as long as the basin edge is level. Printed layers hold soap and dirt, so it needs a rinse. PETG stands up to water and warm rooms. PLA softens near a heater. Don't put it in the dishwasher. The flow of water was not tried in real life.",
+  "sources": ["https://www.itokri.com/products/2022-667-1-2-natural-handmade-almond-rose-soap-100-gms-pure-elixir-of-youth-from-nature", "https://www.frenchsoaps.co.uk/blogs/discover-french-soaps/sizing-up", "https://help.prusa3d.com/article/food-safe-fdm-printing_112313"]
+}

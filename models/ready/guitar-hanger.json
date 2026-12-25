@@ -1,0 +1,45 @@
+{
+  "category": "Music",
+  "name": "Tuning Fork Guitar Hanger",
+  "about": "A curved wall yoke that holds a guitar, bass or ukulele by its headstock.",
+  "parts": [
+    {
+      "file": "guitar-hanger.stl",
+      "name": "Yoke",
+      "copies": 1,
+      "size": "Acoustic or electric, neck up to 48 mm"
+    },
+    {
+      "file": "guitar-hanger-wide.stl",
+      "name": "Wide yoke",
+      "copies": 1,
+      "size": "Classical, neck up to 54 mm"
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "5",
+    "sparse_infill_density": "30%"
+  },
+  "supports": false,
+  "needs": [
+    "2 countersunk wood screws, 5 x 50 mm, head up to 10 mm wide",
+    "2 wall plugs for a 5 mm screw, made for your kind of wall",
+    "Self-adhesive felt or leather, 1 mm thick, about 100 x 80 mm"
+  ],
+  "assembly": [
+    "Print only the yoke that fits. Measure the neck at the nut, where the strings meet the headstock.",
+    "Stick felt or leather on the upper side and the inner side of both arms.",
+    "Mark the holes level, 30 mm apart. Drill, put in the wall plugs and drive the screws through the opening between the arms.",
+    "Pull down hard with your hand before you hang the guitar.",
+    "Lower the neck in from the front, so the headstock rests on both arms behind the raised tips."
+  ],
+  "limits": "For instruments up to 5 kg. At 5 kg the plastic carries about 0.2 MPa at the root of the arms and under 1 MPa in the worst case, and each screw is pulled out of the wall with about 63 N. These are calculated values, not a load test. Printed plastic slowly bends under a constant load (creep), above all PLA and in warm rooms. Use PETG, keep it out of direct sun, look at the arms once a month and print a new one if they sag or crack. Check that your headstock is at least 15 mm wider than the opening (50 mm, or 58 mm for the wide yoke). For nitro lacquer use plain leather or cotton, not rubber or foam.",
+  "sources": [
+    "https://www.zzounds.com/item--HRCGSP38WBPLUS",
+    "https://www.musiciansfriend.com/accessories/hercules-stands-gsp38wb-plus-series-universal-autogrip-wall-mount-guitar-hanger",
+    "https://dergipark.org.tr/tr/download/article-file/2454183",
+    "https://arxiv.org/abs/2302.11240v2"
+  ],
+  "sizes": "Your guitar"
+}

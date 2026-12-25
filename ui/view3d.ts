@@ -1,5 +1,9 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { TransformControls } from "three/addons/controls/TransformControls.js";
+import { footprint } from "../src/plate.ts";
+import { calm } from "./calm.ts";
+import { Saw } from "./saw.ts";
 
 /** The colours slicers use for each feature, so the preview reads the same. Order matches FEATURES in src/gcode.ts. */
 export const FEATURE_NAMES = ["Outer wall", "Inner wall", "Overhang wall", "Sparse infill", "Internal solid infill", "Top surface", "Bottom surface", "Bridge", "Internal Bridge", "Gap infill", "Skirt", "Brim", "Support", "Support interface", "Support transition", "Prime tower", "Ironing", "Custom", "Other"];
@@ -8,7 +12,18 @@ export const FEATURE_COLORS = ["#f27a35", "#e8c62e", "#3f5bea", "#b03029", "#965
 /** Where a run of layers changes colour, in mm from the plate. */
 export type Band = { from: number; color: string };
 export type PieceMesh = { id: number; chunks: Uint16Array[]; min: number[]; size: number[]; color: string };
-export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+export { calm };
+/** The set views, as the way from the part to the camera. */
+const way = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).normalize();
+const FROM = { iso: way(-0.62, -1, 0.62), top: way(0, -0.001, 1), front: way(0, -1, 0.02), side: way(1, 0, 0.02), back: way(0, 1, 0.02), left: way(-1, 0, 0.02), bottom: way(0, -0.001, -1) };
+export type From = keyof typeof FROM;
+
+/** A model on the plate, once for each of its spots. */
+export type Solid = { path: string; /** where it sits against the first one, in the files' own mm */ offset: number[]; colors: string[]; bands: Band[] };
+export type Spot = { rotate: number[]; /** 1 is actual size */ scale: number; at: number[] };
+export type Item = { solids: Solid[]; spots: Spot[] };
+export type Tool = "move" | "rotate" | "scale";
+type Thing = { item: number; spot: number; group: THREE.Group; now: Spot; size: number[] };
 
 export type LayerInfo = { z: number; height: number; count: number };
 
@@ -19,14 +34,22 @@ export class View3D {
   private controls: OrbitControls;
   private bed = new THREE.Group();
   private model?: THREE.Group;
-  private shape?: THREE.BufferGeometry;
+  private shapes = new Map<string, THREE.BufferGeometry>();
+  private things: Thing[] = [];
+  private held?: Thing;
+  private frame = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial());
+  private grips = new THREE.Group();
+  private gizmo: TransformControls;
+  private proxy = new THREE.Object3D();
+  private tool: Tool = "rotate";
+  private act?: { pointer: number; scaling: boolean; from: THREE.Vector3; at: number[]; reach: number; scale: number; moved: boolean };
   private pieces?: THREE.Group;
-  private matrix = new THREE.Matrix4();
-  private box = new THREE.Box3();
   private moving = 0;
   private down?: { x: number; y: number };
   /** Called with the body or piece a person clicks. */
-  onpick?: (kind: "body" | "piece", index: number) => void;
+  onpick?: (kind: "body" | "piece" | "nothing", index: number, item: number, spot: number) => void;
+  /** Called while an object is dragged, turned or scaled, and once more when it is let go. */
+  onedit?: (item: number, spot: number, to: Spot, done: boolean) => void;
   private paths?: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.RawShaderMaterial>;
   private ends: number[] = [];
   private centre = new THREE.Vector3(128, 128, 0);
@@ -47,7 +70,20 @@ export class View3D {
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x7b8a92, 1.7), sun, this.bed);
     new ResizeObserver(() => this.resize()).observe(host);
     const c = this.renderer.domElement;
-    c.addEventListener("pointerdown", (e) => { this.down = { x: e.clientX, y: e.clientY }; cancelAnimationFrame(this.moving); });
+    this.gizmo = new TransformControls(this.camera, c);
+    this.gizmo.setSize(0.85);
+    this.gizmo.setRotationSnap(THREE.MathUtils.degToRad(5));
+    this.scene.add(this.proxy, this.gizmo.getHelper(), this.frame, this.grips);
+    this.frame.visible = this.grips.visible = this.gizmo.enabled = this.gizmo.getHelper().visible = false;
+    this.gizmo.addEventListener("change", () => this.draw());
+    this.gizmo.addEventListener("dragging-changed", (e) => {
+      this.controls.enabled = !e.value;
+      if (e.value) this.began = { ...this.held!.now }; else { this.down = undefined; this.settle(); }
+    });
+    this.gizmo.addEventListener("objectChange", () => this.follow());
+    c.addEventListener("pointerdown", (e) => { this.down = { x: e.clientX, y: e.clientY }; cancelAnimationFrame(this.moving); this.grab(e); }, true);
+    c.addEventListener("pointermove", (e) => this.drag(e));
+    for (const end of ["pointerup", "pointercancel"] as const) c.addEventListener(end, (e) => { if (this.act?.pointer !== e.pointerId) return; const { moved } = this.act; this.act = undefined; this.controls.enabled = true; if (moved) { this.down = undefined; this.settle(); } });
     c.addEventListener("click", (e) => { if (this.down && Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) < 5) this.pick(e); });
     this.resize();
   }
@@ -55,10 +91,12 @@ export class View3D {
   private pick(e: MouseEvent) {
     const at = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2((e.clientX - at.left) / at.width * 2 - 1, 1 - (e.clientY - at.top) / at.height * 2), this.camera);
-    if (this.pieces?.visible) { const hit = ray.intersectObjects(this.pieces.children)[0]; if (hit) this.onpick?.("piece", hit.object.userData.id); return; }
+    if (this.pieces?.visible) { const hit = ray.intersectObjects(this.pieces.children)[0]; if (hit) this.onpick?.("piece", hit.object.userData.id, 0, 0); return; }
     if (!this.model?.visible) return;
     const hit = ray.intersectObjects(this.model.children)[0];
-    if (hit) this.onpick?.("body", this.shape!.groups.findIndex((g) => hit.faceIndex! * 3 < g.start + g.count));
+    if (!hit) return this.onpick?.("nothing", 0, 0, 0);
+    const t = this.things.find((x) => x.group === hit.object.parent)!;
+    this.onpick?.("body", (hit.object as THREE.Mesh).geometry.groups.findIndex((g) => hit.faceIndex! * 3 < g.start + g.count), t.item, t.spot);
   }
 
   private resize() {
@@ -73,7 +111,16 @@ export class View3D {
   draw() {
     if (this.queued) return;
     this.queued = true;
-    requestAnimationFrame(() => { this.queued = false; this.renderer.render(this.scene, this.camera); });
+    requestAnimationFrame(() => { this.queued = false; this.ring(); if (this.grips.visible) for (const g of this.grips.children) { const far = this.camera.position.distanceTo(g.position); g.scale.setScalar(Math.max(far * 0.009, Math.min(far * 0.016, Math.hypot(...this.held?.size ?? [0]) * 0.09))); } this.renderer.render(this.scene, this.camera); this.turned?.(this.camera.matrixWorldInverse.elements, this.facing()); });
+  }
+
+  /** Keeps the rings around the object, whatever its size on screen. */
+  private ring() {
+    const t = this.held;
+    if (!t || !this.gizmo.enabled || this.gizmo.dragging) return;
+    // TransformControls draws a ring of radius 0.5 at a quarter of its size, in proportion to the distance.
+    const unit = this.camera.position.distanceTo(this.proxy.position) * 1.9 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / 8, r = Math.hypot(...t.size) / 2;
+    this.gizmo.setSize(this.tool === "rotate" ? Math.min(3, Math.max(0.85, r / unit)) : 1);
   }
 
   setBed(area: number[][], color: string, plate: string) {
@@ -91,12 +138,13 @@ export class View3D {
     this.bed.add(slab, new THREE.LineSegments(grid.g, grid.m), new THREE.LineLoop(edge.g, edge.m));
     this.bed.position.z = -0.05;
     this.centre.set((x0 + x1) / 2, (y0 + y1) / 2, 0);
-    this.placeModel();
-    this.draw();
+    for (const t of this.things) this.put(t);
+    this.handles();
+    this.spread();
   }
 
   /** Coordinates are uint16 over the bounding box. */
-  private static unpack(chunks: Uint16Array[], size: number[]): THREE.BufferGeometry {
+  static unpack(chunks: Uint16Array[], size: number[]): THREE.BufferGeometry {
     const pos = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
     let o = 0;
     for (const c of chunks) for (let i = 0; i < c.length; i++, o++) pos[o] = c[i] / 65535 * size[o % 3];
@@ -106,54 +154,286 @@ export class View3D {
   }
   private static drop(group?: THREE.Group) {
     group?.removeFromParent();
-    for (const o of group?.children ?? []) for (const m of [(o as THREE.Mesh).material].flat()) m.dispose();
+    group?.traverse((o) => { for (const m of [(o as THREE.Mesh).material ?? []].flat()) m.dispose(); });
   }
 
   /** `counts` is the number of triangles in each body. */
-  setModel(chunks: Uint16Array[], size: number[], counts: number[]) {
-    this.clearModel();
-    const g = this.shape = View3D.unpack(chunks, size);
+  addShape(path: string, chunks: Uint16Array[], size: number[], counts: number[]) {
+    this.shapes.get(path)?.dispose();
+    const g = View3D.unpack(chunks, size);
     let from = 0;
     counts.forEach((n, i) => { g.addGroup(from * 3, n * 3, i); from += n; });
+    this.shapes.set(path, g);
   }
-  clearModel() { View3D.drop(this.model); this.model = undefined; this.shape?.dispose(); this.shape = undefined; }
+  /** Forgets the shapes that aren't in the list. */
+  keepShapes(paths: Set<string>) { for (const [k, g] of this.shapes) if (!paths.has(k)) { g.dispose(); this.shapes.delete(k); } }
 
-  /** Colours bodies, or bands of height when there are any. */
-  paint(bodies: string[], bands: Band[]) {
-    if (!this.shape) return;
-    const visible = this.model?.visible ?? true;
-    View3D.drop(this.model);
-    const group = this.model = new THREE.Group(), look = (color: string, planes: THREE.Plane[] = []) => new THREE.MeshStandardMaterial({ color, roughness: 0.65, side: THREE.DoubleSide, clippingPlanes: planes });
-    if (bands.length) bands.forEach((b, i) => {
-      const planes = [new THREE.Plane(new THREE.Vector3(0, 0, 1), i ? -b.from : 1), ...(bands[i + 1] ? [new THREE.Plane(new THREE.Vector3(0, 0, -1), bands[i + 1].from)] : [])];
-      group.add(new THREE.Mesh(this.shape, this.shape!.groups.map(() => look(b.color, planes))));
-    });
-    else group.add(new THREE.Mesh(this.shape, this.shape.groups.map((_, i) => look(bodies[i] ?? bodies[0]))));
-    group.visible = visible;
-    this.scene.add(group);
-    this.placeModel();
-  }
-
-  /** Turns about X, then Y, then Z, as the slicer does. Returns the size it then has. */
-  place(rotate: number[], scale: number): number[] {
+  private static matrix(rotate: number[], scale: number): THREE.Matrix4 {
     const [x, y, z] = rotate.map(THREE.MathUtils.degToRad);
-    this.matrix.makeRotationFromEuler(new THREE.Euler(x, y, z, "ZYX")).scale(new THREE.Vector3(scale, scale, scale));
-    this.box.makeEmpty();
-    const p = this.shape?.getAttribute("position"), v = new THREE.Vector3();
-    if (p) for (let i = 0; i < p.count; i++) this.box.expandByPoint(v.fromBufferAttribute(p, i).applyMatrix4(this.matrix));
-    this.placeModel();
-    return this.box.getSize(v).toArray();
+    // Turns about X, then Y, then Z, as the slicers do.
+    return new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(x, y, z, "ZYX")).scale(new THREE.Vector3(scale, scale, scale));
   }
-  private placeModel() {
-    if (!this.model || this.box.isEmpty()) return;
-    const c = this.box.getCenter(new THREE.Vector3());
-    const by = new THREE.Vector3(this.centre.x - c.x, this.centre.y - c.y, -this.box.min.z);
-    this.model.matrixAutoUpdate = false;
-    this.model.matrix.copy(new THREE.Matrix4().makeTranslation(by).multiply(this.matrix));
-    this.model.updateMatrixWorld(true);
-    if (this.model.visible) this.bounds.copy(this.box).translate(by);
+  private box(solids: { path: string; offset: number[] }[], m: THREE.Matrix4) {
+    const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity], e = m.elements;
+    for (const s of solids) {
+      const p = this.shapes.get(s.path)?.getAttribute("position").array, [ox, oy, oz] = s.offset;
+      if (p) for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) {
+        const v = e[k] * (p[i] + ox) + e[k + 4] * (p[i + 1] + oy) + e[k + 8] * (p[i + 2] + oz);
+        if (v < low[k]) low[k] = v;
+        if (v > high[k]) high[k] = v;
+      }
+    }
+    return { low, high };
+  }
+  /** The size once turned and scaled, and the outline from above around its middle. */
+  measure(solids: { path: string; offset: number[] }[], rotate: number[], scale: number): { size: number[]; outline: number[][] } {
+    const m = View3D.matrix(rotate, scale), { low, high } = this.box(solids, m), e = m.elements, mid = [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2];
+    const rows = [e[0], e[4], e[8], e[1], e[5], e[9]];
+    const outline = solids.flatMap((s) => { const p = this.shapes.get(s.path)?.getAttribute("position").array, o = [0, 1].map((k) => e[k] * s.offset[0] + e[k + 4] * s.offset[1] + e[k + 8] * s.offset[2] - mid[k]); return p ? footprint([p], rows).flatMap(([x, y]) => [x + o[0], y + o[1], 0]) : []; });
+    return { size: low.map((l, k) => high[k] - l), outline: footprint([outline]) };
+  }
+
+  /** Everything on the plate. */
+  setItems(items: Item[]) {
+    const visible = this.model?.visible ?? true, was = this.held;
+    View3D.drop(this.model);
+    const all = this.model = new THREE.Group();
+    this.things = items.flatMap((x, item) => {
+      const looks = x.solids.map((s) => {
+        const look = (color: string, planes: THREE.Plane[] = []) => this.sliceable(new THREE.MeshStandardMaterial({ color, roughness: 0.65, side: THREE.DoubleSide, clippingPlanes: planes })), g = this.shapes.get(s.path)!;
+        if (!s.bands.length) return [g.groups.map((_, i) => look(s.colors[i] ?? s.colors[0]))];
+        return s.bands.map((b, i) => { const planes = [new THREE.Plane(new THREE.Vector3(0, 0, 1), i ? -b.from : 1), ...(s.bands[i + 1] ? [new THREE.Plane(new THREE.Vector3(0, 0, -1), s.bands[i + 1].from)] : [])]; return g.groups.map(() => look(b.color, planes)); });
+      });
+      return x.spots.map((s, spot): Thing => {
+        const group = new THREE.Group();
+        group.matrixAutoUpdate = false;
+        x.solids.forEach((o, k) => { for (const materials of looks[k]) { const m = new THREE.Mesh(this.shapes.get(o.path), materials); m.position.fromArray(o.offset); group.add(m); } });
+        group.userData.solids = x.solids;
+        all.add(group);
+        return { item, spot, group, now: s, size: [0, 0, 0] };
+      });
+    });
+    all.visible = visible;
+    this.scene.add(all);
+    for (const t of this.things) this.put(t);
+    this.held = undefined;
+    this.hold(was?.item, was?.spot);
+    this.spread();
+  }
+  /** Stands an object on the plate, at its place. */
+  private put(t: Thing) {
+    const m = View3D.matrix(t.now.rotate, t.now.scale), { low, high } = this.box(t.group.userData.solids, m);
+    t.size = low.map((l, k) => high[k] - l);
+    t.group.matrix.makeTranslation(this.centre.x + t.now.at[0] - (low[0] + high[0]) / 2, this.centre.y + t.now.at[1] - (low[1] + high[1]) / 2, -low[2]).multiply(m);
+    t.group.updateMatrixWorld(true);
+  }
+  private boxOf(t: Thing) {
+    const x = this.centre.x + t.now.at[0], y = this.centre.y + t.now.at[1], [w, d, h] = t.size;
+    return new THREE.Box3(new THREE.Vector3(x - w / 2, y - d / 2, 0), new THREE.Vector3(x + w / 2, y + d / 2, h));
+  }
+  private spread() {
+    if (this.model?.visible) { this.bounds.makeEmpty(); for (const t of this.things) this.bounds.union(this.boxOf(t)); }
     this.draw();
   }
+  /** Marks the objects that are in the way of another or off the plate. */
+  flag(bad: (item: number, spot: number) => boolean) {
+    for (const t of this.things) {
+      const on = bad(t.item, t.spot);
+      if (on === !!t.group.userData.bad) continue;
+      t.group.userData.bad = on;
+      for (const o of t.group.children as THREE.Mesh[]) o.material = (o.material as THREE.MeshStandardMaterial[]).map((m) => { const own = this.sliceable(m.clone()); own.emissive.set(on ? "#c0281c" : "#000000"); own.emissiveIntensity = 0.55; return own; });
+    }
+    this.draw();
+  }
+
+  /** Shows objects as they would be, while a number is being dragged. */
+  preview(item: number, spots: number[], to: Partial<Thing["now"]>) {
+    for (const t of this.things) if (t.item === item && spots.includes(t.spot)) { t.now = { ...t.now, ...to }; this.put(t); }
+    if (this.held) this.handles(); this.draw();
+  }
+  /** Puts the handles on one object, or takes them away. */
+  hold(item?: number, spot?: number) {
+    this.held = this.things.find((t) => t.item === item && t.spot === spot);
+    this.handles();
+  }
+  use(tool: Tool) { this.tool = tool; this.handles(); }
+  private handles() {
+    const t = this.held, on = !!t && !!this.model?.visible && !this.cut.on.value, turning = on && this.tool !== "scale";
+    this.frame.visible = on; this.grips.visible = on && this.tool === "scale";
+    this.gizmo.enabled = this.gizmo.getHelper().visible = turning;
+    if (!on) { this.gizmo.detach(); return this.draw(); }
+    const box = this.boxOf(t), c = box.getCenter(new THREE.Vector3()), color = getComputedStyle(this.host).getPropertyValue("--accent").trim() || "#52bec5";
+    // Corners only, so the part itself stays in plain sight.
+    const pts: number[] = [], span = box.getSize(new THREE.Vector3()), arm = Math.min(span.x, span.y, span.z) * 0.22 + 0.5, corners: THREE.Vector3[] = [];
+    for (const x of [0, 1]) for (const y of [0, 1]) for (const z of [0, 1]) {
+      const p = new THREE.Vector3(x ? box.max.x : box.min.x, y ? box.max.y : box.min.y, z ? box.max.z : box.min.z);
+      corners.push(p);
+      for (const [k, s] of [["x", x], ["y", y], ["z", z]] as const) { const q = p.clone(); q[k] += (s ? -1 : 1) * Math.min(arm, span[k] / 2); pts.push(...p.toArray(), ...q.toArray()); }
+    }
+    this.frame.geometry.dispose();
+    this.frame.geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+    (this.frame.material as THREE.LineBasicMaterial).color.set(color);
+    if (this.tool === "scale") {
+      if (!this.grips.children.length) for (let i = 0; i < 8; i++) { const g = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ depthTest: false, transparent: true })); g.renderOrder = 5; this.grips.add(g); }
+      this.grips.children.forEach((g, i) => { g.position.copy(corners[i]); ((g as THREE.Mesh).material as THREE.MeshBasicMaterial).color.set(color); });
+    } else {
+      if (!this.gizmo.dragging) { this.proxy.position.copy(c); if (this.tool === "move") this.proxy.position.z = 0; this.proxy.quaternion.identity(); this.proxy.updateMatrixWorld(true); }
+      const own = getComputedStyle(this.host), hue = (n: string) => own.getPropertyValue(n).trim();
+      this.gizmo.setColors(hue("--ax-x"), hue("--ax-y"), hue("--ax-z"), color);
+      this.gizmo.setMode(this.tool === "move" ? "translate" : "rotate");
+      this.gizmo.showZ = this.tool === "rotate"; this.gizmo.showE = this.gizmo.showXYZE = false;
+      this.gizmo.showYZ = this.gizmo.showXZ = false;
+      this.gizmo.attach(this.proxy);
+    }
+    this.draw();
+  }
+  private began?: Spot;
+  /** The object follows the arrows and rings. */
+  private follow() {
+    const t = this.held, from = this.began;
+    if (!t || !from || !this.gizmo.dragging) return;
+    if (this.tool === "move") t.now = { ...t.now, at: [this.proxy.position.x - this.centre.x, this.proxy.position.y - this.centre.y].map((v) => Math.round(v * 10) / 10) };
+    else {
+      const [x, y, z] = from.rotate.map(THREE.MathUtils.degToRad), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, "ZYX")).premultiply(this.proxy.quaternion), e = new THREE.Euler().setFromQuaternion(q, "ZYX");
+      t.now = { ...t.now, rotate: [e.x, e.y, e.z].map((r) => { const d = Math.round(THREE.MathUtils.radToDeg(r) * 10) / 10; return d === 0 || d === -180 ? Math.abs(d) : d; }) };
+    }
+    this.show(t);
+  }
+  private show(t: Thing) { this.put(t); this.spread(); this.handles(); this.onedit?.(t.item, t.spot, t.now, false); }
+  private settle() { const t = this.held; if (t) { this.handles(); this.onedit?.(t.item, t.spot, t.now, true); } }
+
+  private aim(e: PointerEvent) {
+    const r = this.renderer.domElement.getBoundingClientRect(), p = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), ray = new THREE.Raycaster();
+    ray.setFromCamera(p, this.camera);
+    return { ray, p };
+  }
+  private floor(ray: THREE.Raycaster, z: number) { return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -z), new THREE.Vector3()); }
+  /** Taking hold of the object itself moves it. Anywhere else turns the view. */
+  private grab(e: PointerEvent) {
+    const t = this.held;
+    if (!t || e.button || this.act || !this.model?.visible || this.cut.on.value) return;
+    const { ray, p } = this.aim(e);
+    if (this.gizmo.enabled) { this.gizmo.pointerHover({ x: p.x, y: p.y, button: 0 } as never); if (this.gizmo.axis) { this.controls.enabled = false; return; } }
+    const middle = this.boxOf(t).getCenter(new THREE.Vector3()).project(this.camera), reach = this.reach(p, middle);
+    if (this.grips.visible && ray.intersectObjects(this.grips.children).length) this.act = { pointer: e.pointerId, scaling: true, from: middle, at: t.now.at, reach, scale: t.now.scale, moved: false };
+    else {
+      const hit = ray.intersectObject(this.model)[0];
+      if (!hit || hit.object.parent !== t.group) return;
+      const from = this.floor(ray, hit.point.z);
+      if (!from) return;
+      this.act = { pointer: e.pointerId, scaling: false, from: from.setZ(hit.point.z), at: t.now.at, reach, scale: t.now.scale, moved: false };
+    }
+    this.controls.enabled = false;
+    this.renderer.domElement.setPointerCapture(e.pointerId);
+  }
+  /** Shows that a ring, arrow or corner can be taken hold of. */
+  private feel(e: PointerEvent) {
+    const c = this.renderer.domElement;
+    c.style.cursor = this.held && (this.gizmo.enabled && this.gizmo.axis ? "grab" : this.grips.visible && this.aim(e).ray.intersectObjects(this.grips.children).length && "nwse-resize") || "";
+  }
+  private reach(p: THREE.Vector2, middle: THREE.Vector3) { return Math.max(0.02, Math.hypot((p.x - middle.x) * this.camera.aspect, p.y - middle.y)); }
+  private drag(e: PointerEvent) {
+    const a = this.act, t = this.held;
+    if (!a) this.feel(e);
+    if (!a || !t || a.pointer !== e.pointerId) return;
+    if (!a.moved && this.down && Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) < 5) return;
+    a.moved = true;
+    const { ray, p } = this.aim(e);
+    if (a.scaling) t.now = { ...t.now, scale: Math.max(0.01, Math.round(a.scale * this.reach(p, a.from) / a.reach * 100) / 100) };
+    else {
+      const to = this.floor(ray, a.from.z);
+      if (!to || to.distanceTo(a.from) > 5000) return;
+      t.now = { ...t.now, at: [a.at[0] + to.x - a.from.x, a.at[1] + to.y - a.from.y].map((v) => Math.round(v * 10) / 10) };
+    }
+    this.show(t);
+  }
+
+  private cut = { on: { value: 0 }, z: { value: 0 }, step: { value: 1 }, glow: { value: new THREE.Color() } };
+  private cutting = 0;
+  /** Faces that lean out further than this, as the cosine of their angle, are tinted. Above 1 none are. */
+  private lean = { value: 2 };
+  overhangs(angle: number | undefined) { this.lean.value = angle === undefined ? 2 : Math.cos(THREE.MathUtils.degToRad(angle)); this.draw(); }
+  /** Lets `slicing` build a material up from the plate. */
+  private sliceable(m: THREE.MeshStandardMaterial) {
+    m.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, { cutOn: this.cut.on, cutZ: this.cut.z, cutStep: this.cut.step, cutGlow: this.cut.glow, lean: this.lean });
+      s.vertexShader = s.vertexShader.replace("void main() {", "varying vec3 vAt;\nvoid main() {").replace("#include <begin_vertex>", "#include <begin_vertex>\nvAt = (modelMatrix * vec4(transformed, 1.)).xyz;");
+      // Where the part is cut open, its inside gets one flat colour, which reads as the layer being laid.
+      s.fragmentShader = s.fragmentShader.replace("void main() {", "uniform float cutOn, cutZ, cutStep, lean; uniform vec3 cutGlow; varying vec3 vAt;\nvoid main() {").replace("#include <opaque_fragment>", `float vUp = vAt.z;
+        if (lean < 1.5 && vUp > .3 && normalize(cross(dFdx(vAt), dFdy(vAt))).z * (gl_FrontFacing ? 1. : -1.) < -lean) outgoingLight = mix(outgoingLight, vec3(.78, .1, .07), .72);
+        if (cutOn > 0.) {
+          if (vUp > cutZ) discard;
+          outgoingLight = gl_FrontFacing ? mix(outgoingLight * (.86 + .14 * step(.18, fract(vUp / cutStep))), cutGlow * 1.25, step(cutZ - cutStep, vUp)) : cutGlow * .8;
+        }
+        #include <opaque_fragment>`);
+    };
+    return m;
+  }
+  /** Builds the model up from the plate, layer by layer. How long a slice takes isn't known, so it slows down towards the top. */
+  slicing(on: boolean, color = "#52bec5") {
+    cancelAnimationFrame(this.cutting);
+    this.cut.on.value = 0;
+    this.handles();
+    if (!on || calm() || !this.model?.visible || this.bounds.isEmpty()) return this.draw();
+    const tall = this.bounds.max.z, layer = this.cut.step.value = tall / 90, began = performance.now();
+    this.cut.on.value = 1; this.handles(); this.cut.glow.value.set(color);
+    let last = -1;
+    const step = (now: number) => {
+      const n = Math.ceil(88 * (1 - Math.exp(-(now - began) / 6500)));
+      if (n !== last) { last = n; this.cut.z.value = n * layer; this.draw(); }
+      this.cutting = requestAnimationFrame(step);
+    };
+    step(began);
+  }
+
+  private saw?: Saw;
+  private shown: "model" | "pieces" | "paths" = "model";
+  /** Shows one copy of the first model being cut, at places in mm from its lowest corner. Without places it is whole again. */
+  sawing(places?: number[][], spot = 0, color = "#52bec5") {
+    cancelAnimationFrame(this.cutting);
+    this.saw?.drop(); this.saw = undefined;
+    const t = places && this.things.find((x) => x.item === 0 && x.spot === spot);
+    if (t) {
+      const box = this.boxOf(t), low = box.min.toArray(), look = ((t.group.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial[])[0].color;
+      const shapes = (t.group.userData.solids as Solid[]).map((s) => ({ points: this.shapes.get(s.path)!.getAttribute("position").array, to: t.group.matrix.clone().multiply(new THREE.Matrix4().makeTranslation(...s.offset as [number, number, number])) }));
+      this.saw = new Saw(shapes, box, places.map((all, k) => all.map((v) => low[k] + v)), look, color);
+      this.scene.add(this.saw.group);
+    }
+    if (this.model) this.model.visible = this.shown === "model" && !this.saw;
+    if (this.saw) { this.saw.group.visible = this.shown === "model"; this.saw.step(0, calm()); }
+    this.handles();
+    if (!this.saw || calm()) return;
+    let last = performance.now();
+    const step = (now: number) => { this.saw?.step(Math.min(0.1, Math.max(0, now - last) / 1000), false); last = now; this.draw(); this.cutting = requestAnimationFrame(step); };
+    this.cutting = requestAnimationFrame(step);
+  }
+  private guest?: THREE.Object3D;
+  /** One object as triangles in mm, standing on the plate with its middle at zero, with the triangles and colour of each shell. */
+  triangles(item: number, spot: number): { points: Float32Array; counts: number[]; colors: string[]; at: THREE.Vector3 } | undefined {
+    const t = this.things.find((x) => x.item === item && x.spot === spot); if (!t) return;
+    const at = new THREE.Vector3(this.centre.x + t.now.at[0], this.centre.y + t.now.at[1], 0), counts: number[] = [], colors: string[] = [], lists = (t.group.userData.solids as Solid[]).map((s) => {
+      const g = this.shapes.get(s.path)!, own = Float32Array.from(g.getAttribute("position").array), m = new THREE.Matrix4().makeTranslation(-at.x, -at.y, 0).multiply(t.group.matrix).multiply(new THREE.Matrix4().makeTranslation(...s.offset as [number, number, number]));
+      new THREE.BufferAttribute(own, 3).applyMatrix4(m);
+      g.groups.forEach((x, i) => { counts.push(x.count / 3); colors.push(s.bands[0]?.color ?? s.colors[i] ?? s.colors[0]); });
+      return own;
+    });
+    const points = new Float32Array(lists.reduce((n, l) => n + l.length, 0)); let o = 0; for (const l of lists) { points.set(l, o); o += l.length; }
+    return { points, counts, colors, at };
+  }
+  /** Shows something else in place of what is on the plate, such as a test of it. Without a guest the plate is as it was. */
+  visit(guest?: THREE.Object3D, box?: THREE.Box3) {
+    const came = !!guest && guest !== this.guest, left = !guest && !!this.guest;
+    if (guest !== this.guest) { this.guest?.removeFromParent(); this.guest = guest; if (guest) this.scene.add(guest); }
+    if (this.model) this.model.visible = this.shown === "model" && !this.saw && !guest;
+    this.handles();
+    if (!guest) { if (left && this.model?.visible) { this.spread(); if (!this.bounds.isEmpty()) this.fly(this.bounds, this.camera.position.clone().sub(this.controls.target).normalize()); } return this.draw(); }
+    if (this.paths) this.paths.visible = false;
+    if (this.pieces) this.pieces.visible = false;
+    if (box && (came || !this.bounds.equals(box))) { this.bounds.copy(box); this.fly(this.bounds, this.camera.position.clone().sub(this.controls.target).normalize()); }
+    this.draw();
+  }
+  /** How much of the cut is done, from 0 to 1. */
+  sawn(part: number) { if (!this.saw) return; this.saw.part = part; if (calm()) { this.saw.step(0, true); this.draw(); } }
 
   setPieces(list: PieceMesh[]) {
     this.clearPieces();
@@ -176,7 +456,7 @@ export class View3D {
   explode(t: number) { for (const m of this.pieces?.children ?? []) m.position.copy(m.userData.home).addScaledVector(m.userData.away, 0.7 * t); this.draw(); }
   /** Dims every piece but one. */
   focus(id?: number) {
-    for (const m of this.pieces?.children ?? []) { const k = (m as THREE.Mesh).material as THREE.Material, off = id !== undefined && m.userData.id !== id; k.transparent = off; k.opacity = off ? 0.18 : 1; k.depthWrite = !off; k.needsUpdate = true; }
+    for (const m of this.pieces?.children ?? []) { const k = (m as THREE.Mesh).material as THREE.Material, off = id !== undefined && m.userData.id !== id; k.transparent = off; k.opacity = off ? 0.12 : 1; k.depthWrite = !off; k.needsUpdate = true; }
     this.draw();
   }
 
@@ -185,7 +465,7 @@ export class View3D {
     const n = layers.reduce((a, l) => a + l.count, 0);
     const ends = new Float32Array(n * 4), dims = new Float32Array(n * 3), feature = new Uint8Array(n), tool = new Uint8Array(n);
     const box = new THREE.Box3();
-    this.ends = [];
+    this.ends = []; this.raft = 1e9;
     let s = 0, li = 0, left = layers[0]?.count ?? 0;
     for (const c of chunks) {
       const d = new DataView(c.buffer, c.byteOffset, c.byteLength);
@@ -194,7 +474,7 @@ export class View3D {
         for (let k = 0; k < 4; k++) ends[s * 4 + k] = d.getUint16(o + k * 2, true) / 100 - 50;
         dims[s * 3] = layers[li].z; dims[s * 3 + 1] = d.getUint16(o + 8, true) / 1000; dims[s * 3 + 2] = layers[li].height;
         feature[s] = c[o + 10]; tool[s] = Math.min(15, c[o + 11]);
-        if (feature[s] < 10) { box.expandByPoint(new THREE.Vector3(ends[s * 4], ends[s * 4 + 1], layers[li].z)); }
+        if (feature[s] < 10) { this.raft = Math.min(this.raft, layers[li].z - layers[li].height); box.expandByPoint(new THREE.Vector3(ends[s * 4], ends[s * 4 + 1], layers[li].z)); }
         left--;
       }
     }
@@ -212,9 +492,9 @@ export class View3D {
     const vec = (c: string) => { const k = new THREE.Color(c).convertLinearToSRGB(); return new THREE.Vector3(k.r, k.g, k.b); };
     const m = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
-      uniforms: { colors: { value: FEATURE_COLORS.map(vec) }, shown: { value: FEATURE_COLORS.map(() => 1) }, tools: { value: Array.from({ length: 16 }, (_, i) => vec(filaments[i] ?? "#8b979d")) }, byTool: { value: 0 } },
+      uniforms: { colors: { value: FEATURE_COLORS.map(vec) }, shown: { value: FEATURE_COLORS.map(() => 1) }, tools: { value: Array.from({ length: 16 }, (_, i) => vec(filaments[i] ?? "#8b979d")) }, byTool: { value: 0 }, onlyAdded: { value: 0 } },
       vertexShader: `precision highp float;
-        uniform mat4 modelViewMatrix, projectionMatrix; uniform vec3 colors[19]; uniform float shown[19]; uniform vec3 tools[16]; uniform float byTool;
+        uniform mat4 modelViewMatrix, projectionMatrix; uniform vec3 colors[19]; uniform float shown[19]; uniform vec3 tools[16]; uniform float byTool, onlyAdded;
         in vec3 position, normal, dims; in vec4 ends; in float feature, tool; out vec3 c;
         void main(){
           int f = int(feature + .5);
@@ -222,7 +502,7 @@ export class View3D {
           vec2 p = (ends.xy + ends.zw) * .5 + d * position.x * (len + dims.y * .6) + n * position.y * dims.y * .94;
           vec3 w = vec3(d * normal.x + n * normal.y, normal.z);
           c = (byTool > .5 ? tools[int(tool + .5)] : colors[f]) * (.5 + .5 * max(dot(w, normalize(vec3(-.45, -.75, 1.1))), 0.) + .12 * w.z);
-          gl_Position = shown[f] < .5 ? vec4(2., 2., 2., 1.) : projectionMatrix * modelViewMatrix * vec4(p, dims.x + (position.z - .5) * dims.z, 1.);
+          gl_Position = (onlyAdded > .5 ? f < 10 || f > 15 : shown[f] < .5) ? vec4(2., 2., 2., 1.) : projectionMatrix * modelViewMatrix * vec4(p, dims.x + (position.z - .5) * dims.z, 1.);
         }`,
       fragmentShader: `precision highp float; in vec3 c; out vec4 o; void main(){ o = vec4(c, 1.); }`,
     });
@@ -236,25 +516,59 @@ export class View3D {
   byFilament(on: boolean) { if (this.paths) { this.paths.material.uniforms.byTool.value = on ? 1 : 0; this.draw(); } }
   clearPaths() { if (this.paths) { this.scene.remove(this.paths); this.paths.geometry.dispose(); this.paths.material.dispose(); this.paths = undefined; } }
 
+  /** How far a raft lifts the part. */
+  private raft = 0;
+  /** Shows what the slicer adds around the part: supports, brim, skirt, raft and purge tower. The part itself stays as it is. */
+  additions(on: boolean) {
+    if (this.model) { const up = on && this.paths && this.raft < 100 && this.raft > 0.01 ? this.raft : 0; if (this.model.position.z !== up) { this.model.position.z = up; this.model.updateMatrixWorld(true); } }
+    if (!this.paths || !this.model?.visible) return;
+    this.paths.visible = on; this.paths.material.uniforms.onlyAdded.value = on ? 1 : 0;
+    if (on) this.paths.geometry.instanceCount = this.ends.at(-1) ?? 0;
+    this.draw();
+  }
   /** Shows layers 1 to n. */
   showLayers(n: number) { if (this.paths) { this.paths.geometry.instanceCount = this.ends[n - 1] ?? 0; this.draw(); } }
   showFeature(i: number, on: boolean) { if (this.paths) { this.paths.material.uniforms.shown.value[i] = on ? 1 : 0; this.draw(); } }
   mode(m: "model" | "pieces" | "paths") {
-    if (this.model) this.model.visible = m === "model";
+    this.shown = m;
+    if (this.model) this.model.visible = m === "model" && !this.saw;
+    if (this.saw) this.saw.group.visible = m === "model";
     if (this.pieces) this.pieces.visible = m === "pieces";
-    if (this.paths) this.paths.visible = m === "paths";
+    if (this.paths) { this.paths.visible = m === "paths"; this.paths.material.uniforms.onlyAdded.value = 0; }
     this.bounds.copy(m === "pieces" ? this.pieceBox : m === "paths" ? this.pathBox : new THREE.Box3());
-    if (m === "model") this.placeModel();
-    this.draw();
+    this.handles();
+    this.spread();
   }
 
-  look(from: "iso" | "top" | "front" | "side", still = false) {
+  /** Told on every frame how the camera is turned, and which of the set views that is. */
+  turned?: (seen: number[], from: From | undefined) => void;
+  private facing() {
+    const d = this.camera.position.clone().sub(this.controls.target).normalize();
+    return (Object.keys(FROM) as From[]).find((k) => d.dot(FROM[k]) > 0.99985);
+  }
+  /** Turns the camera around what it looks at, by some radians. */
+  turn(across: number, up: number) {
+    cancelAnimationFrame(this.moving);
+    const d = this.camera.position.clone().sub(this.controls.target), far = d.length(), round = Math.atan2(d.y, d.x) - across, tilt = Math.max(0.001, Math.min(this.controls.maxPolarAngle, Math.acos(Math.max(-1, Math.min(1, d.z / far))) - up));
+    this.camera.position.copy(this.controls.target).add(new THREE.Vector3(Math.sin(tilt) * Math.cos(round), Math.sin(tilt) * Math.sin(round), Math.cos(tilt)).multiplyScalar(far));
+    this.controls.update(); this.draw();
+  }
+  look(from: From, still = false) {
     cancelAnimationFrame(this.moving);
     const box = this.bounds.isEmpty() ? new THREE.Box3(new THREE.Vector3(this.centre.x - 90, this.centre.y - 90, 0), new THREE.Vector3(this.centre.x + 90, this.centre.y + 90, 20)) : this.bounds;
+    this.fly(box, FROM[from].clone(), still);
+  }
+  /** Steps back when something on the plate is out of sight. */
+  reveal() {
+    if (!this.model?.visible || this.bounds.isEmpty()) return;
+    this.camera.updateMatrixWorld();
+    const seen = this.things.every((t) => { const b = this.boxOf(t); return [0, 1, 2, 3, 4, 5, 6, 7].every((i) => { const p = new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).project(this.camera); return Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && p.z < 1; }); });
+    if (!seen) this.fly(this.bounds, this.camera.position.clone().sub(this.controls.target).normalize());
+  }
+  private fly(box: THREE.Box3, dir: THREE.Vector3, still = false) {
+    cancelAnimationFrame(this.moving);
     const c = box.getCenter(new THREE.Vector3()), r = Math.max(12, box.getSize(new THREE.Vector3()).length() / 2);
-    const fit = Math.min(1, this.camera.aspect);
-    const dist = r / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2)) / fit * 1.12;
-    const dir = { iso: new THREE.Vector3(-0.62, -1, 0.62), top: new THREE.Vector3(0, -0.001, 1), front: new THREE.Vector3(0, -1, 0.02), side: new THREE.Vector3(1, 0, 0.02) }[from].normalize();
+    const dist = r / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2)) / Math.min(1, this.camera.aspect) * 1.12;
     const to = c.clone().addScaledVector(dir, dist), start = this.camera.position.clone(), aim = this.controls.target.clone(), began = performance.now();
     const step = (now: number) => {
       const t = still || calm() ? 1 : Math.min(1, (now - began) / 320), e = 1 - (1 - t) ** 3;

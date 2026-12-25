@@ -1,0 +1,18 @@
+{
+  "category": "Camera",
+  "name": "SSD Shoe Holder",
+  "about": "Carries a Samsung T7 drive on the accessory shoe of a camera or a cage.",
+  "parts": [{ "file": "ssd-shoe-holder.stl", "name": "Holder", "copies": 1 }],
+  "material": "PETG",
+  "settings": { "wall_loops": "4", "sparse_infill_density": "40%" },
+  "supports": false,
+  "needs": ["A Samsung T7 or T7 Touch drive, 85 x 57 x 8 mm", "A short USB-C cable, plug up to 24 mm wide"],
+  "assembly": [
+    "Print it on its back, the way the file lies. Then the shoe foot is made of whole layers and does not split.",
+    "Slide the drive in from the top with its USB-C port up, until the latch clicks over the edge.",
+    "Slide the foot into the shoe and plug in the cable.",
+    "Pull the latch back with a finger to take the drive out."
+  ],
+  "limits": "Only for the 8 mm thick T7 (72 g). The T7 Shield is 13 mm thick and does not fit. The foot is 18.2 x 1.8 mm for a standard shoe of 18.6 x 2.0 mm. It has no lock, so if your shoe is loose, put one layer of tape on the foot. Do not let the cable pull on it. Calculated for a shake of five times its weight: 1 MPa in the foot against about 45 MPa for PETG. Keep the drive on the back or side of a cage if your camera needs its shoe contacts. Not tested on a real drive.",
+  "sources": ["https://download.semiconductor.samsung.com/resources/data-sheet/Samsung_Portable_SSD_T7_Datasheet_Rev2.0.pdf", "https://cdn.standards.iteh.ai/samples/36330/0f7a221b5b7647cc972f7403f522191a/ISO-518-2006.pdf"]
+}
