@@ -168,6 +168,31 @@ What each printer ships with, its highest temperature, and which filaments wear 
 - <https://eu.anycubic.com/products/kobra-s1-max>
 - <https://www.3djake.com/anycubic-3d-printer-and-accessories/hardened-steel-nozzle-for-kobra-x-kobra-3-max-v2?sai=48088>
 
+Checked again in December 2026, with these:
+
+- <https://3dprintergear.com.au/assets/brochures/BL_X1E.pdf>
+- <https://github.com/prusa3d/Prusa-Firmware-Buddy/tree/master/src/common/tool/printer>
+- <https://cdn.shopify.com/s/files/1/0245/5519/2380/files/Anycubic_Vyper_User_Manual_V0.1.1.pdf>
+- <https://simplyprint.io/compatibility/anycubic-chiron.md>
+- <https://simplyprint.io/compatibility/anycubic-predator.md>
+- <https://simplyprint.io/compatibility/anycubic-4max-pro.md>
+- <https://www.3djake.com/qidi-tech/bimetal-nozzle-for-q2-plus5-set-of-2>
+
+### Drying, and values of OrcaSlicer's presets that were corrected
+
+`CORRECT` in `src/profiles.ts` lists every corrected value.
+
+- <https://wiki.bambulab.com/en/filament-acc/filament/dry-filament>
+- <https://help.prusa3d.com/article/drying-filament_332086>
+- <https://wiki.creality.com/en/filament-drying>
+- <https://www.3dfuel.com/blogs/news/how-to-get-the-best-printing-experience-with-pro-pctg>
+- <https://fiberon.polymaker.com/wp-content/uploads/TDS_FIBERON-PET-CF17_V1.0_EN.pdf>
+- <https://wiki.polymaker.com/polymaker-products/polymaker-filaments/fiberon-tm/fiberon-tm-petg-esd.md>
+- <https://www.esun3d.com/media/esun/catalog/certification/product/PETG/eSUN_PETG_Filament_TDS_1.pdf>
+- <https://www.additive-x.com/shop/mpattachments/file/viewonline/id/916/product_id/2729>
+- <https://wiki.flashforge.com/en/Filaments_and_Accessories/PLA>
+- <https://wiki.anycubic.com/en/filament-and-resin/filament-guide>
+
 ### Creality, Elegoo, Sovol, Qidi, Flashforge, Artillery and Voron
 
 `src/makers.ts` has the page behind each printer's limits, enclosure and number of filaments. They are maker pages where one was found, otherwise a shop's or a reviewer's specification. Connections and some enclosures come from SimplyPrint's compatibility list; its temperatures are used only where they are lower than the cautious limit. The machine, process and filament presets are OrcaSlicer's own.

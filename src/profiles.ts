@@ -64,20 +64,31 @@ export const byName = new Intl.Collator("en", { numeric: true });
 const CORRECT: [RegExp, Record<string, string>][] = [
   [/^Fiberon PA612-CF/, { plate: "50" }], [/^Fiberon PETG-ESD/, { plate: "70" }], [/^SUNLU Wood PLA/, { plate: "50", filament_density: "1.25" }], [/^SUNLU PLA Matte/, { filament_density: "1.36" }],
   [/^PolyLite PLA @/, { filament_density: "1.17" }], [/^PolyLite PETG @/, { filament_density: "1.25" }], [/^Panchroma PLA Silk/, { filament_density: "1.24" }], [/^Panchroma PLA Matte/, { filament_density: "1.37" }],
-  [/^eSUN PETG @/, { filament_density: "1.23" }], [/^eSUN PLA-Marble/, { filament_density: "1.24" }], [/^FDplast HIPS/, { filament_density: "1.04" }],
+  [/^PolyLite ABS @/, { filament_density: "1.04" }], [/^Bambu PPA-CF/, { filament_density: "1.25" }], [/^eSUN PLA-Marble/, { filament_density: "1.24" }], [/^FDplast HIPS/, { filament_density: "1.04" }],
   [/^Prusament PC Blend .*@XL/, { filament_density: "1.22" }], [/^Prusament PC Blend Carbon Fiber/, { nozzle_temperature_range_high: "285" }],
-  [/^(Generic|Anycubic) PC(-[CG]F)? ?@/, { filament_density: "1.2" }], // what Bambu Lab gives for its PC
+  [/^(Generic|Anycubic) PC(-[CG]F)?( ?@|$)/, { filament_density: "1.2" }], // what Bambu Lab gives for its PC
   [/^Anycubic A[BS][SA] @/, { filament_density: "1.04" }], // as in Anycubic's presets for the Kobra S1
   [/^(Generic|Anycubic) ABS @Anycubic Kobra 3 (V2 )?0\.4/, { nozzle_temperature_range_low: "240", nozzle_temperature_range_high: "280" }], // these had the range of PLA
-  [/^Anycubic TPU @Anycubic Kobra 3 Max/, { plate: "<60" }], [/^Anycubic TPU 95A @/, { nozzle_temperature_range_low: "190" }],
+  [/^Anycubic TPU @Anycubic Kobra 3 Max/, { plate: "<60", hot: "<230" }], [/^Anycubic PETG @Anycubic Kobra 3 Max/, { hot: ">230" }], [/^HP-TPU @/, { hot: "<220" }], [/^Anycubic TPU 95A @/, { nozzle_temperature_range_low: "190" }],
   [/^Bambu PPA-CF @System/, { filament_cost: "195.99" }], // as in its presets for one printer
+  [/^Flashforge (HS )?PLA.*@FF G4 HF/, { plate: "<60" }], [/^Generic TPU @Sovol/, { plate: "<60" }], [/^Overture ASA/, { plate: "<95" }],
+  [/^Generic PETG-CF @SPARKX/, { nozzle_temperature_range_low: "240", nozzle_temperature_range_high: "270" }], // Bambu Lab's, as this one's 280 to 320 leaves out its own 260
 ];
+/** Printers whose official preset is bigger than the maker says. */
+const SIZES: [RegExp, number, number, number][] = [[/^Anycubic Vyper /, 245, 245, 260], [/^Creality Ender-5 S1 [(\d]/, 220, 220, 280], [/^Creality Ender-3 V3 KE /, 220, 220, 240]];
+/** What a plastic weighs where a preset gives nothing or another plastic's. From OrcaSlicer's own generic presets for Bambu Lab. */
+const WEIGHS: Record<string, number> = { ABS: 1.04, ASA: 1.04, PC: 1.2, PETG: 1.27, TPU: 1.22, EVA: 0.94, PE: 0.95, "PE-CF": 0.95 };
 function correct(p: Raw, name: string): void {
   const plates = Object.keys(p).filter((k) => /_plate_temp(_initial_layer)?$/.test(k));
   for (const [which, values] of CORRECT) if (which.test(name)) for (const [k, v] of Object.entries(values)) {
-    if (k !== "plate") p[k] = [v];
+    if (k === "hot") for (const key of ["nozzle_temperature", "nozzle_temperature_initial_layer"]) p[key] = [p[key]].flat().map((t) => String((v[0] === "<" ? Math.min : Math.max)(Number(t), +v.slice(1))));
+    else if (k !== "plate") p[k] = [v];
     else for (const key of plates) { const t = Number(first(p[key])); if (t > 0 && (v[0] !== "<" || t > +v.slice(1))) p[key] = [v.replace("<", "")]; }
   }
+  const type = String(first(p.filament_type)), usual = WEIGHS[type], density = Number(first(p.filament_density));
+  if (usual && (!density || density === 1.24 && usual < 1.1 || type === "PC" && density < 1.1)) p.filament_density = [String(usual)];
+  // Full fan cracks these. OrcaSlicer has 10 to 60 % for the same Overture ASA on every other printer.
+  if (/^A[BS][SA]$/.test(type) && Number(first(p.fan_min_speed)) === 100) { p.fan_min_speed = ["10"]; p.fan_max_speed = ["60"]; }
   // The Kobra 3 Max comes with a textured plate, and these list every plate but that one.
   if (/^Generic \w+ @Anycubic$/.test(name)) for (const end of ["", "_initial_layer"]) if (!Number(first(p[`textured_plate_temp${end}`]))) p[`textured_plate_temp${end}`] = p[`hot_plate_temp${end}`];
 }
@@ -206,6 +217,7 @@ export class Profiles {
     let preset = { ...out, name } as Preset;
     // Some of Creality's give the corners of the plate as one text.
     if (kind === "machine") for (const k of ["printable_area", "bed_exclude_area"]) if (typeof preset[k] === "string") preset[k] = (preset[k] as string).split(",").map((p) => p.trim()).filter(Boolean);
+    if (kind === "machine" && raw.instantiation === "true" && raw !== this.user.presets.machine[name]) for (const [which, x, y, z] of SIZES) if (which.test(name)) { preset.printable_area = ["0x0", `${x}x0`, `${x}x${y}`, `0x${y}`]; preset.printable_height = String(z); }
     // Only official ones: what the person saved is theirs.
     if (kind === "filament" && raw.instantiation === "true" && raw !== this.user.presets.filament[name]) {
       correct(preset, name);

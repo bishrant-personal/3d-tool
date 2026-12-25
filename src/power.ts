@@ -6,10 +6,11 @@ type Draw = { /** by the start of the filament's type; the first is for PLA */ w
 const WIKI = "https://wiki.bambulab.com/zh/general/power-consumption", FORUM = "https://forum.prusa3d.com/forum/general-discussion-announcements-and-releases/prusa-mini-power-usage", COSTS = "https://filamino.com/blog/3d-printer-electricity-cost";
 /** First match wins. */
 const DRAWS: [RegExp, Draw][] = [
-  [/^Bambu Lab A1 mini/, { watts: { PLA: 80 }, from: "maker", url: WIKI }],
-  [/^Bambu Lab A1 /, { watts: { PLA: 95 }, from: "maker", url: "https://forum.bambulab.com/t/power-consumption-for-a1-printer/92095" }],
-  [/^Bambu Lab (P1P|P1S|X1|X1 Carbon) \d/, { watts: { PLA: 105 }, from: "maker", url: WIKI }],
-  // At 220 V. At 110 V its plate is weaker, and Bambu Lab gives 100 W.
+  [/^Bambu Lab A1 mini/, { watts: { PLA: 80, PETG: 75 }, from: "maker", url: WIKI }],
+  [/^Bambu Lab A1 /, { watts: { PLA: 95, ABS: 200, PC: 150 }, from: "maker", url: WIKI }], [/^Bambu Lab A2L/, { watts: { PLA: 145 }, from: "maker", url: WIKI }],
+  [/^Bambu Lab P1P/, { watts: { PLA: 110, ABS: 170, PC: 160 }, from: "maker", url: WIKI }], [/^Bambu Lab P1S/, { watts: { PLA: 105, ABS: 140, PC: 135 }, from: "maker", url: WIKI }],
+  [/^Bambu Lab X1E/, { watts: { PLA: 185, ABS: 260, PC: 230 }, from: "maker", url: WIKI }], [/^Bambu Lab X1( Carbon)? \d/, { watts: { PLA: 105, ABS: 150, PC: 135 }, from: "maker", url: WIKI }], [/^Bambu Lab X2D/, { watts: { PLA: 250, PC: 550 }, from: "maker", url: WIKI }],
+  [/^Bambu Lab H2D \d/, { watts: { PLA: 197, PETG: 150, PC: 395 }, from: "maker", url: WIKI }], [/^Bambu Lab H2C/, { watts: { PLA: 200, PETG: 193, PC: 294 }, from: "maker", url: WIKI }],
   [/^Bambu Lab P2S/, { watts: { PLA: 200 }, from: "maker", url: "https://wiki.bambulab.com/en/p2s/manual/p2s-faq" }],
   [/^Bambu Lab H2S/, { watts: { PLA: 200, PETG: 180, PC: 330 }, from: "maker", url: "https://wiki.bambulab.com/en/h2/manual/h2s-faq" }],
   [/^Prusa CORE One L (HF )?\d/, { watts: { PLA: 90, PETG: 155, ASA: 215, ABS: 215 }, from: "maker", url: "https://www.ifixit.com/Device/Prusa_Core_One_L" }],

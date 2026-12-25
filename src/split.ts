@@ -57,7 +57,7 @@ const down = (a: number): Mat4 => { const m = Array(16).fill(0); m[15] = 1; [(a 
 /** Bars of a seven-segment digit, as x, y, width, height on a 4 by 7 field. */
 const BARS = { a: [0, 6, 4, 1], b: [3, 3, 1, 4], c: [3, 0, 1, 4], d: [0, 0, 4, 1], e: [0, 0, 1, 4], f: [0, 3, 1, 4], g: [0, 3, 4, 1] } as const;
 const DIGITS = ["abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgedc", "abc", "abcdefg", "abcdfg"];
-function digits(g: ManifoldToplevel, n: number, tall: number): { shape: CrossSection; half: number } {
+export function digits(g: ManifoldToplevel, n: number, tall: number): { shape: CrossSection; half: number } {
   const k = tall / 7, text = String(n), width = text.length * 5.4 - 1.4;
   const parts = [...text].flatMap((d, i) => [...DIGITS[+d]].map((b) => {
     const [x, y, w, h] = BARS[b as keyof typeof BARS];

@@ -1,5 +1,6 @@
 // node scripts/models/whole.mjs <name> <assembled part.stl>...  joins parts that already lie in place into models/whole/<name>.stl, the picture of the finished thing.
 import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { Manifold, Mesh, save } from "./kit.mjs";
 
 const [name, ...files] = process.argv.slice(2);
@@ -9,4 +10,4 @@ export function read(path) {
   const m = new Mesh({ numProp: 3, vertProperties: Float32Array.from(v), triVerts: Uint32Array.from(t) }); m.merge();
   return new Manifold(m);
 }
-if (name) save(`../whole/${name}`, Manifold.union(files.map((f) => read(f).simplify(0.06))).simplify(0.05));
+if (name && import.meta.url === pathToFileURL(process.argv[1]).href) save(`../whole/${name}`, Manifold.union(files.map((f) => read(f).simplify(0.06))).simplify(0.05));

@@ -282,7 +282,7 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
   const sizesIn = (parts: Asset[]) => [...new Set(parts.flatMap((a) => a.size ?? []))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   const sized = (parts: Asset[]) => { const names = sizesIn(parts), was = choiceOf(keyOf(parts.find((p) => p.size)!)); return names.includes(was) ? was : names.includes("Apple AirPods Pro 3") ? "Apple AirPods Pro 3" : names[0]; };
   /** The parts to show in a folder: of those that come in sizes, only the chosen one. */
-  const mine = (parts: Asset[]) => { if (sizesIn(parts).length < 2) return parts; const now = sized(parts); return parts.filter((a) => !a.size || a.size === now).sort((a, b) => Number(/^Test ring/.test(b.name)) - Number(/^Test ring/.test(a.name))); };
+  const mine = (all: Asset[]) => { const parts = [...all].sort((a, b) => (a.nth ?? 0) - (b.nth ?? 0)); if (sizesIn(parts).length < 2) return parts; const now = sized(parts); return parts.filter((a) => !a.size || a.size === now).sort((a, b) => Number(/^Test ring/.test(b.name)) - Number(/^Test ring/.test(a.name))); };
   /** One card for each model or folder, in the order they come. */
   const shelf = (assets: Asset[]) => [...new Set(assets.map((a) => a.set && a.set.id !== inside && a.path !== inside ? folders.get(a.set.id)!.el : cards.get(a.path)!.el))];
   const word = (c: Card) => { c.last.textContent = `${c.asset.size && /^Test ring/.test(c.asset.name) ? "Print this first. " : ""}${c.asset.copies ? `Print ${c.asset.copies}. ` : ""}${o.about(c.asset)}`; };

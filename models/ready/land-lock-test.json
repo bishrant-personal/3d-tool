@@ -1,0 +1,45 @@
+{
+  "category": "Land blocks",
+  "name": "Land lock test",
+  "about": "Two small plates, a small block, a key and a stud. Print this before a whole set to see if the locks fit on your printer.",
+  "parts": [
+    {
+      "file": "land-lock-test-plate.stl",
+      "name": "Small plate",
+      "copies": 2
+    },
+    {
+      "file": "land-lock-test-block.stl",
+      "name": "Small block",
+      "copies": 1
+    },
+    {
+      "file": "land-lock-test-key.stl",
+      "name": "Key",
+      "copies": 1
+    },
+    {
+      "file": "land-lock-test-stud.stl",
+      "name": "Stud",
+      "copies": 1
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "4",
+    "sparse_infill_density": "20%"
+  },
+  "supports": false,
+  "assembly": [
+    "Use the same filament and settings as for the set.",
+    "Push the stud up through one plate from below until it clicks.",
+    "Join the two plates with the key. It should go in by hand.",
+    "Press the block on. It should click, hold when you lift it, and come off when you pull one edge."
+  ],
+  "limits": "If a lock is too tight, ask for the set again with a fit of 0.18 instead of 0.12, or set the XY contour compensation of your printer. The clip bends about 1.2 percent when a block goes on and 1.6 percent when it goes into its plate, by calculation. PETG takes that many times, PLA fewer. One clip holds about 23 N in PETG by calculation, four hold a block. Fit was checked on the computer, not in real life, so print the lock test first.",
+  "sources": [
+    "https://www.printables.com/model/417152-gridfinity-specification",
+    "https://all3dp.com/2/dragonlock-3d-print-simply-explained/",
+    "https://www.printablescenery.com/2025/07/21/creating-magnetic-dungeon-tiles-with-openlock/"
+  ]
+}

@@ -101,7 +101,11 @@ function known() {
     if (!f.endsWith(".ini") || f.startsWith("UVtools ")) continue; // its own test entries
     const preset = f.slice(0, -4), ini = readIni(readFileSync(join(dir!, f), "utf8")), format = /FILEFORMAT_([A-Za-z0-9.]+)/.exec(ini.printer_notes ?? "")?.[1];
     // All of them were tried with a real slice (UVtools 7.2.3, PrusaSlicer 2.9.8), and none had to be left out.
-    if (format) add(preset.split(" ")[0], preset.slice(preset.indexOf(" ") + 1), preset, ini, format.toLowerCase().split(".").at(-1)!);
+    // Phrozen names the same file .prz: https://phrozen3d.com/products/sonic-mini-8k-s
+    const kind = preset === "Phrozen Sonic Mini 8K S" ? "prz" : format?.toLowerCase().split(".").at(-1);
+    // UVtools has the CGR Mini's pixels here, which would be 119 × 47 µm on this 192 × 120 mm screen. It is a 4K one.
+    if (preset === "Wanhao CGR Mono") Object.assign(ini, { display_pixels_x: "3840", display_pixels_y: "2400" });
+    if (kind) add(preset.split(" ")[0], preset.slice(preset.indexOf(" ") + 1), preset, ini, kind);
   }
   return cached = { for: id, printers, bundle };
 }
@@ -115,7 +119,7 @@ export const resinPrinters = (): ResinPrinter[] => known().printers.map(({ ini, 
 // ---- Settings
 
 const SUPPORT: Record<string, [number, number]> = {
-  base_diameter: [0, 30], base_height: [0, 30], base_safety_distance: [0, 10], critical_angle: [0, 90], head_front_diameter: [0.1, 5], head_penetration: [0, 5], head_width: [0, 20],
+  base_diameter: [0, 30], base_height: [0, 30], base_safety_distance: [0, 10], critical_angle: [1, 90], head_front_diameter: [0.1, 5], head_penetration: [0, 5], head_width: [0, 20],
   max_bridge_length: [0, 100], max_bridges_on_pillar: [0, 50], max_pillar_link_distance: [0, 100], max_weight_on_model: [0, 1000], object_elevation: [0, 150], pillar_diameter: [0.1, 15], pillar_widening_factor: [0, 1],
 };
 const NUMBERS: Record<string, [number, number]> = {
@@ -131,6 +135,12 @@ const CHOICES: Record<string, string[]> = { support_tree_type: ["default", "bran
 const WHOLE = /max_bridges_on_pillar|density_relative|zcorrection/;
 /** Used when a resin overrides a print setting. PrusaSlicer's command line fills these with its own defaults, which then quietly replace ours, so each is switched off. */
 const REPLACED = ["absolute_correction", "elefant_foot_compensation", "faded_layers", "pad_wall_slope", "support_points_density_relative", ...["support_", "branchingsupport_"].flatMap((k) => ["critical_angle", "head_front_diameter", "head_penetration", "head_width", "max_bridge_length", "max_bridges_on_pillar", "max_pillar_link_distance", "pillar_diameter", "small_pillar_diameter_percent"].map((n) => k + n))];
+
+/** What the printer's file can hold. Creality's cxdlp keeps whole mm/s, whole mm and whole seconds, and tenths of a second for the exposure. UVtools rounds speeds to the nearest, which can be faster than asked, or 0. */
+export function storable(format: string, values: Record<string, string>): Record<string, string> {
+  if (format !== "cxdlp") return values;
+  return Object.fromEntries(Object.entries(values).map(([k, v]) => { const n = Number(v), to = /Speed$/.test(k) ? Math.max(60, Math.floor(n / 60) * 60) : /^(Bottom)?LiftHeight$/.test(k) ? Math.max(1, Math.round(n)) : k === "WaitTimeBeforeCure" ? Math.max(1, Math.round(n)) : n; return [k, Number.isFinite(n) ? String(to) : v]; }));
+}
 
 /** UVtools' names for how the plate moves. Speeds are in mm/min. */
 const MOTION = /^(Bottom)?(WaitTime(BeforeCure|AfterCure|AfterLift)|LightOffDelay|LightPWM|(Lift|Retract)(Height|Speed|Acceleration)2?)$|^TransitionLayerCount$/;
@@ -252,6 +262,8 @@ async function slice(req: ResinRequest, id: string): Promise<ResinResult> {
     if (Math.max(...raw) < 5) warnings.push(`The part is only ${mm} mm. If it was drawn in inches use scale 25.4; if in metres, 1000.`);
     if (!watertight) warnings.push("The model isn't watertight, so parts of it may be missing or filled in. Check the layers, or export it again.");
 
+    // Under a part that stands on the plate there is nothing for a pad to hold, and PrusaSlicer stops.
+    if (print.pad_enable === "1" && print.supports_enable !== "1" && print.pad_around_object !== "1") { print.pad_enable = "0"; warnings.push("Without supports a pad only goes around the part, so there is none here. Turn on \"Around the part\" for one."); }
     const pad = print.pad_enable === "1", supported = print.supports_enable === "1", rim = 0.2 + (pad ? Number(print.pad_brim_size ?? 1.6) : 0) + (supported ? Number(print.support_base_diameter ?? 3) / 2 : 0);
     const fixed = (!!places || loose.some((e) => e.places)) && allPlaced([...mains, ...others.flat()]);
     if (fixed) { const joined = checkPlate(things.flatMap((t) => { const outline = footprint(t.bodies.map((b) => b.points)); return t.at.map((at) => ({ name: basename(t.path), size: t.size, outline, at })); }), area.w - 2 * rim, area.d - 2 * rim); if (joined) warnings.push(`${overlapped(joined)}, so they print joined together.`); }
@@ -276,6 +288,13 @@ async function slice(req: ResinRequest, id: string): Promise<ResinResult> {
     if (Array.isArray(req.holes)) for (const t of things.slice(0, mains.length)) t.holes = req.holes.map((h) => intoPlate(readHole(h), t));
 
     const customs = { ...(printer.notes.LiftingSpeed && { LiftSpeed: Number(printer.notes.LiftingSpeed) }), ...motion };
+    if (printer.format === "cxdlp") {
+      const moves = Object.fromEntries(Object.entries({ ...printer.notes, ...customs }).filter(([k]) => MOTION.test(k)).map(([k, v]) => [k, String(v)])), kept = storable(printer.format, moves);
+      const changed = Object.keys(motion).filter((k) => Number(kept[k]) !== motion[k]);
+      if (changed.length) warnings.push(`This printer's file only holds whole steps, so ${changed.map((k) => `${k} ${motion[k]} became ${kept[k]}`).join(" and ")}.`);
+      Object.assign(customs, Object.fromEntries(Object.entries(kept).map(([k, v]) => [k, Number(v)])));
+    }
+    if (printer.format === "qdt") warnings.push(`This printer's file has no exposure times in it. Set them on the printer: ${exposure} s a layer, and ${bottomExposure} s for the first ${bottomLayers}.`);
     const job: Ini = {
       ...ini, ...print, ...Object.fromEntries(REPLACED.map((k) => [`material_ow_${k}`, "nil"])),
       printer_technology: "SLA", exposure_time: String(exposure), initial_exposure_time: String(bottomExposure),
@@ -306,12 +325,14 @@ async function slice(req: ResinRequest, id: string): Promise<ResinResult> {
     const screen: Screen = { pixels: printer.pixels, size: [Number(ini.display_width), Number(ini.display_height)], mirror: [used.display_mirror_x === "1", used.display_mirror_y === "1"], portrait: used.display_orientation === "portrait" };
     const file = join(dir, `${name}.${printer.format}`), hollow = print.hollowing_enable === "1" || holes.length > 0;
     const asked = { ...Object.fromEntries(Object.entries({ ...printer.notes, ...customs }).map(([k, v]) => [k, String(v)])), ExposureTime: String(exposure), BottomExposureTime: String(bottomExposure), BottomLayerCount: String(bottomLayers) };
+    const unkept: string[] = [];
     const both = await Promise.allSettled([ // the archive can only be deleted once neither has it open
       preview(sl1, screen, layerHeight, parts, Math.max(0, height - tall), [area.x, area.y], hollow || raise <= 0 ? Math.min(0.7, ...holes.map((h) => h.diameter / 4)) : undefined),
-      prusa ? Math.round(Number(stats.printTime)) : convert(converter!, sl1, file, dir, layers, printer.tilt, asked),
+      prusa ? Math.round(Number(stats.printTime)) : convert(converter!, sl1, file, dir, layers, printer.tilt, asked, /^(goo|prz)$/.test(printer.format) && !/FILEVERSION_5/.test(ini.printer_notes) ? "GooFile" : "auto").then((c) => { if (!MISREAD.test(printer.format)) unkept.push(...Object.keys(motion).filter((k) => motion[k] > 0 && !/^BottomWait/.test(k) && c.kept[k] !== undefined && (/PWM/.test(k) ? Number(c.kept[k]) !== motion[k] : !Number(c.kept[k])))); return c.seconds; }),
     ]);
     for (const b of both) if (b.status === "rejected") throw b.reason;
     const [seen, seconds] = both.map((b) => (b as PromiseFulfilledResult<unknown>).value) as [Preview, number];
+    if (unkept.length) warnings.push(`This printer's file has no place for ${unkept.join(" and ")}, so the printer uses its own. Set ${unkept.length === 1 ? "it" : "them"} on the printer, if it can.`);
     const lost = seen.found.filter((f) => f < (print.hollowing_enable === "1" ? 0.02 : 0.7)).length;
     if (lost) { const what = `${lost} of ${seen.found.length} parts ${lost === 1 ? "is" : "are"} missing or incomplete in the sliced layers`; if (watertight) throw new Error(`${what}, so the result was thrown away. Try another orientation or fewer copies.`); warnings.push(`${what}. Repair the model, or export it again.`); }
     if (seen.touches) warnings.push("The pad under the part reaches the edge of the screen, so its rim is cut off. The part itself is whole.");
@@ -419,20 +440,24 @@ function basePrint(prusa: Ini | undefined, layerHeight: number): Ini {
   return { ...found };
 }
 
-/** Writes the printer's own file and returns the printing time in seconds. */
-async function convert(converter: string, sl1: string, file: string, dir: string, layers: number, tilt: boolean, asked: Ini): Promise<number> {
+/** Files UVtools writes right and reads back wrong, tried with 7.2.3. */
+const MISREAD = /^(svgx|nanodlp|lgs.*|cws)$/;
+/** Writes the printer's own file. Returns the printing time in seconds and what the file says of the movements. */
+async function convert(converter: string, sl1: string, file: string, dir: string, layers: number, tilt: boolean, asked: Ini, target: string): Promise<{ seconds: number; kept: Ini }> {
+  // Left to itself UVtools writes every .goo as version 5.1, which is laid out differently and was made for the Jupiter 2: https://github.com/sn4k3/UVtools/pull/1129
   // UVtools' --no-progress breaks this command; -q before it is what keeps the output short.
-  const { code, output } = await exec(converter, ["-q", "convert", sl1, "auto", file, "--cache-folder", join(dir, "cache")], dir, 60 * 60_000);
+  const { code, output } = await exec(converter, ["-q", "convert", sl1, target, file, "--cache-folder", join(dir, "cache")], dir, 60 * 60_000);
   // With "auto" it ignores the name asked for, and puts its file beside the archive under the archive's name.
-  const made = readdirSync(dir).find((f) => /^layers\.(?!sl1$|json$)/.test(f));
+  const made = target === "auto" && readdirSync(dir).find((f) => /^layers\.(?!sl1$|json$)/.test(f));
   if (made) renameSync(join(dir, made), file);
-  if (!made || !statSync(file).size) throw new Error(`UVtools could not write the printer's file (exit ${code}).\n${lastWords(output)}`);
+  if (!existsSync(file) || !statSync(file).size) throw new Error(`UVtools could not write the printer's file (exit ${code}).\n${lastWords(output)}`);
   const v = await properties(converter, file, dir);
   if (Number(v.LayerCount) !== layers) throw new Error(`The printer's file has ${v.LayerCount ?? "no"} layers instead of ${layers}, so it was thrown away`);
   // Read quickly, a file made of G-code shows only defaults, and others leave out the waits of the bottom layers. Those come from what was asked for.
-  if (v.SupportGCode === "True") return printSeconds({ LiftHeight: "6", LiftSpeed: "100", RetractSpeed: "100", BottomLiftHeight: "6", BottomLiftSpeed: "100", BottomRetractSpeed: "100", ...asked, LayerCount: v.LayerCount }, tilt);
+  if (v.SupportGCode === "True") return { kept: {}, seconds: printSeconds({ LiftHeight: "6", LiftSpeed: "100", RetractSpeed: "100", BottomLiftHeight: "6", BottomLiftSpeed: "100", BottomRetractSpeed: "100", ...asked, LayerCount: v.LayerCount }, tilt) };
+  const kept = { ...v };
   for (const k of ["BeforeCure", "AfterCure", "AfterLift"]) if (Number(v[`WaitTime${k}`])) v[`BottomWaitTime${k}`] = asked[`BottomWaitTime${k}`] ?? v[`BottomWaitTime${k}`];
-  return printSeconds(v, tilt);
+  return { seconds: printSeconds(v, tilt), kept };
 }
 async function properties(converter: string, file: string, dir: string): Promise<Ini> {
   // The quick way fails on some types, such as Creality's cxdlp, whose files are fine.

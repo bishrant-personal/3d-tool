@@ -72,6 +72,8 @@ Along the layers / between them. MPa, except density in g/cm³.
 | ASA | 1.05 | 2450 / 2120 | 52 / 35 | 74 / 42 | [Bambu ASA](https://cdn.shopify.com/s/files/1/0584/7236/6216/files/Bambu_ASA_Technical_Data_Sheet.pdf) |
 | PC | 1.20 | 2110 / 1450 | 62 / 56 | 108 / 55 | [Bambu PC](https://cdn.shopify.com/s/files/1/0584/7236/6216/files/Bambu_PC_Technical_Data_Sheet.pdf) |
 | PA-CF | 1.06 | 3860 / 2180 | 92 / 47 | 125 / 61 | [Bambu PAHT-CF V3.0](https://wiki.bambulab.com/filament-acc/asacf-pahtcf/65f1b18a6d6142d794a1a6a00f1496ef.pdf) |
+| PPA-CF | 1.25 | 11800 / 4300 | 168 / 57 | 208 / 63 | [Bambu PPA-CF](https://www.additive-x.com/shop/mpattachments/file/viewonline/id/916/product_id/2729) |
+| PPS-CF | 1.26 | 8230 / 2850 | 87 / 24 | 142 / 36 | [Bambu PPS-CF](https://www.additive-x.com/shop/mpattachments/file/viewonline/id/918/product_id/2730) |
 | TPU | 1.22 | 9.8 / 7.4 | 27.3 / 22.3 | as tensile | [Bambu TPU 95A HF V3.0](https://store.bblcdn.com/s6/default/a6ca55f14aa54ddb92679d06df4700ae/Bambu_TPU_95A_HF_Technical_Data_Sheet.pdf) |
 | Standard resin | 1.1 | 2750 | 60 | 105 | [Formlabs Clear V5](https://formlabs.com/products/clear-resin), from a search summary |
 | Tough resin | 1.1 | 1800 | 40.4 | 67 | [Formlabs Tough 2000 V2](https://formlabs-media.formlabs.com/datasheets/251013-MS-TDS-Tough_2000_V2.pdf) |

@@ -5,7 +5,7 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "node dev.mjs",
-    "test": "node --test test/unit.test.ts test/play.test.ts test/models.test.ts test/split.test.ts test/power.test.ts test/brands.test.ts test/wifi.test.ts",
+    "test": "node --test test/unit.test.ts test/land.test.ts test/play.test.ts test/models.test.ts test/split.test.ts test/power.test.ts test/brands.test.ts test/wifi.test.ts",
     "build": "tsc && node build.mjs",
     "test:e2e": "npm run build && node --test test/e2e.test.ts test/panel.test.ts test/local.test.ts",
     "stress": "node test/stress.ts",

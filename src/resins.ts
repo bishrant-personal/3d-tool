@@ -8,7 +8,7 @@ import { failPercent, resinPrice, wastePercent, type Priced } from "./prices.ts"
 import known from "./exposures.json" with { type: "json" };
 import type { Look } from "./looks.ts";
 import type { SliceRequest, SliceResult } from "./orca.ts";
-import { resinDefaults, resinPrinters, sliceResin, type ResinPrinter, type ResinResult } from "./resin.ts";
+import { resinDefaults, resinPrinters, sliceResin, storable, type ResinPrinter, type ResinResult } from "./resin.ts";
 import type { Rules } from "./rules.ts";
 import type { Field, Tab } from "./settings.ts";
 
@@ -21,8 +21,8 @@ const KINDS: Record<string, Kind> = {
   "abs-like": { label: "ABS-like", perKg: 20, density: 1.1, wash: `3 min ${ALCOHOL}`, cure: "5 min" },
   "high-speed": { label: "High speed", perKg: 30, density: 1.1, wash: `3 min ${ALCOHOL}`, cure: "4 min" },
   "plant-based": { label: "Plant-based", perKg: 30, density: 1.1, wash: `3 min ${ALCOHOL}`, cure: "4 min" },
-  tough: { label: "Tough", perKg: 40, density: 1.12, wash: `4 min ${ALCOHOL}`, cure: "15 min" },
-  "water-wash": { label: "Water-washable", perKg: 30, density: 1.09, wash: "4 min in a tub of water", cure: "4 min", note: "The used water is still resin waste. Never pour it down a drain." },
+  tough: { label: "Tough", perKg: 40, density: 1.12, wash: `4 min ${ALCOHOL}`, cure: "15 min", note: "Check the bottle: tough resins cure from under 30 seconds to 30 minutes, and too long makes them brittle." },
+  "water-wash": { label: "Water-washable", perKg: 30, density: 1.09, wash: "4 min in a tub of water", cure: "4 min", note: "Dry it fully before curing, or it may crack. The used water is still resin waste, so never pour it down a drain." },
   clear: { label: "Clear", perKg: 30, density: 1.1, wash: `3 min ${ALCOHOL}`, cure: "2 min", note: "Too much light turns it yellow." },
   flexible: { label: "Flexible", perKg: 65, density: 1.11, wash: `3 min ${ALCOHOL}`, cure: "25 min", note: "Let it dry fully before curing." },
   castable: { label: "Castable", perKg: 74, density: 1.11, wash: `5 min ${ALCOHOL}, then rinse in fresh alcohol`, cure: "10 min", note: "Follow the bottle: castable resins differ most." },
@@ -30,12 +30,31 @@ const KINDS: Record<string, Kind> = {
   other: { label: "Special", perKg: 40, density: 1.1, wash: `3 min ${ALCOHOL}`, cure: "5 min", note: "Check the bottle for washing and curing." },
 };
 
+/** Where a maker's own guide differs from the usual for its kind. All that match count, the last one most. */
+const CARE: { name: RegExp; wash?: string; cure?: string; note?: string; source: string }[] = [
+  { name: /^Liqcreate (?!Elastomer|Flexible|Premium Flex)/, cure: "30 min", source: "https://www.liqcreate.com/supportarticles/post-curing-3d-print-liqcreate-resin/" },
+  { name: /^Liqcreate (Elastomer|Flexible|Premium Flex)/, wash: `2 min ${ALCOHOL}, then 3 min in a fresh bath`, cure: "30 min, the first 5 in water", source: "https://www.liqcreate.com/supportarticles/instructions-3dprinted-flex-soft-premium/" },
+  { name: /^Liqcreate Wax Castable/, wash: `3 min ${ALCOHOL}, then 3 min in a fresh bath`, cure: "At least 15 min", source: "https://www.liqcreate.com/supportarticles/working-with-liqcreate-wax-castable-3d-printing-resin/" },
+  { name: /^Liqcreate Dental Model Pro/, wash: `2 min ${ALCOHOL}, then 2 min in a fresh bath`, source: "https://www.liqcreate.com/supportarticles/dental-model-pro-3d-resin-instructions/" },
+  { name: /^Anycubic (UV )?Tough Resin/, cure: "Under 30 s", note: "Longer makes it brittle and lets it shrink.", source: "https://cdn.shopify.com/s/files/1/0245/5519/2380/files/Anycubic_Tough_Resin_User_Manual_V1.0-EN_2.pdf" },
+  { name: /^Siraya Tech Fast \(Tough/, cure: "1 to 2 min", note: "Longer makes it brittle.", source: "https://siraya.tech/pages/abs-like-fast-tough-grey-user-guide" },
+  { name: /^Siraya Tech Simple/, wash: "20 to 30 s at a time in water, 2 to 3 min in all", cure: "2 min", source: "https://siraya.tech/pages/simple-resin-user-guide" },
+  { name: /^Siraya Tech Sculpt/, cure: "15 min", note: "To stand heat it also needs baking. Follow Siraya's guide.", source: "https://siraya.tech/pages/sculpt-user-guide" },
+  { name: /^Phrozen Water.Washable/, wash: "1 min at most in a tub of water", cure: "30 min", source: "https://phrozen3d.com/uploads/Blogs/shopify/Water-Washable_Series_EH_20251104.pdf" },
+  { name: /^Phrozen Water.Washable Dental/, wash: "5 min in clean water, without brushing", source: "https://cdn.shopify.com/s/files/1/0282/4218/2226/files/Phrozen_Water_-_Washable_Dental_Model_Resin_User_Guide_.docx.pdf" },
+  { name: /^Prusament Resin Flex80/, cure: "60 min", source: "https://blog.prusa3d.com/how-and-what-to-print-with-prusament-resin-flex80_83433/" },
+];
+/** By name, sold for use in the mouth. The makers' own steps for that aren't here, so the dental model preset leaves them alone. */
+const WORN = /^(Power Resins (C&B|C-Temp|Clear Smile|Denture|Night Guard|Surgical Guide|Temp)|Liqcreate Tray)/;
+const careOf = (r: { name: string; kind: string }) => Object.assign({ wash: KINDS[r.kind].wash, cure: KINDS[r.kind].cure, note: KINDS[r.kind].note }, ...CARE.filter((c) => c.name.test(r.name)).map(({ name, source, ...c }) => c)) as { wash: string; cure: string; note?: string };
+
 // ---- Resins and their exposure times
 
 type Row = { layer: number; exposure: number; bottomExposure: number; bottomLayers: number; /** the slowest and fastest anyone publishes */ range: [number, number]; source?: string; quality: "maker" | "profile" | "third party" | "guess"; hollowOnly?: boolean };
 type Resin = { name: string; brand: string; kind: string; rows: Row[]; colours: Colour[] };
 
 const HEX: Record<string, string> = {
+  "prusa orange": "#FF8040", "rich black": "#595959", "transparent clear": "#F3F6F4", "prusa pro green": "#00C48D", "solid grey": "#9C9D9D", "alabaster white": "#D6D7D8", "ivory white": "#E5CCAB", "neutral beige": "#BF9C87", "bright cyan": "#007AA9", "bright magenta": "#AB2E69", "bright yellow": "#CCB529", "grass green": "#007F4A", "anthracite grey": "#808080", "sand stone": "#AE894E", "ultra violet": "#3C3878", "terra brown": "#584135", "classic red": "#A31C25", "brick red": "#7F403A", "transparent red": "#D21B31", "transparent amber": "#FFC107", "transparent green": "#1DAF5E", "transparent blue": "#00107B", amber: "#F8AD07",
   grey: "#8C9196", gray: "#8C9196", "space grey": "#5B6166", "ceramic grey": "#A9ADAE", "easy grey": "#9A9FA3", "dark grey": "#55595D", "metal grey": "#7B8085", "navy grey": "#4A5666", "sonic grey": "#6F757A", "lava grey": "#6B6766", "tough grey": "#74797D", "snow-gray": "#D5D8DA", "model gray": "#9DA2A5",
   black: "#1C1E20", "smoky black": "#2C2E31", "obsidian black": "#141517", "lava black": "#1F1D1D", "rapid black": "#17181A", graphite: "#3A3D40", smoke: "#6E7073", white: "#F4F4F1", "ultra white": "#FAFAF8", "mecha white": "#EDEDEA", "snowman white": "#F7F8F8", "white smoke": "#EDEDEB", creamy: "#F1E6CF", ivory: "#F2EAD3", vanilla: "#F0E3BE", beige: "#DEC9A6",
   clear: "#DDE7EA", translucent: "#DDE7EA", "ultra clear": "#E3ECEF", "high clear": "#E3ECEF", "clear v2": "#DDE7EA", "clear blue": "#5FA9DD", "clear green": "#6CC08B", "clear red": "#DD5A5A", red: "#C8312E", "santa red": "#C21F2B", maroon: "#6E1F2B", "red clay": "#B2573D", "red-clay": "#B2573D", orange: "#EE7B22", pumpkin: "#E8772E", peach: "#F6B493",
@@ -68,6 +87,8 @@ function resinsOf(p: ResinPrinter): Resin[] {
     const [name, brand, kind, colours] = table.resins[i];
     return { name, brand, kind, colours: coloursIn(name, colours), rows: rows.map(([layer, exposure, bottomExposure, bottomLayers, source, low = exposure, high = exposure, quality = 0, hollow = 0]) => ({ layer, exposure, bottomExposure, bottomLayers: bottomLayers || usual, range: [low, high], source: table.sources[source], quality: QUALITY[quality], ...(hollow ? { hollowOnly: true } : {}) })) };
   });
+  // A colour with its own time is in the entry for it, not in the general one.
+  for (const r of found) { const apart = new Set(found.filter((o) => o.name.startsWith(`${r.name} (`)).flatMap((o) => o.colours.map(([n]) => n))), rest = r.colours.filter(([n]) => !apart.has(n)); if (rest.length) r.colours = rest; }
   // Any other bottle: the middle of what is published for this printer, to be checked with a test print.
   const at = (layer: number, k: "exposure" | "bottomExposure") => { const v = found.filter((r) => /standard|abs-like/.test(r.kind)).flatMap((r) => r.rows.filter((x) => x.layer === layer).map((x) => x[k])); return v.length ? middle(v) : undefined; };
   const colour = COLOUR_SCREEN.test(p.preset), base = at(0.05, "exposure") ?? (colour ? 8 : 2.5), bottom = at(0.05, "bottomExposure") ?? (colour ? 60 : 30);
@@ -79,16 +100,29 @@ function resinsOf(p: ResinPrinter): Resin[] {
 
 // ---- How the plate moves, where the printer's maker gives other figures than UVtools' profile. mm, mm/min and seconds.
 
+const ELEGOO = "https://wiki.elegoo.com/en/resin-settings", ANYCUBIC_WIKI = "https://wiki.anycubic.com/en/filament-and-resin/resin-settings", PHROZEN_SHEET = "https://docs.google.com/spreadsheets/d/1E67ocALDAf7BNviGRMqu2sFZ80k3slcZ4WKMgdnZS3I";
 const PHROZEN = "https://phrozen3d.com/en/pages/resin-", ANYCUBIC = "https://store.anycubic.com/blogs/news/resin-settings-for-anycubic-3d-printers", CREALITY = "https://store.creality.com/au/blogs/all/creality-resin-3d-printers-settings";
-type Moves = { printer: RegExp; source: string; /** faster than the profile, so only for resins the figures were given for */ own?: true; kinds?: RegExp; move: Record<string, number> };
+type Moves = { printer: RegExp; source: string; /** faster than the profile, so only for resins the figures were given for */ own?: true; kinds?: RegExp; /** by name */ resins?: RegExp; move: Record<string, number> };
 const lift = (height: number, speed: number, rest?: number) => ({ LiftHeight: height, LiftSpeed: speed, ...(rest === undefined ? {} : { WaitTimeBeforeCure: rest }) });
 const MOVES: Moves[] = [
   { printer: /^Phrozen Sonic /, source: `${PHROZEN}sonic-mighty-8k`, move: { TransitionLayerCount: 6 } },
   { printer: /^Phrozen Sonic Mega 8K$/, source: `${PHROZEN}mega-8k`, move: { ...lift(7, 45, 4), BottomLiftHeight: 8, BottomLiftSpeed: 45, BottomWaitTimeBeforeCure: 4, RetractSpeed: 150 } },
   { printer: /^Phrozen Sonic Mighty 8K$/, source: `${PHROZEN}sonic-mighty-8k`, move: { ...lift(8, 60), BottomLiftHeight: 8, BottomLiftSpeed: 60, RetractSpeed: 150 } },
-  { printer: /^Phrozen Sonic Mini 8K S$/, source: `${PHROZEN}sonic-mini-8k-s`, move: { ...lift(6, 60, 3), RetractSpeed: 150 } },
+  { printer: /^Phrozen Sonic Mini 8K S$/, source: `${PHROZEN}sonic-mini-8k-s`, move: { ...lift(6, 60, 3), BottomLiftHeight: 6, BottomLiftSpeed: 60, RetractSpeed: 150 } },
+  { printer: /^Phrozen Sonic Mini 8K$/, source: `${PHROZEN}mini-8k`, move: { ...lift(6, 60), BottomLiftSpeed: 60 } },
+  { printer: /^Phrozen Sonic Mighty Revo$/, source: `${PHROZEN}mighty-revo`, move: { ...lift(8, 60), BottomLiftHeight: 8, BottomLiftSpeed: 60, RetractSpeed: 150 } },
+  { printer: /^Phrozen (Sonic Mini( 4K)?|Shuffle 4K)$/, source: PHROZEN_SHEET, move: { ...lift(6, 60), BottomLiftHeight: 6, BottomLiftSpeed: 60 } },
+  { printer: /^Phrozen Transform$/, source: PHROZEN_SHEET, move: { ...lift(10, 60), BottomLiftSpeed: 60 } },
+  { printer: /^Phrozen /, source: `${PHROZEN}sonic-mighty-8k`, resins: /^Phrozen Onyx Impact Plus/, move: { WaitTimeBeforeCure: 9, BottomWaitTimeBeforeCure: 9 } },
+  { printer: /^Elegoo Mars 3$/, source: ELEGOO, move: { LiftSpeed: 80 } },
+  { printer: /^Elegoo Mars 4 (Max|DLP)$/, source: ELEGOO, move: { LiftHeight: 7 } },
+  { printer: /^Elegoo Saturn 3 Ultra$/, source: ELEGOO, move: { WaitTimeBeforeCure: 1, BottomWaitTimeBeforeCure: 1 } },
+  { printer: /^Elegoo Jupiter 2$/, source: ELEGOO, move: { ...lift(9, 60), BottomLiftHeight: 9, BottomLiftSpeed: 60 } },
   { printer: /^Anycubic Photon Mono M(7|7 Pro|7 Max|5|5s|5s Pro)$/, source: ANYCUBIC, own: true, move: { ...lift(8, 360, 0.5), RetractSpeed: 360 } },
-  { printer: /^Anycubic Photon P1( Max)?$/, source: ANYCUBIC, own: true, move: { ...lift(5, 180, 2), RetractSpeed: 180 } },
+  // The store's page gives 5 mm at 180 with other exposure times. These go with the times used here.
+  { printer: /^Anycubic Photon P1$/, source: ANYCUBIC_WIKI, own: true, move: { ...lift(9, 360, 2), BottomLiftHeight: 9, BottomWaitTimeBeforeCure: 30, RetractSpeed: 360 } },
+  { printer: /^Anycubic Photon P1 Max$/, source: ANYCUBIC_WIKI, own: true, move: { ...lift(12, 360, 2), BottomLiftHeight: 12, BottomWaitTimeBeforeCure: 150, RetractSpeed: 360 } },
+  { printer: /^Anycubic Photon P1 Max$/, source: ANYCUBIC_WIKI, own: true, kinds: /^(tough|plant-based|water-wash)$/, move: { WaitTimeBeforeCure: 4 } },
   { printer: /^Anycubic Photon Mono 4 Ultra$/, source: ANYCUBIC, own: true, move: { ...lift(5, 480, 1), RetractSpeed: 480 } },
   { printer: /^Anycubic Photon Mono 4$/, source: ANYCUBIC, own: true, move: { ...lift(6, 240), RetractSpeed: 240 } },
   { printer: /^Anycubic Photon M3 Max$/, source: ANYCUBIC, move: lift(10, 120) },
@@ -97,10 +131,14 @@ const MOVES: Moves[] = [
   { printer: /^Creality Halot Max CL-133$/, source: CREALITY, move: lift(7, 60, 1) },
   { printer: /^Creality LD-006$/, source: CREALITY, move: lift(5, 60) },
   { printer: /^Creality Halot (One CL-60|Sky CL-89|Lite CL-89L|One Plus CL-79|One Pro CL-70|Max CL-133)$/, source: CREALITY, kinds: /^castable$/, move: { ...lift(7, 60, 5), BottomLiftSpeed: 60 } },
-  { printer: /^Creality LD-006$/, source: CREALITY, kinds: /^castable$/, move: { LiftSpeed: 50, BottomLiftSpeed: 50 } },
+  { printer: /^Creality LD-006$/, source: CREALITY, kinds: /^castable$/, move: { LiftSpeed: 50, BottomLiftSpeed: 50, WaitTimeBeforeCure: 5 } },
+  { printer: /^Creality Halot (One CL-60|Sky CL-89|Lite CL-89L)$/, source: CREALITY, own: true, kinds: /^(abs-like|tough)$/, move: lift(7, 60) },
+  { printer: /^Creality Halot (One CL-60|Sky CL-89|Lite CL-89L|Max CL-133)$/, source: CREALITY, own: true, kinds: /^(tough|dental)$/, move: { WaitTimeBeforeCure: 3 } },
+  { printer: /^Creality Halot One (Plus CL-79|Pro CL-70)$/, source: CREALITY, own: true, kinds: /^(tough|dental)$/, move: lift(7, 60) },
+  { printer: /^Creality Halot X1$/, source: "https://wiki.creality.com/en/halot-series/halot-x1/resin-parameters", move: { LiftSpeed: 180, BottomLiftSpeed: 120 } },
 ];
 /** Soft resins peel badly at speed, so they keep the slower profile. */
-const movesOf = (p: ResinPrinter, r: Resin): Record<string, number> => Object.assign({}, ...MOVES.filter((m) => m.printer.test(p.preset) && (!m.own || r.brand === p.brand && r.kind !== "flexible") && (!m.kinds || m.kinds.test(r.kind))).map((m) => m.move));
+const movesOf = (p: ResinPrinter, r: Resin): Record<string, number> => Object.assign({}, ...MOVES.filter((m) => m.printer.test(p.preset) && (!m.own || r.brand === p.brand && r.kind !== "flexible") && (!m.kinds || m.kinds.test(r.kind)) && (!m.resins || m.resins.test(r.name))).map((m) => m.move));
 
 /** What makes a published figure doubtful, to be read before printing. */
 function doubt(p: ResinPrinter, r: Resin, row: Row): string | undefined {
@@ -122,7 +160,7 @@ function resinTabs(p: ResinPrinter): Tab[] {
   return [
     { title: "Screen", kind: "process", groups: [
       { title: "Edges", fields: [num("gamma_correction", "Smooth edges, 0 to 1", undefined, 0, 1), num("absolute_correction", "Outline offset", "mm", -0.3, 0.3, true)] },
-      ...(moves ? [{ title: "Waiting", fields: [num("WaitTimeBeforeCure", "Before light", "s", 0, 10), num("WaitTimeAfterCure", "After light", "s", 0, 5, true), num("WaitTimeAfterLift", "After lift", "s", 0, 5, true), num("BottomWaitTimeBeforeCure", "Before light, bottom layers", "s", 0, 30, true)] }] : []),
+      ...(moves ? [{ title: "Waiting", fields: [num("WaitTimeBeforeCure", "Before light", "s", 0, 10), num("WaitTimeAfterCure", "After light", "s", 0, 5, true), num("WaitTimeAfterLift", "After lift", "s", 0, 5, true), num("BottomWaitTimeBeforeCure", "Before light, bottom layers", "s", 0, 180, true)] }] : []),
       ...(lifts ? [{ title: "Lift", fields: [num("LiftHeight", "Height", "mm", 3, 15), num("LiftSpeed", "Speed", "mm/min", 20, 600), num("RetractSpeed", "Return speed", "mm/min", 20, 600, true), num("BottomLiftHeight", "Height, bottom layers", "mm", 3, 15, true), num("BottomLiftSpeed", "Speed, bottom layers", "mm/min", 20, 200, true)] }] : []),
       ...(moves ? [{ title: "Light", fields: [num("LightPWM", "Power, 0 to 255", undefined, 1, 255, true)] }] : []),
     ] },
@@ -131,7 +169,7 @@ function resinTabs(p: ResinPrinter): Tab[] {
       { title: "Bottom layers", fields: [num("initial_exposure_time", "Exposure", "s", p.minBottomExposure, Math.min(120, p.maxBottomExposure)), num("faded_layers", "How many", undefined, 3, 20), ...(moves ? [num("TransitionLayerCount", "Layers to fade to normal", undefined, 0, 20)] : [])] },
     ] },
     { title: "Supports", kind: "process", groups: [
-      { title: "Supports", fields: [flag("supports_enable", "Supports"), { key: "support_points_density_relative", label: "Amount", unit: "%", type: "percent", min: 50, max: 300 }, { key: "support_tree_type", label: "Style", type: "enum", options: ["default", "branching"] }, flag("support_buildplate_only", "On the plate only", true), num("support_critical_angle", "Support below", "°", 0, 90, true)] },
+      { title: "Supports", fields: [flag("supports_enable", "Supports"), { key: "support_points_density_relative", label: "Amount", unit: "%", type: "percent", min: 50, max: 300 }, { key: "support_tree_type", label: "Style", type: "enum", options: ["default", "branching"] }, flag("support_buildplate_only", "On the plate only", true), num("support_critical_angle", "Support below", "°", 1, 90, true)] },
       { title: "Size", fields: [num("support_head_front_diameter", "Tip", "mm", 0.2, 1.2), num("support_head_penetration", "Tip depth", "mm", 0.1, 0.8), num("support_pillar_diameter", "Post", "mm", 0.5, 3), num("support_head_width", "Tip length", "mm", 1, 4, true), num("support_object_elevation", "Part above the plate", "mm", 5, 20, true)] },
     ] },
     { title: "Pad", kind: "process", groups: [{ title: "Pad", fields: [flag("pad_enable", "Pad"), num("pad_wall_thickness", "Thickness", "mm", 0.1, 3), num("pad_brim_size", "Edge", "mm", 0, 10), flag("pad_around_object", "Around the part", true)] }] },
@@ -172,7 +210,7 @@ const heightName = (n: number) => `${n} mm`;
 
 function resinLooks(p: ResinPrinter, mine: Resin, layer: number): Look[] {
   const all = resinsOf(p).filter((r) => r.brand !== "Other"), near = [...all.filter((r) => r.brand === mine.brand), ...all.filter((r) => r.brand === p.brand), ...all, ...resinsOf(p).filter((r) => r.brand === "Other")];
-  const suits = (r: Recipe, x: Resin) => !r.kinds || r.kinds.test(x.kind), has = (r: Recipe, x: Resin) => !r.layer || x.rows.some((y) => y.layer === r.layer && !y.hollowOnly);
+  const suits = (r: Recipe, x: Resin) => (!r.kinds || r.kinds.test(x.kind)) && !(r.name === "Dental Model" && WORN.test(x.name)), has = (r: Recipe, x: Resin) => !r.layer || x.rows.some((y) => y.layer === r.layer && !y.hollowOnly);
   return RECIPES.map((r) => {
     const { name, goodFor, tradeOff, avoid, rules } = r, split = (own: boolean) => Object.fromEntries(Object.entries(rules).filter(([k]) => RESIN_KEYS.includes(k) === own));
     const out: Look = { id: name.toLowerCase().replaceAll(" ", "-"), name, goodFor, tradeOff, avoid, extra: !!r.extra, alone: !!r.alone, process: split(false), filament: [split(true)], ...(r.layer && r.layer !== layer ? { at: heightName(r.layer) } : {}) };
@@ -206,7 +244,7 @@ function choose(p: ResinPrinter, name?: string, process?: string | number): { re
   const want = heightIn(process) ?? 0.05, row = [...resin.rows].sort((a, b) => Math.abs(a.layer - want) - Math.abs(b.layer - want))[0];
   return { resin, row };
 }
-const valuesFor = (p: ResinPrinter, resin: Resin, row: Row): Record<string, string> => ({
+const valuesFor = (p: ResinPrinter, resin: Resin, row: Row): Record<string, string> => storable(p.format, {
   ...Object.fromEntries(Object.entries(resinDefaults(p.preset, row.layer)).map(([k, v]) => [k, v.replace(/%$/, "")])), support_tree_type: "default", drain_holes: "0", ...(p.brand === "Prusa" ? {} : { TransitionLayerCount: "0" }), ...p.notes, ...Object.fromEntries(Object.entries(movesOf(p, resin)).map(([k, v]) => [k, String(v)])),
   layer_height: String(row.layer), exposure_time: String(row.exposure), initial_exposure_time: String(row.bottomExposure), faded_layers: String(row.bottomLayers),
 });
@@ -221,7 +259,7 @@ export function resinState(q: { printer: string; process?: string; filaments?: s
     tech: "resin" as const, printer: p.preset, process: heightName(row.layer), filament: resin.name, bedType: "", slots: 1, nozzles: [], room: resinRoom(p.preset), layer: [0.01, 0.2],
     screen: { pixels: p.pixels, pixel: p.pixel, size: p.size, format: p.format, tilt: p.tilt },
     usual: { ...usualCosts(p), failurePercent: failPercent(resin.kind, "resin"), wastePercent: wastePercent(resin.kind, "resin") }, swaps: swapped ? [{ from: asked, to: resin.name }] : [],
-    rolls: [{ preset: resin.name, type: kind.label, values: valuesFor(p, resin, row), range: row.range, hardened: false, colours: resin.colours, resin: { source: row.source, quality: row.quality, hollowOnly: !!row.hollowOnly, wash: kind.wash, cure: kind.cure, note: [doubt(p, resin, row), kind.note].filter(Boolean).join(" ") || undefined, perKg: priceOf(resin.name, resin.kind).perKg }, price: priceOf(resin.name, resin.kind) }],
+    rolls: [{ preset: resin.name, type: kind.label, values: valuesFor(p, resin, row), range: row.range, hardened: false, colours: resin.colours, resin: { source: row.source, quality: row.quality, hollowOnly: !!row.hollowOnly, wash: careOf(resin).wash, cure: careOf(resin).cure, note: [doubt(p, resin, row), careOf(resin).note].filter(Boolean).join(" ") || undefined, perKg: priceOf(resin.name, resin.kind).perKg }, price: priceOf(resin.name, resin.kind) }],
     processes: [...new Set(resin.rows.map((r) => heightName(r.layer)))], filaments: all.map((r) => r.name),
     makers: [...by].map(([name, filaments]) => ({ name, filaments })).sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name)),
     beds: [], tabs: resinTabs(p), looks: resinLooks(p, resin, row.layer), bed: { area: [[0, 0], [p.size[0], 0], [p.size[0], p.size[1]], [0, p.size[1]]], height: p.size[2] },

@@ -63,6 +63,12 @@ Name the filaments, then say where each goes. Colouring by height wastes little.
 
 Bambu Lab printers need an AMS, and Anycubic printers a preset with a filament changer. Creality's K2, Hi and Ender-3 V4 take up to 16 with CFS units, and so does the K1 with its upgrade kit and the "with CFS" preset. Qidi's Q2, X-Plus 4 and 5 and X-Max 4 take 16 with QIDI Boxes. The SPARKX i7, Elegoo's Centauri 2 and Centauri Carbon and Flashforge's AD5X and Creator 5 take 4. Others print one. Among Prusa printers only the MMU3, XL and INDX presets can change filament; a plain MK4S or CORE One prints one filament at a time.
 
+### Land blocks
+
+![Spa-Francorchamps, the Everest range and Nyatapola temple joined on one set of plates](docs/land.png)
+
+Real landscape as square blocks on plates that lock together and can always grow. Spa-Francorchamps, the Everest range and Nyatapola temple come with the tool. `make_land` makes any of 40 Formula One circuits or any place on earth, in squares that fit your printer. Print the lock test first. [docs/LAND.md](docs/LAND.md) has the measurements and the sources.
+
 ### Cutting big parts
 
 `cut_model` picks the fewest pieces that fit, and shifts cuts to places where the joint is small but still has room for a pin or key. You can also choose the number of pieces or the exact cuts. `slice_pieces` then slices each piece with the support, brim and walls it needs, and adds up time, filament and cost.

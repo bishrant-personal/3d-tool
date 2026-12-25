@@ -1,0 +1,47 @@
+{
+  "category": "Land blocks",
+  "name": "Everest range",
+  "about": "Everest, Lhotse, Nuptse and the glaciers round them, from real heights, on four squares.",
+  "parts": [
+    {
+      "file": "land-everest-1.stl",
+      "name": "Square 1",
+      "copies": 1
+    },
+    {
+      "file": "land-everest-2.stl",
+      "name": "Square 2",
+      "copies": 1
+    },
+    {
+      "file": "land-everest-3.stl",
+      "name": "Square 3",
+      "copies": 1
+    },
+    {
+      "file": "land-everest-4.stl",
+      "name": "Square 4",
+      "copies": 1
+    }
+  ],
+  "material": "PLA",
+  "settings": {
+    "sparse_infill_density": "8%",
+    "wall_loops": "2",
+    "layer_height": "0.2"
+  },
+  "supports": false,
+  "needs": [
+    "Land plates: 4 plates of 150 mm, 8 keys and 16 studs"
+  ],
+  "assembly": [
+    "Every block has its number underneath. Number 1 is the north-west corner, and they go on as one reads.",
+    "For snow, change to white filament from 40 mm up.",
+    "Join the plates, then press the blocks on.",
+    "To add more later, lift the blocks at the edge, put the next plate against it, press two keys in and set the blocks back."
+  ],
+  "limits": "Scale 1 to 80,000, 24 km across, heights drawn 1.1 times steeper. The heights are measured about every 30 m, so sharp tops are rounder and the highest point reads 8,737 m instead of 8,849 m. The outer 26 mm come down to the common height so other sets join. Checked on the computer, not printed.",
+  "sources": [
+    "Heights: Terrain Tiles by Mapzen on AWS Open Data, https://registry.opendata.aws/terrain-tiles, built from SRTM, GMTED2010 and 3DEP (courtesy of the U.S. Geological Survey), EU-DEM (produced using Copernicus data and information funded by the European Union), ETOPO1 (NOAA) and others, https://github.com/tilezen/joerd/blob/master/docs/attribution.md"
+  ]
+}

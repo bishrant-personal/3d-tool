@@ -12,6 +12,8 @@ export const MATTER: Record<string, Matter> = {
   ASA: m("ASA", 1.05, [2450, 2120], [52, 35], [74, 42]),
   PC: m("PC", 1.2, [2110, 1450], [62, 56], [108, 55]),
   "PA-CF": m("PA-CF", 1.06, [3860, 2180], [92, 47], [125, 61]),
+  "PPA-CF": m("PPA-CF", 1.25, [11800, 4300], [168, 57], [208, 63]),
+  "PPS-CF": m("PPS-CF", 1.26, [8230, 2850], [87, 24], [142, 36]),
   TPU: m("TPU", 1.22, [9.8, 7.4], [27.3, 22.3], [27.3, 22.3], { rubbery: true }),
   Resin: m("Standard resin", 1.1, [2750, 2750], [60, 60], [105, 105], { resin: true }),
   "Tough resin": m("Tough resin", 1.1, [1800, 1800], [40.4, 40.4], [67, 67], { resin: true }),
@@ -27,6 +29,7 @@ export function matterOf(type: string, resin = false): { matter: Matter; like?: 
   if (/^ASA/.test(t)) return of("ASA", t === "ASA");
   if (/^ABS|HIPS/.test(t)) return of("ABS", t === "ABS");
   if (/^PC/.test(t)) return of("PC", t === "PC");
-  if (/^(PA|PPA|PPS|PAHT)/.test(t)) return fibre ? of("PA-CF", /CF/.test(t)) : of("PETG", false);
+  if (/^PP[AS]/.test(t) && fibre) return of(t.startsWith("PPA") ? "PPA-CF" : "PPS-CF", /CF/.test(t));
+  if (/^(PA|PPA|PPS|PAHT|ULTRAPA)/.test(t)) return fibre ? of("PA-CF", /CF/.test(t)) : of("PETG", false);
   return of("PLA", false);
 }

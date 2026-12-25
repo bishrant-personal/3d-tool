@@ -17,7 +17,7 @@ import { Profiles, forCommandLine, forNozzle } from "../src/profiles.ts";
 import { looks } from "../src/looks.ts";
 import { apply, stack } from "../src/rules.ts";
 import { unmet } from "../src/fields.ts";
-import { applyOverrides, TABS, tabsFor } from "../src/settings.ts";
+import { applyOverrides, TABS, tabsFor, fieldValues } from "../src/settings.ts";
 import { readUserPresets } from "../src/user-presets.ts";
 
 const near = (a: number, b: number, e = 0.01) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`);
@@ -330,6 +330,12 @@ test("official values that contradict the maker are corrected", () => {
   const pa = of("Fiberon PA612-CF @System"); assert.deepEqual([pa.hot_plate_temp, pa.hot_plate_temp_initial_layer, pa.cool_plate_temp], [["50"], ["50"], ["0"]]);
   assert.deepEqual(["Generic PC @System", "Generic PCTG @System"].map((n) => of(n).filament_density), [["1.2"], ["1.04"]]);
   assert.deepEqual(of("Generic PLA @Anycubic").textured_plate_temp, ["100"]);
+  const f = (more: object) => ({ ...base, nozzle_temperature: ["240"], nozzle_temperature_initial_layer: ["230"], fan_min_speed: ["100"], fan_max_speed: ["100"], ...more }), machine = { instantiation: "true", printable_area: ["0x0", "250x0", "250x255", "0x255"], printable_height: "265" };
+  const more = new Profiles({ BBL: empty, Prusa: empty, Anycubic: { ...empty, machine: { "Anycubic Vyper 0.4 nozzle": machine } }, OrcaFilamentLibrary: { ...empty, filament: { "eSUN PETG @System": f({ filament_type: ["PETG"], filament_density: ["1.27"] }), "Generic EVA @System": f({ filament_type: ["EVA"], filament_density: ["0"] }), "Artillery ABS @Artillery": f({ filament_type: ["ABS"], filament_density: ["1.24"] }), "Overture ASA @System": f({ filament_type: ["ASA"], filament_density: ["1.14"] }), "HP-TPU @K1": f({ filament_type: ["TPU"], filament_density: ["1.2"] }) } } } as never), get = (n: string) => more.resolve("BBL", "filament", n);
+  assert.deepEqual(["eSUN PETG @System", "Generic EVA @System", "Artillery ABS @Artillery", "Overture ASA @System", "HP-TPU @K1"].map((n) => get(n).filament_density), [["1.27"], ["0.94"], ["1.04"], ["1.14"], ["1.2"]]);
+  assert.deepEqual([get("Overture ASA @System").fan_min_speed, get("Overture ASA @System").fan_max_speed, get("Overture ASA @System").hot_plate_temp, get("Generic EVA @System").fan_min_speed], [["10"], ["60"], ["95"], ["100"]]);
+  assert.deepEqual([get("HP-TPU @K1").nozzle_temperature, get("HP-TPU @K1").nozzle_temperature_initial_layer], [["220"], ["220"]]);
+  const vyper = more.resolve("Anycubic", "machine", "Anycubic Vyper 0.4 nozzle"); assert.deepEqual([vyper.printable_area, vyper.printable_height], [["0x0", "245x0", "245x245", "0x245"], "260"]);
 });
 
 test("plate and nozzle limits, and what to watch out for", () => {
@@ -344,5 +350,15 @@ test("plate and nozzle limits, and what to watch out for", () => {
   assert.deepEqual([cautions([tpu], P1S, "Textured PEI Plate"), cautions([f("Bambu TPU for AMS", "TPU-AMS")], P1S, "Textured PEI Plate", "AMS"), cautions([f("Generic ABS", "ABS")], P1S, "High Temp Plate")], [[], [], []]);
   assert.match(cautions([f("Generic PETG", "PETG")], A1, "High Temp Plate").join(), /glue stick/);
   const both = cautions([f("Generic ABS", "ABS"), f("Generic ASA", "ASA")], A1, "Textured PEI Plate", "AMS"); assert.equal(both.length, 1); assert.match(both[0], /^Generic ABS and Generic ASA can warp/);
-  assert.deepEqual([drying("Bambu PLA Basic", "PLA"), drying("Fiberon PA612-CF", "PA"), drying("Generic HIPS", "HIPS")], ["55 °C for 8 hours", "100 °C for 10 hours", undefined]);
+  const dry = { "Bambu PLA Basic|PLA": "55 °C for 8", "Prusament PLA|PLA": "45 °C for 6", "Prusament PETG|PETG": "55 °C for 6", "Generic ABS|ABS": "80 °C for 8", "Generic ASA|ASA": "80 °C for 8", "Generic TPU|TPU": "70 °C for 8", "Generic PVA|PVA": "80 °C for 8 to 12", "Fiberon PA612-CF|PA": "100 °C for 10", "Fiberon PET-CF17|PET-CF": "100 °C for 10", "Bambu PPA-CF|PPA-CF": "100 to 140 °C for 8 to 12", "QIDI UltraPA|UltraPA": "80 °C for 8 to 12", "Generic HIPS|HIPS": "80 °C for 6" };
+  for (const [k, v] of Object.entries(dry)) { const [preset, type] = k.split("|"); assert.equal(drying(preset, type), `${v} hours`, k); }
+  assert.deepEqual([drying("addnorth PVDF Adamant S1", "PA"), drying("Generic EVA", "EVA")], [undefined, undefined]);
+  assert.ok(abrasive("Fiberon PETG-ESD @System", "PETG", 3) && clogs("Overture Rock PLA", "PLA", 0.2));
+  assert.deepEqual(["Prusa MK4", "Prusa MK3.5", "Prusa MK3S", "Prusa CORE One INDX 4T", "Anycubic Vyper", "Anycubic Kobra Neo", "Anycubic Predator"].map((p) => shipped(`${p} 0.4 nozzle`).maxTemp), [290, 290, 300, 290, 260, 260, 250]);
+  assert.deepEqual([bedMax("Bambu Lab X1E 0.4 nozzle"), bedMax("Bambu Lab X1 0.4 nozzle"), bedMax("Anycubic Chiron 0.4 nozzle")], [110, 120, 100]);
+});
+
+test("a setting the preset leaves out shows what OrcaSlicer uses", () => {
+  const v = fieldValues({ name: "p", seam_gap: "5%" }, { name: "f" });
+  assert.deepEqual([v.seam_gap, v.fuzzy_skin, v.thick_bridges, v.brim_type, v.pressure_advance, v.top_bottom_infill_wall_overlap, v.supertack_plate_temp], ["5%", "disabled_fuzzy", "0", "auto_brim", "0.02", "25", undefined]);
 });

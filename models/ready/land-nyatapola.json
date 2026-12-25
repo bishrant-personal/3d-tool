@@ -1,0 +1,63 @@
+{
+  "category": "Land blocks",
+  "name": "Nyatapola temple",
+  "about": "The five-roofed temple of Bhaktapur on its five steps, with the guardians along the stairs. One square.",
+  "parts": [
+    {
+      "file": "land-nyatapola-base.stl",
+      "name": "Temple square with steps, stairs and guardians",
+      "copies": 1
+    },
+    {
+      "file": "land-nyatapola-hall.stl",
+      "name": "Hall",
+      "copies": 1
+    },
+    {
+      "file": "land-nyatapola-roof-1.stl",
+      "name": "Roof 1 and the storey on it",
+      "copies": 1
+    },
+    {
+      "file": "land-nyatapola-roof-2.stl",
+      "name": "Roof 2 and the storey on it",
+      "copies": 1
+    },
+    {
+      "file": "land-nyatapola-roof-3.stl",
+      "name": "Roof 3 and the storey on it",
+      "copies": 1
+    },
+    {
+      "file": "land-nyatapola-roof-4.stl",
+      "name": "Roof 4 and the storey on it",
+      "copies": 1
+    },
+    {
+      "file": "land-nyatapola-roof-5.stl",
+      "name": "Roof 5 with the pinnacle",
+      "copies": 1
+    }
+  ],
+  "material": "PLA",
+  "settings": {
+    "sparse_infill_density": "10%",
+    "wall_loops": "2",
+    "layer_height": "0.16"
+  },
+  "supports": false,
+  "needs": [
+    "Land plates: 1 plate of 150 mm, no keys and 4 studs",
+    "Brick or sand colour for the square, dark red or brown for the storeys"
+  ],
+  "assembly": [
+    "Press the square onto its plate.",
+    "Set the hall on the peg at the top of the stairs.",
+    "Stack the roofs from the largest to the smallest. Each has a peg and a place for the next.",
+    "Leave the storeys loose to look inside, or fix them with a drop of glue."
+  ],
+  "limits": "Drawn from pictures and descriptions, not from a survey, so the proportions are close and not exact. The guardians are 8 mm tall and simple: wrestlers, elephants, lions, griffins and goddesses, from the bottom up. The pinnacle is thin, so handle it with care. Checked on the computer, not printed.",
+  "sources": [
+    "https://en.wikipedia.org/wiki/Nyatapola_Temple"
+  ]
+}

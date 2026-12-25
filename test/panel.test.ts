@@ -222,6 +222,8 @@ test("settings: find, change, reset, refuse", async () => {
   await f.getByRole("searchbox").fill("brim");
   await f.getByLabel("Brim width mm").waitFor();
   assert.equal(await f.getByLabel("Wall loops", { exact: true }).count(), 0);
+  // OrcaSlicer sets the width itself while the brim is on Automatic, so the field waits for another kind.
+  assert.ok(await f.locator("#f-brim_width").isDisabled()); await f.locator("#f-brim_type").selectOption("outer_only");
   await fill(f, "Brim width mm", "7");
   await f.getByRole("searchbox").fill("zzz"); await f.getByText(/Nothing by that name/).waitFor();
   await f.getByLabel("Setting name").fill("skirt_loops"); await f.getByLabel("Setting value").fill("3"); await press(f, "Add setting");
@@ -563,9 +565,9 @@ test("printers on the Wi-Fi are found, set up and printed on, and the log shows 
   await shot(page, "23-start"); await go.click();
   await f.getByText(/My Saturn accepted the print/).waitFor();
   assert.ok(saturn.commands.includes(128));
-  await tab(f, "Printers"); await press(f, "Status"); await f.getByText(/^Exposing/).first().waitFor();
+  await tab(f, "Printers"); await f.locator(".sect", { has: f.getByRole("button", { name: "Remove My Saturn" }) }).getByRole("button", { name: "Status" }).click(); await f.getByText(/^Exposing/).first().waitFor();
   const log = f.getByRole("log", { name: "Printer log" });
-  for (const t of ["Added", "Sent a file", "Started a print"]) await log.getByText(t, { exact: true }).waitFor();
+  for (const t of ["Added", "Sent a file", "Started a print"]) await log.getByText(t, { exact: true }).first().waitFor();
   await page.evaluate(() => scrollTo(0, 0)); await shot(page, "24-log");
   const [saved] = await Promise.all([page.waitForEvent("download").catch(() => undefined), press(f, "Save")]);
   if (saved) assert.match(readFileSync(await saved.path(), "utf8"), /Started a print/);

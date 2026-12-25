@@ -1,0 +1,90 @@
+{
+  "category": "Land blocks",
+  "name": "Spa-Francorchamps",
+  "about": "The Formula One circuit in the Ardennes with its real hills, on 6 squares.",
+  "parts": [
+    {
+      "file": "land-spa-1.stl",
+      "name": "Square 1",
+      "copies": 1
+    },
+    {
+      "file": "land-spa-road-1.stl",
+      "name": "Road for square 1 (black)",
+      "copies": 1
+    },
+    {
+      "file": "land-spa-2.stl",
+      "name": "Square 2",
+      "copies": 1
+    },
+    {
+      "file": "land-spa-road-2.stl",
+      "name": "Road for square 2 (black)",
+      "copies": 1
+    },
+    {
+      "file": "land-spa-3.stl",
+      "name": "Square 3",
+      "copies": 1
+    },
+    {
+      "file": "land-spa-road-3.stl",
+      "name": "Road for square 3 (black)",
+      "copies": 1
+    },
+    {
+      "file": "land-spa-4.stl",
+      "name": "Square 4",
+      "copies": 1
+    },
+    {
+      "file": "land-spa-road-4.stl",
+      "name": "Road for square 4 (black)",
+      "copies": 1
+    },
+    {
+      "file": "land-spa-5.stl",
+      "name": "Square 5",
+      "copies": 1
+    },
+    {
+      "file": "land-spa-road-5.stl",
+      "name": "Road for square 5 (black)",
+      "copies": 1
+    },
+    {
+      "file": "land-spa-6.stl",
+      "name": "Square 6",
+      "copies": 1
+    },
+    {
+      "file": "land-spa-road-6.stl",
+      "name": "Road for square 6 (black)",
+      "copies": 1
+    }
+  ],
+  "material": "PLA",
+  "settings": {
+    "sparse_infill_density": "8%",
+    "wall_loops": "2",
+    "layer_height": "0.2"
+  },
+  "supports": false,
+  "needs": [
+    "Land plates: 6 plates of 150 mm, 14 keys and 24 studs",
+    "Black filament for the road",
+    "A drop of glue at the ends of each road piece"
+  ],
+  "assembly": [
+    "Every block has its number underneath. Number 1 is the north-west corner, and they go on as one reads.",
+    "Print the road pieces flat in black.",
+    "Join the plates, press the blocks on, then bend each road piece into its groove, starting at an end.",
+    "To add more later, lift the blocks at the edge, put the next plate against it, press two keys in and set the blocks back."
+  ],
+  "limits": "Scale 1 to 5,083, 300 x 450 mm together, heights true to scale. The hills stand on contour steps of 1.2 mm. The road is about twice as wide as in real life so that it can be printed, and very tight corners are rounder. The outer edges come down to the common height so other sets join. Checked on the computer, not printed. Not made or approved by Formula One or the circuit.",
+  "sources": [
+    "Track lines: f1-circuits by Tomislav Bacinger, MIT, https://github.com/bacinger/f1-circuits. Not official, and not approved by Formula One.",
+    "Heights: Terrain Tiles by Mapzen on AWS Open Data, https://registry.opendata.aws/terrain-tiles, built from SRTM, GMTED2010 and 3DEP (courtesy of the U.S. Geological Survey), EU-DEM (produced using Copernicus data and information funded by the European Union), ETOPO1 (NOAA) and others, https://github.com/tilezen/joerd/blob/master/docs/attribution.md"
+  ]
+}

@@ -453,14 +453,15 @@ function warningsFrom(dir: string, output: string): string[] {
     for (const w of r.warnings ?? []) { const m = typeof w === "string" ? w : w.message ?? w.class; if (m && /\s/.test(m)) found.add(m); } // skip bare class names
     for (const p of r.sliced_plates ?? []) if (p.warning_message) found.add(p.warning_message);
   } catch { /* written on Linux only: fall back to the log */ }
-  if (found.size) return [...found];
+  const tidy = () => [...found].map((w) => w.replace(/(?:[A-Za-z]:)?[\\/](?:[^\\/\n]*[\\/])*([^\\/\n]+\.\w+)/g, "$1")); // only the file's name, not where it is
+  if (found.size) return tidy();
   // On Windows the log goes to a file in the job's folder, and its lines don't say how serious they are.
   const logs = readdirSync(dir).filter((f) => f.endsWith(".log")).map((f) => readFileSync(join(dir, f), "utf8"));
   for (const l of [output, ...logs].join("\n").split("\n")) {
     const m = /slicing warnings: *(.+)/i.exec(l) ?? /\[warning\]\s*(.+)/i.exec(l);
     if (m && /support|overhang|bridge|cantilever|conflict/i.test(m[1])) found.add(m[1].trim());
   }
-  return [...found];
+  return tidy();
 }
 
 function gcodeSettings(text: string): Record<string, string> {

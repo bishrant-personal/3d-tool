@@ -6,7 +6,7 @@ import { MODEL_TYPES } from "./model.ts";
 import { getJob, type SliceResult } from "./orca.ts";
 
 export type Guide = { about?: string; needs?: string[]; assembly?: string[]; /** the finished thing, its parts put together */ whole?: string };
-export type Asset = { path: string; /** what the person calls it, or its file name */ name: string; /** a copy of ours, which deleting really deletes */ copy: boolean; added: number; last?: { seconds: number; quote: number; printer: string }; category: string; /** the folder it is in, for parts that belong together */ set?: Guide & { id: string; name: string }; /** the same for a model that is one part */ guide?: Guide; /** how many of this part one whole model takes */ copies?: number; /** what this part is the right size for, where one of several is printed, and what the choice is called */ size?: string; sizes?: string; /** what a model that comes with the tool was made to be printed with */ tips?: { kind: "filament" | "resin"; material?: string; settings: Record<string, string> } };
+export type Asset = { path: string; /** what the person calls it, or its file name */ name: string; /** a copy of ours, which deleting really deletes */ copy: boolean; added: number; last?: { seconds: number; quote: number; printer: string }; category: string; /** the folder it is in, for parts that belong together */ set?: Guide & { id: string; name: string }; /** the same for a model that is one part */ guide?: Guide; /** how many of this part one whole model takes */ copies?: number; /** what this part is the right size for, where one of several is printed, and what the choice is called */ size?: string; sizes?: string; /** its place among the parts of its leaflet */ nth?: number; /** what a model that comes with the tool was made to be printed with */ tips?: { kind: "filament" | "resin"; material?: string; settings: Record<string, string> } };
 
 const isModel = (f: string) => MODEL_TYPES.includes(extname(f).toLowerCase());
 const list = (dir: string, deep = false) => existsSync(dir) ? readdirSync(dir, { recursive: deep, encoding: "utf8" }).filter(isModel).map((f) => join(dir, f)) : [];
@@ -41,6 +41,12 @@ export function placeAssets(paths: string[], category: string, folder: string) {
   for (const p of paths) if (there.has(p)) n.places[p] = { category: tidy(category) || YOURS, folder: tidy(folder) };
   keep(n);
 }
+/** Puts files the tool has just made in a folder of their own, each with its name. */
+export function addSet(files: { path: string; name: string }[], category: string, folder: string) {
+  const n = notes();
+  for (const f of files) { n.places[f.path] = { category, folder: tidy(folder) }; n.names[f.path] = tidy(f.name); delete n.deleted[f.path]; }
+  keep(n);
+}
 /** Our own copies of deleted models go for good once there has been time to undo. */
 function clear(n: Notes) {
   for (const [path, at] of Object.entries(n.deleted)) if (Date.now() - at > 5 * 60_000 && path.startsWith(copies()) && existsSync(path) && statSync(path).mtimeMs <= at) rmSync(path);
@@ -55,7 +61,7 @@ const KINDS: Record<string, string> = {
 };
 const spoken = (id: string) => { const t = id.replace(/[-_]+/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
 type Leaflet = { name: string; /** the tab it is under */ category?: string; about?: string; parts?: { file: string; name: string; copies?: number; /** only one size is printed */ size?: string }[]; /** what the sizes are of: "Tube" */ sizes?: string; material?: string; settings?: Record<string, string>; needs?: string[]; assembly?: string[]; kind?: "resin" };
-type Place = Pick<Asset, "category" | "set" | "copies" | "tips" | "guide" | "size" | "sizes"> & { name?: string };
+type Place = Pick<Asset, "nth" | "category" | "set" | "copies" | "tips" | "guide" | "size" | "sizes"> & { name?: string };
 const guide = (l: Leaflet, id: string, dir: string): Guide => { const whole = join(dir, "whole", `${id}.stl`); return { about: l.about, needs: l.needs, assembly: l.assembly, ...(existsSync(whole) ? { whole } : {}) }; };
 const CASES: Record<string, string> = { body: "lower case", lower: "lower case", lid: "lid", upper: "lid", ring: "test ring", "fit-ring": "test ring" };
 /** What each size of case fits. The same words for every design, so the choice of earbuds holds for all of them. */
@@ -83,7 +89,7 @@ function ours(path: string, dir: string): Place | undefined {
   let l: Leaflet = { name: spoken(id) };
   try { l = JSON.parse(readFileSync(join(dir, "ready", `${id}.json`), "utf8")); } catch { /* none written */ }
   const part = l.parts?.find((p) => p.file === file), alone = l.parts ? l.parts.length === 1 : file === `${id}.stl` && !bottle, short = part?.name ?? spoken(file.replace(extname(file), "").replace(id, "").replace(/^-/, "") || id);
-  return { category: l.category ?? KINDS[id] ?? "Home", name: alone ? l.name : short, ...(alone ? l.needs || l.assembly ? { guide: { whole: path, ...guide(l, id, dir) } } : {} : { set: { id: `ours:${id}`, name: l.name, ...guide(l, id, dir) } }), ...(part?.size && l.sizes ? { size: part.size, sizes: l.sizes } : {}), ...((part?.copies ?? 1) > 1 ? { copies: part!.copies } : {}),
+  return { category: l.category ?? KINDS[id] ?? "Home", name: alone ? l.name : short, ...(alone ? l.needs || l.assembly ? { guide: { whole: path, ...guide(l, id, dir) } } : {} : { set: { id: `ours:${id}`, name: l.name, ...guide(l, id, dir) } }), ...(part?.size && l.sizes ? { size: part.size, sizes: l.sizes } : {}), ...(part ? { nth: l.parts!.indexOf(part) } : {}), ...((part?.copies ?? 1) > 1 ? { copies: part!.copies } : {}),
     ...(l.settings || l.material ? { tips: { kind: l.kind === "resin" ? "resin" : "filament", material: l.material, settings: l.settings ?? {} } } : {}) };
 }
 /** Pieces of the models that were cut, each cut a folder of its own. */
@@ -119,6 +125,6 @@ export function library(): Asset[] {
     const set = put?.folder ? { id: `own:${put.folder.toLowerCase()}`, name: put.folder } : put ? undefined : at?.set && { ...at.set, name: piece ? `${source?.set ? `${source.set.name}, ` : ""}${plain(piece.from)}, cut` : at.set.name };
     if (set && n.names[set.id]) set.name = n.names[set.id];
     return { path, name: n.names[path] ?? at?.name ?? basename(path), copy: path.startsWith(copies()), added: Math.max(statSync(path).mtimeMs, l?.at ?? 0, piece?.at ?? 0), category: put?.category ?? (piece && (n.places[piece.from]?.category ?? source?.category)) ?? at?.category ?? YOURS,
-      ...(set ? { set } : {}), ...(at?.copies ? { copies: at.copies } : {}), ...(at?.size ? { size: at.size, sizes: at.sizes } : {}), ...(at?.tips ? { tips: at.tips } : {}), ...(at?.guide ? { guide: at.guide } : {}), ...(l ? { last: { seconds: l.job.seconds, quote: l.job.cost.quote, printer: l.job.printer } } : {}) };
+      ...(set ? { set } : {}), ...(at?.copies ? { copies: at.copies } : {}), ...(at?.size ? { size: at.size, sizes: at.sizes } : {}), ...(at?.nth !== undefined ? { nth: at.nth } : {}), ...(at?.tips ? { tips: at.tips } : {}), ...(at?.guide ? { guide: at.guide } : {}), ...(l ? { last: { seconds: l.job.seconds, quote: l.job.cost.quote, printer: l.job.printer } } : {}) };
   }).filter((a) => !(n.deleted[a.path] >= a.added)).sort((a, b) => b.added - a.added);
 }

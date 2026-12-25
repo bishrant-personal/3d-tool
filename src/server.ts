@@ -13,6 +13,7 @@ import { powerOf } from "./power.ts";
 import { packLayers, parseGcode, type Layer } from "./gcode.ts";
 import { beginCut, getCut, nextCut, roomOf, slicePieces, suggestCut, waitCut } from "./cuts.ts";
 import { loadMesh, packView, viewOf } from "./mesh.ts";
+import { landSummary, orderLand } from "./lands.ts";
 import { deleteAsset, library, placeAssets, renameAsset } from "./library.ts";
 import { findModel, keepNewest, MODEL_TYPES, plainName, sliceable } from "./model.ts";
 import { cancelJob, filamentSlots, getJob, orcaVersion, profiles, sameButNozzle, wait, type SliceRequest, type SliceResult } from "./orca.ts";
@@ -246,6 +247,23 @@ export function createServer(panelHtml: string): McpServer {
       } catch (e) { left++; return `${label}: failed. ${(e as Error).message}`; }
     }));
     return text([...rows, `${left ? `Without the ${left} not finished` : "All together"}: ${duration(seconds)}, ${grams.toFixed(1)} g, cost ${money(price, currency)}, quote ${money(quote, currency)}`].join("\n"));
+  });
+
+  server.registerTool("make_land", {
+    title: "Make land blocks", description: "Make square blocks of real landscape that lock onto plates and join without end: a Formula One circuit by name, or any stretch of the earth such as a mountain range by its middle and width. Heights are real. Choose the square to suit the printer; all squares share a 50 mm lock grid, so sizes and sets mix. Writes one file per block, the road pieces, and the plates and locks. If it says it is still working, call it again with the same values.",
+    inputSchema: z.strictObject({
+      circuit: z.string().max(80).optional().describe("Name, place or id of a circuit, such as Spa, Monaco or jp-1962"),
+      land: z.strictObject({ lat: z.number().min(-84).max(84), lon: z.number().min(-180).max(180), km: z.number().min(0.5).max(2000).describe("Width of the whole set from west to east, km") }).optional().describe("The middle of a stretch of land, instead of a circuit"),
+      square: z.number().int().optional().describe("Side of a square, mm: 100, 150, 200 and so on up to 400. Default 150, which fits a bed of 180 mm and up."),
+      squares: z.array(z.number().int().min(1).max(12)).length(2).optional().describe("Squares from west to east and from south to north. Default 2 by 2, or one more along a long circuit."),
+      steeper: z.number().min(0.2).max(20).optional().describe("How many times steeper than real life. Left out, it is chosen."),
+      meets: z.boolean().optional().describe("Let the outer edges come down to the common height so other sets join. Default true."),
+      fit: z.number().min(0).max(0.5).optional().describe("Room on each side of a lock, mm. Default 0.12. More if the locks are tight."),
+      plates: z.boolean().optional().describe("Write the plate, key, stud and edge cap too. Default true."), name: z.string().max(60).optional().describe("What to call the set"),
+    }), annotations: { readOnlyHint: false, destructiveHint: false },
+  }, async (a) => {
+    const order = { ...a, squares: a.squares as [number, number] | undefined }, { done, progress } = await orderLand(order, PATIENCE);
+    return text(done ? landSummary(order, done) : `Still working: ${progress}. Call make_land again with the same values to get the result.`);
   });
 
   server.registerTool("compare_slices", {

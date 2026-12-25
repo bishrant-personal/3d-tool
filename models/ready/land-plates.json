@@ -1,0 +1,56 @@
+{
+  "category": "Land blocks",
+  "name": "Land plates",
+  "about": "Plates that lock to each other on every side, and hold land blocks from below. Lay as many as you like, whenever you like.",
+  "parts": [
+    {
+      "file": "land-plates-plate.stl",
+      "name": "Plate, 150 mm",
+      "copies": 4
+    },
+    {
+      "file": "land-plates-key.stl",
+      "name": "Key, joins two plates",
+      "copies": 8
+    },
+    {
+      "file": "land-plates-stud.stl",
+      "name": "Stud, holds a block",
+      "copies": 16
+    },
+    {
+      "file": "land-plates-plain.stl",
+      "name": "Plain block for your own scene",
+      "copies": 1
+    },
+    {
+      "file": "land-plates-cap.stl",
+      "name": "Edge cap, if you like",
+      "copies": 24
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "4",
+    "sparse_infill_density": "20%"
+  },
+  "supports": false,
+  "needs": [
+    "A bed of 180 x 180 mm or more. Other plate sizes are in Land plates, other sizes"
+  ],
+  "assembly": [
+    "Print the studs lying flat, the way the file lies, so their legs bend along the layers.",
+    "Push four studs up through each plate from below, in the corner places, until they click.",
+    "Put two plates side by side on a table and press two keys into the places that meet.",
+    "Press a block down until it clicks. It covers the keys, so the plates can't come apart.",
+    "To take a block off, lift it at one edge.",
+    "To add more later, lift the blocks at the edge, put the next plate against it, press two keys in and set the blocks back.",
+    "To part two plates, take the blocks off and lift the keys with a small screwdriver at the slot."
+  ],
+  "limits": "All locks sit 50 mm apart and every side is the same, so blocks can be turned or can bridge two plates. The clip bends about 1.2 percent when a block goes on and 1.6 percent when it goes into its plate, by calculation. PETG takes that many times, PLA fewer. One clip holds about 23 N in PETG by calculation, four hold a block. Fit was checked on the computer, not in real life, so print the lock test first. Lay the plates on something flat.",
+  "sources": [
+    "https://www.printables.com/model/417152-gridfinity-specification",
+    "https://all3dp.com/2/dragonlock-3d-print-simply-explained/",
+    "https://www.printablescenery.com/2025/07/21/creating-magnetic-dungeon-tiles-with-openlock/"
+  ]
+}

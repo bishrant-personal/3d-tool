@@ -202,12 +202,22 @@ export function applyOverrides(profiles: Profiles, processPreset: Preset, filame
   return { ...out, applied };
 }
 
+/** What OrcaSlicer uses where a preset gives nothing. From its PrintConfig.cpp, version 2.5.4, and the same in what it slices. */
+const ORCA_USES: Record<string, string> = {
+  slice_closing_radius: "0.049", scarf_joint_speed: "100%", seam_gap: "10%", seam_slope_type: "none", seam_slope_conditional: "0", hole_to_polyhole: "0", precise_outer_wall: "1", overhang_reverse: "0", wall_generator: "arachne", min_feature_size: "25",
+  only_one_wall_top: "0", only_one_wall_first_layer: "0", min_width_top_surface: "300%", top_solid_infill_flow_ratio: "1", thick_bridges: "0", filter_out_gap_fill: "0", gap_fill_target: "nowhere", alternate_extra_wall: "0", ensure_vertical_shell_thickness: "ensure_all",
+  top_bottom_infill_wall_overlap: "25", internal_solid_infill_pattern: "monotonic", infill_anchor: "400%", infill_combination_max_layer_height: "100%", enable_overhang_speed: "1", slowdown_for_curled_perimeters: "0", small_perimeter_speed: "50%", small_perimeter_threshold: "0",
+  independent_support_layer_height: "1", support_bottom_z_distance: "0.2", support_interface_pattern: "auto", tree_support_tip_diameter: "0.8", tree_support_branch_diameter_organic: "2", tree_support_branch_angle_organic: "40", brim_type: "auto_brim",
+  prime_volume: "45", flush_into_infill: "0", flush_into_support: "1", wipe_tower_wall_type: "rib", prime_tower_brim_width: "3", fuzzy_skin: "disabled_fuzzy", fuzzy_skin_thickness: "0.2", fuzzy_skin_point_distance: "0.3", fuzzy_skin_first_layer: "0",
+  spiral_mode_smooth: "0", spiral_starting_flow_ratio: "0", slicing_mode: "regular", enable_pressure_advance: "0", pressure_advance: "0.02", dont_slow_down_outer_wall: "0", enable_overhang_bridge_fan: "1", filament_shrink: "100", activate_chamber_temp_control: "0",
+};
 /** Current values for the panel's tabs. */
 export function fieldValues(processPreset: Preset, filamentPreset: Preset): Record<string, string> {
   const values: Record<string, string> = {};
   for (const [key, f] of FIELDS) {
     const v = (f.kind === "process" ? processPreset : filamentPreset)[key];
     if (v !== undefined) values[key] = first(v).replace(f.type === "percent" ? /%$/ : /$^/, "");
+    else if (key in ORCA_USES) values[key] = ORCA_USES[key];
     if (key === "enable_arc_fitting" && /^[01]$/.test(values[key])) values[key] = values[key] === "1" ? "enabled" : "disabled"; // older presets
   }
   return values;

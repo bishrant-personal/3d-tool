@@ -43,6 +43,8 @@ test("a small nozzle doesn't start with layers too thick for it", () => {
 test("limits come from a source, or are cautious and say so", () => {
   assert.deepEqual([shipped(at("Creality K2 Plus")), bedLimit(at("Creality K2 Plus"))], [{ material: "hardened", maxTemp: 350 }, { max: 120 }]);
   assert.deepEqual([shipped(at("Voron 2.4 350")), bedLimit(at("Voron 2.4 350"))], [{ material: "brass", maxTemp: 240, unconfirmed: true }, { max: 100, unconfirmed: true }]);
+  assert.deepEqual([shipped(at("Creality K1C")).material, shipped(at("Creality K1")).material, shipped("Flashforge Adventurer 5M Pro 0.6 nozzle").material, shipped("Flashforge Adventurer 5M Pro 0.4 nozzle").material], ["hardened", "brass", "hardened", "stainless"]);
+  assert.deepEqual([bedLimit(at("Creality Sermoon V1 Pro")), shipped(at("Flashforge Guider 2s"))], [{ max: 80 }, { material: "brass", maxTemp: 240, unconfirmed: true }]);
   assert.deepEqual([bedLimit(at("Creality Ender-2 Pro")), bedLimit(at("Elegoo Neptune 4 Max")), bedLimit(at("Creality Ender-3 V3 Plus"))], [{ max: 80, unconfirmed: true }, { max: 85 }, { max: 100, unconfirmed: true }]);
   assert.deepEqual(["Creality K1", "Creality K1 SE", "Creality K2 SE", "Qidi Q2", "Voron Switchwire 250", "Bambu Lab P1S"].map((p) => enclosed(at(p))), [true, false, false, true, false, true]);
 });

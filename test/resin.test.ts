@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FEATURES, type Layer } from "../src/gcode.ts";
-import { checkResin, printSeconds, resinDefaults, resinLayers, resinPrinters, resinTools, sliceResin, type ResinRequest } from "../src/resin.ts";
+import { checkResin, printSeconds, resinDefaults, resinLayers, resinPrinters, resinTools, sliceResin, storable, type ResinRequest } from "../src/resin.ts";
 import { defaultCosts } from "../src/config.ts";
 import { outlines } from "../src/resin-preview.ts";
 import { resinCost, resinJob, resinState } from "../src/resins.ts";
@@ -71,6 +71,7 @@ test("refuses what would fail or do harm", { skip }, async () => {
   await no({ material: { ...material, bottomExposure: 900 } }, /Bottom exposure must be/);
   await no({ motion: { Lift: 3 } }, /Unknown motion value/);
   await no({ motion: { LiftHeight: Number.NaN } }, /must be a number/);
+  await no({ settings: { support_critical_angle: 0 } }, /support_critical_angle must be from 1/); // PrusaSlicer fills the memory on 0
   await no({ settings: { support_head_front_diameter: 2 } }, /can't be wider than its post/);
   await no({ settings: { support_object_elevation: 2 } }, /raised at least 4\.7 mm/);
   await no({ copies: 40 }, /don't fit/);
@@ -128,6 +129,27 @@ test("support sizes are used, and motion reaches the printer's file", { skip }, 
   assert.ok(thick.supportMl! > slow.supportMl! * 1.5, `${thick.supportMl} against ${slow.supportMl}`);
   assert.ok(slow.seconds > thick.seconds, `${slow.seconds} against ${thick.seconds}`);
   assert.deepEqual([thick.warnings, slow.warnings], [[], []]);
+});
+
+test("whole steps in Creality's files never move faster than asked, or stand still", () => {
+  assert.deepEqual(storable("cxdlp", { LiftSpeed: "80", RetractSpeed: "150", BottomLiftSpeed: "20", LiftHeight: "6.6", WaitTimeBeforeCure: "0", TransitionLayerCount: "4" }), { LiftSpeed: "60", RetractSpeed: "120", BottomLiftSpeed: "60", LiftHeight: "7", WaitTimeBeforeCure: "1", TransitionLayerCount: "4" });
+  assert.deepEqual(storable("ctb", { LiftSpeed: "80" }), { LiftSpeed: "80" });
+});
+
+test("a file that can't hold what was asked says so", { skip }, async () => {
+  const part = model("small.stl", box(0, 0, 0, 8, 8, 2)), over = { supports_enable: "0", pad_enable: "0" };
+  const halot = await resinJob({ model: part, printer: "Creality Halot One Plus CL-79", overrides: { ...over, LiftSpeed: "100" } }, "ab000001");
+  assert.ok(halot.warnings.some((w) => w.includes("LiftSpeed 100 became 60")), halot.warnings.join());
+  const galaxy = await resinJob({ model: part, printer: "Emake3D Galaxy 1", overrides: over }, "ab000002");
+  assert.ok(galaxy.warnings.some((w) => /no exposure times in it/.test(w)), galaxy.warnings.join());
+});
+
+test("the printer gets a file it can read, and hears of what the file leaves out", { skip }, async () => {
+  const part = model("small.stl", box(0, 0, 0, 8, 8, 2)), over = { supports_enable: "0", pad_enable: "0" }, start = (f: string) => readFileSync(f).subarray(0, 4).toString("latin1");
+  const [saturn, jupiter, mini, halot] = await Promise.all([["Elegoo Saturn 3 Ultra", {}], ["Elegoo Jupiter 2", {}], ["Phrozen Sonic Mini 8K S", {}], ["Creality Halot One Plus CL-79", { WaitTimeAfterCure: "3", pad_enable: "1" }]].map(([printer, more], i) => resinJob({ model: part, printer: printer as string, overrides: { ...over, ...more as object } }, `ab00001${i}`)));
+  assert.deepEqual([start(saturn.gcode), start(jupiter.gcode), start(mini.gcode)], ["V3.0", "V5.1", "V3.0"]); assert.match(mini.gcode, /\.prz$/);
+  assert.ok(halot.warnings.some((w) => /no place for WaitTimeAfterCure/.test(w)) && halot.warnings.some((w) => /^Without supports a pad/.test(w)), halot.warnings.join());
+  assert.deepEqual(resinPrinters().find((p) => p.preset === "Wanhao CGR Mono")!.pixel, [50, 50]);
 });
 
 test("hollow parts get holes, or a warning", { skip }, async () => {
