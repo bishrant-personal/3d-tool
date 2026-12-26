@@ -17,11 +17,11 @@ All four sides of a plate are the same, and the places under a block are square.
 
 ## The locks
 
-- **Key**, plate to plate. A bow-tie that drops in from above. The blocks cover it, so it can't come out while the landscape is together. A slot at its end takes a small screwdriver.
-- **Stud**, block to plate. A spring clip pushed up through the plate from below. Its foot is wider than its hole, so it stays when a block is pulled off. It is printed lying down so that the legs bend along the layers. A worn one is replaced for under a gram of plastic.
-- **Bars** on the plate stop a block from sliding, so the clip only has to hold it down.
+- **Key**, plate to plate. A bow-tie that drops in from above. Four small ribs on its slanted sides are squeezed as it goes in, so the plates are pulled together without play. The blocks cover it, so it can't come out while the landscape is together. A slot at its end takes a small screwdriver.
+- **Stud**, block to plate. A spring clip pushed up through the plate from below. Its foot is wider than its hole, so it stays when a block is pulled off, and its foot is held in the plate, so it doesn't drop out. It is printed lying down so that the legs bend along the layers. A worn one is replaced for under a gram of plastic.
+- **Bars** on the plate stop a block from sliding, so the clip only has to hold it down. They are wider at the foot: a block goes on easily and sits tight once it is down, with 0.06 mm of room.
 
-By calculation the clip bends 1.2 percent when a block goes on and 1.6 percent on its way into the plate, and holds about 23 N in PETG. `node scripts/models/land-check.mjs` repeats the sums and measures the play. Nothing has been test printed yet, so start with the lock test.
+By calculation the clip bends 1.4 percent when a block goes on and 1.6 percent on its way into the plate, and holds about 23 N in PETG. `node scripts/models/land-check.mjs` repeats the sums and measures the play. Nothing has been test printed yet, so print one plate, a key and a stud first.
 
 Gridfinity, OpenLOCK and DragonLock were looked at first. Nothing was taken from their files. They hold drawer bins or dungeon tiles, and none of them has both a loose key under the block and a clip that stays in the plate.
 
@@ -35,7 +35,7 @@ Ask for it, or call `make_land`:
 - `squares`: how many from west to east and from south to north.
 - `steeper`: how many times steeper than real life. Left out, it is chosen.
 - `meets`: true lets the outer edges come down to 12 mm so other sets join. False cuts the land off.
-- `fit`: room on each side of a lock. Default 0.12 mm. Try 0.18 if they are tight.
+- `fit`: room on each side of a lock. Default 0.08 mm. Try 0.12 if they are too tight.
 
 For a scene of your own, start from the plain block in Land plates.
 

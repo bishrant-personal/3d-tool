@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { abrasive, bedMax, cautions, clogs, drying, shipped } from "../src/nozzles.ts";
 import { test } from "node:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bambuConnectUrl } from "../src/bambu.ts";
@@ -171,6 +171,39 @@ test("the model list keeps names, hides what was deleted, and never touches file
   } finally { if (was === undefined) delete process.env.SLICEBRIDGE_HOME; else process.env.SLICEBRIDGE_HOME = was; }
 });
 
+test("a model has the colour in its name until the person gives it another", async () => {
+  const { colourAsset, dressFor, library, namedColour } = await import("../src/library.ts"), was = process.env.SLICEBRIDGE_HOME;
+  process.env.SLICEBRIDGE_HOME = mkdtempSync(join(tmpdir(), "colours-"));
+  try {
+    assert.deepEqual(["Cap (black)", "Sun (yellow or orange)", "Shade (white or natural PETG)", "Back ring, one quarter (orange red)", "Lid (Apple AirPods 3)", "Redwood (2)", "Stand"].map((n) => namedColour(n)?.name), ["Black", "Yellow", "White", "Orange red", undefined, undefined, undefined]);
+    const cap = () => library().find((a) => a.name === "Cap (black)")!, stand = library().find((a) => a.name === "Ribbon Book Stand")!;
+    assert.equal(cap().dress?.looks[0].name, "Black"); assert.equal(stand.dress?.looks[0].name, "Ochre"); assert.equal(cap().recoloured, undefined);
+    colourAsset([cap().path, stand.path], { name: "Jade White", color: "#FFFFFF" });
+    assert.deepEqual([cap().dress, dressFor(stand.path)], [{ looks: [{ name: "Jade White", color: "#FFFFFF" }] }, { looks: [{ name: "Jade White", color: "#FFFFFF" }] }]); assert.equal(cap().recoloured, true);
+    colourAsset([cap().path, stand.path]); assert.equal(cap().dress?.looks[0].name, "Black"); assert.equal(cap().recoloured, undefined);
+  } finally { if (was === undefined) delete process.env.SLICEBRIDGE_HOME; else process.env.SLICEBRIDGE_HOME = was; }
+});
+
+test("a model made for the person goes in a category, and one only tried out isn't listed", async () => {
+  const { addModels, library } = await import("../src/library.ts"), keep = { ...process.env }, home = mkdtempSync(join(tmpdir(), "made-")), temp = mkdtempSync(join(tmpdir(), "tried-"));
+  process.env.SLICEBRIDGE_HOME = home;
+  try {
+    mkdirSync(join(home, "jobs", "abcd1234"), { recursive: true });
+    const tried = join(temp, "ny-roof-5.stl"), theirs = join(mkdtempSync(join(tmpdir(), "elsewhere-")), "theirs.stl"), at = (name: string) => library().find((a) => a.name === name);
+    writeFileSync(tried, "x"); writeFileSync(theirs, "y");
+    const sliced = (model: string) => writeFileSync(join(home, "jobs", "abcd1234", "slicebridge.json"), JSON.stringify({ model, seconds: 60, cost: { quote: 2 }, printer: "P" }));
+    process.env.TEMP = process.env.TMP = process.env.TMPDIR = temp;
+    sliced(tried); assert.equal(at("ny-roof-5.stl"), undefined);
+    sliced(theirs); assert.equal(at("theirs.stl")?.category, "New models");
+    const { files: [f] } = addModels([{ path: tried, name: "Roof 5" }], "land BLOCKS", "Temple");
+    rmSync(tried);
+    assert.deepEqual([at("Roof 5")?.category, at("Roof 5")?.set?.name, at("Roof 5")?.path, existsSync(f.path)], ["Land blocks", "Temple", f.path, true]);
+    writeFileSync(tried, "other"); assert.notEqual(addModels([{ path: tried, name: "Roof 5b" }], "Toys").files[0].path, f.path); assert.equal(at("Roof 5b")?.set, undefined);
+    assert.throws(() => addModels([{ path: tried, name: "a" }], "New models"), /Name a category/);
+    assert.throws(() => addModels([{ path: join(temp, "none.stl"), name: "a" }], "Toys"), /There is no/);
+  } finally { for (const k of ["SLICEBRIDGE_HOME", "TEMP", "TMP", "TMPDIR"]) if (keep[k] === undefined) delete process.env[k]; else process.env[k] = keep[k]; }
+});
+
 test("parts of one model share a folder, and a model can be put in another", async () => {
   const { deleteAsset, library, placeAssets, renameAsset } = await import("../src/library.ts"), was = process.env.SLICEBRIDGE_HOME, home = mkdtempSync(join(tmpdir(), "folders-"));
   process.env.SLICEBRIDGE_HOME = home;
@@ -269,7 +302,7 @@ test("settings are checked the way OrcaSlicer reads them", () => {
   const p = new Profiles(store()), f = { ...p.resolve("Prusa", "filament", "Generic PLA @P"), nozzle_temperature_range_low: ["190"], nozzle_temperature_range_high: ["240"] };
   const pr = { ...p.resolve("Prusa", "process", "0.10mm Fast"), support_type: "tree(auto)", support_style: "organic", support_line_width: "0.42" };
   const go = (o: Record<string, string | number | boolean>) => applyOverrides(Object.assign(Object.create(p), { knownKeys: (k: string) => new Set(k === "process" ? ["support_line_width", "flush_into_objects"] : ["nozzle_temperature_range_high"]) }), pr, f, o);
-  for (const [o, why] of [[{ wall_loops: 2.5 }, /whole number/], [{ raft_layers: "3.7" }, /whole number/], [{ line_width: "0,5" }, /number or a percentage/], [{ line_width: 99999 }, /0 to 10 mm/], [{ line_width: "5000%" }, /0 to 1000 %/], [{ scarf_joint_speed: 0 }, /1 mm\/s or more/], [{ tree_support_tip_diameter: 0 }, /0.1 to 10/],
+  for (const [o, why] of [[{ wall_loops: 2.5 }, /whole number/], [{ outer_wall_speed: "1e999" }, /a number/], [{ outer_wall_speed: "50%" }, /a number/], [{ raft_layers: "3.7" }, /whole number/], [{ line_width: "0,5" }, /number or a percentage/], [{ line_width: 99999 }, /0 to 10 mm/], [{ line_width: "5000%" }, /0 to 1000 %/], [{ scarf_joint_speed: 0 }, /1 mm\/s or more/], [{ tree_support_tip_diameter: 0 }, /0.1 to 10/],
     [{ infill_wall_overlap: "900%" }, /-100 to 100 %/], [{ support_top_z_distance: 99 }, /0 to 5/], [{ support_line_width: "0,4" }, /is not a number/], [{ flush_into_objects: true }, /lose its colours/], [{ nozzle_temperature_range_high: 400, nozzle_temperature: 300 }, /190 to 240/]] as const) assert.throws(() => go(o as never), why, JSON.stringify(o));
   assert.deepEqual(go({ line_width: "120 %", infill_wall_overlap: "-5%", flush_into_objects: false, adaptive_infill_mode: "lobes", support_line_width: "105%" }).applied, { line_width: "120%", infill_wall_overlap: "-5%", flush_into_objects: "0", adaptive_infill_mode: "lobes", support_line_width: "105%" });
   assert.equal(go({ support_type: "normal(auto)" }).process.support_style, "default");
@@ -304,6 +337,46 @@ test("settings a printer has no use for are left out", () => {
   assert.ok(keys({ auxiliary_fan: "1" }, "BBL").includes("additional_cooling_fan_speed"));
   assert.ok(!keys({}, "Prusa").includes("additional_cooling_fan_speed"));
   assert.ok(!keys({}, "Prusa").includes("filament_prime_volume"));
+});
+
+test("hardware the maker says is missing isn't offered, and chambers stop at their own limit", () => {
+  const all = { support_chamber_temp_control: "1", auxiliary_fan: "1", support_air_filtration: "1" };
+  const has = (name: string, v: string) => { const f = tabsFor({ name, ...all }, v).flatMap((t) => t.groups.flatMap((g) => g.fields)); return [f.find((x) => x.key === "chamber_temperature")?.max, f.some((x) => x.key === "additional_cooling_fan_speed"), f.some((x) => x.key === "activate_air_filtration")]; };
+  for (const [name, v, want] of [["Anycubic Kobra 3 0.4 nozzle", "Anycubic", [undefined, true, false]], ["Anycubic Kobra 3 Max 0.4 nozzle", "Anycubic", [65, true, true]], ["Creality K2 0.4 nozzle", "Creality", [undefined, true, true]], ["Creality K2 Plus 0.4 nozzle", "Creality", [60, true, true]], ["Bambu Lab P2S 0.4 nozzle", "BBL", [65, true, false]], ["Bambu Lab X1E 0.4 nozzle", "BBL", [60, true, true]], ["Bambu Lab H2D 0.4 nozzle", "BBL", [65, true, true]]] as const) assert.deepEqual(has(name, v), want, name);
+});
+
+test("plates are no bigger or hotter than the maker says", () => {
+  const p = new Profiles({ Elegoo: { machine: { "Elegoo Neptune 4 Pro (0.4 nozzle)": { instantiation: "true", printable_area: ["0x0", "230x0", "230x230", "0x230"], printable_height: "300" }, "Elegoo Neptune 4 Plus (0.4 nozzle)": { instantiation: "true", printable_area: ["0x0", "325x0", "325x325", "0x325"], printable_height: "385" } }, process: {}, filament: { "Generic ABS @Prusa CORE One INDX": { instantiation: "true", filament_type: ["ABS"], filament_density: ["1.04"], filament_shrinkage_compensation_z: ["0.22%"] } } } } as never);
+  const pro = p.resolve("Elegoo", "machine", "Elegoo Neptune 4 Pro (0.4 nozzle)"), plus = p.resolve("Elegoo", "machine", "Elegoo Neptune 4 Plus (0.4 nozzle)");
+  assert.deepEqual([pro.printable_area, pro.printable_height], [["2.5x2.5", "227.5x2.5", "227.5x227.5", "2.5x227.5"], "265"]);
+  assert.deepEqual([(plus.printable_area as string[])[2], plus.printable_height], ["322.5x322.5", "385"]);
+  assert.deepEqual(p.resolve("Elegoo", "filament", "Generic ABS @Prusa CORE One INDX").filament_shrinkage_compensation_z, ["99.78%"]);
+  assert.deepEqual([bedMax("Bambu Lab X1 Carbon 0.4 nozzle"), bedMax("Bambu Lab H2D 0.4 nozzle")], [110, 120]);
+});
+
+test("filament pushed out at a colour change is counted, for the right spool", async () => {
+  const { purges, getJob } = await import("../src/orca.ts"), dir = mkdtempSync(join(tmpdir(), "purge-")), f = join(dir, "a.gcode");
+  writeFileSync(f, "T0 S1\nG1 X1 E2\n;---Purge Station specific Gcode Start---\n  T1 S1\n  G1 E8.8 F1200\n  G1 Y0 E-0.8\n;---Purge Station specific Gcode End---\nG2 X1 I1 E3 ; E9\n");
+  const { station } = await purges(f, 2);
+  assert.deepEqual([station!.all, station!.purged.map((x) => Math.round(x * 10) / 10)], [[2, 11], [0, 8]]);
+  writeFileSync(f, "M6211 A1 L200 T0 Q210\nM6211 T1 L83.5 M523\nT1\nM6211 T0 L20 M523\nM6211 T1 L83.5\n");
+  assert.deepEqual((await purges(f, 2)).flushed, [20, 167]);
+  const was = process.env.SLICEBRIDGE_HOME; process.env.SLICEBRIDGE_HOME = dir;
+  try {
+    mkdirSync(join(dir, "jobs", "abcd1234"), { recursive: true });
+    writeFileSync(join(dir, "jobs", "abcd1234", "running"), String(process.ppid)); assert.throws(() => getJob("abcd1234"), /still being sliced/);
+    writeFileSync(join(dir, "jobs", "abcd1234", "running"), "999999999"); assert.throws(() => getJob("abcd1234"), /was interrupted/);
+  } finally { if (was === undefined) delete process.env.SLICEBRIDGE_HOME; else process.env.SLICEBRIDGE_HOME = was; }
+});
+
+test("settings are saved one after another, and a lock that was left behind doesn't stop them", async () => {
+  const { changeConfig, loadConfig } = await import("../src/config.ts"), was = process.env.SLICEBRIDGE_HOME, home = process.env.SLICEBRIDGE_HOME = mkdtempSync(join(tmpdir(), "lock-"));
+  try {
+    mkdirSync(join(home, "config.lock")); const old = new Date(Date.now() - 60_000); utimesSync(join(home, "config.lock"), old, old);
+    changeConfig((c) => { c.costs.machinePerHour = 7; }); assert.equal(loadConfig().costs.machinePerHour, 7);
+    assert.throws(() => changeConfig(() => { throw new Error("no"); }), /no/); assert.equal(existsSync(join(home, "config.lock")), false);
+    assert.deepEqual(readdirSync(home), ["config.json"]);
+  } finally { if (was === undefined) delete process.env.SLICEBRIDGE_HOME; else process.env.SLICEBRIDGE_HOME = was; }
 });
 
 test("each filament has its own price, and says where it is from", () => {
@@ -355,10 +428,23 @@ test("plate and nozzle limits, and what to watch out for", () => {
   assert.deepEqual([drying("addnorth PVDF Adamant S1", "PA"), drying("Generic EVA", "EVA")], [undefined, undefined]);
   assert.ok(abrasive("Fiberon PETG-ESD @System", "PETG", 3) && clogs("Overture Rock PLA", "PLA", 0.2));
   assert.deepEqual(["Prusa MK4", "Prusa MK3.5", "Prusa MK3S", "Prusa CORE One INDX 4T", "Anycubic Vyper", "Anycubic Kobra Neo", "Anycubic Predator"].map((p) => shipped(`${p} 0.4 nozzle`).maxTemp), [290, 290, 300, 290, 260, 260, 250]);
-  assert.deepEqual([bedMax("Bambu Lab X1E 0.4 nozzle"), bedMax("Bambu Lab X1 0.4 nozzle"), bedMax("Anycubic Chiron 0.4 nozzle")], [110, 120, 100]);
+  assert.deepEqual([bedMax("Bambu Lab X1E 0.4 nozzle"), bedMax("Bambu Lab X1 0.4 nozzle"), bedMax("Anycubic Chiron 0.4 nozzle")], [110, 110, 100]);
 });
 
 test("a setting the preset leaves out shows what OrcaSlicer uses", () => {
   const v = fieldValues({ name: "p", seam_gap: "5%" }, { name: "f" });
   assert.deepEqual([v.seam_gap, v.fuzzy_skin, v.thick_bridges, v.brim_type, v.pressure_advance, v.top_bottom_infill_wall_overlap, v.supertack_plate_temp], ["5%", "disabled_fuzzy", "0", "auto_brim", "0.02", "25", undefined]);
+});
+test("every ready part has a colour, and a section if its object has them", async () => {
+  const { dressFor } = await import("../src/library.ts"), { sectionOf } = await import("../src/sections.ts"), dir = join(import.meta.dirname, "..", "models", "ready");
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
+    const l = JSON.parse(readFileSync(join(dir, file), "utf8")), id = file.slice(0, -5), parts = (l.parts ?? []) as { file: string; name: string }[], found = parts.map((p) => sectionOf(id, p.name)?.name);
+    for (const p of parts) { assert.ok(existsSync(join(dir, p.file)), p.file); if (l.kind !== "resin") assert.ok(dressFor(join(dir, p.file))?.looks.length, `${p.file} has no colour`); }
+    if (found.some(Boolean)) assert.ok(found.every(Boolean), `${id}: ${parts.filter((_, i) => !found[i]).map((p) => p.name)} is in no section`);
+  }
+});
+test("a cut through a part gives its outline, with holes the other way round", async () => {
+  const { section } = await import("../ui/inside.ts"), { flatten, fromSolid, geometry } = await import("../src/solid.ts"), g = await geometry(), t = flatten(fromSolid(g.Manifold.cube([20, 10, 5]).subtract(g.Manifold.cube([4, 4, 9]).translate([3, 3, -1])))) as unknown as { triangles?: Float32Array };
+  const at = Float32Array.from((t.triangles ?? t) as Iterable<number>), area = (l: number[]) => { let a = 0; for (let i = 0; i < l.length; i += 2) { const j = (i + 2) % l.length; a += l[i] * l[j + 1] - l[j] * l[i + 1]; } return a / 2; };
+  const loops = section(at, 2.5).map(area).sort((a, b) => a - b); assert.deepEqual(loops.map(Math.round), [-16, 200]); assert.equal(section(at, 7).length, 0);
 });

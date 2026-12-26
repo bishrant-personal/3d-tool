@@ -160,9 +160,9 @@ function resinTabs(p: ResinPrinter): Tab[] {
   return [
     { title: "Screen", kind: "process", groups: [
       { title: "Edges", fields: [num("gamma_correction", "Smooth edges, 0 to 1", undefined, 0, 1), num("absolute_correction", "Outline offset", "mm", -0.3, 0.3, true)] },
-      ...(moves ? [{ title: "Waiting", fields: [num("WaitTimeBeforeCure", "Before light", "s", 0, 10), num("WaitTimeAfterCure", "After light", "s", 0, 5, true), num("WaitTimeAfterLift", "After lift", "s", 0, 5, true), num("BottomWaitTimeBeforeCure", "Before light, bottom layers", "s", 0, 180, true)] }] : []),
-      ...(lifts ? [{ title: "Lift", fields: [num("LiftHeight", "Height", "mm", 3, 15), num("LiftSpeed", "Speed", "mm/min", 20, 600), num("RetractSpeed", "Return speed", "mm/min", 20, 600, true), num("BottomLiftHeight", "Height, bottom layers", "mm", 3, 15, true), num("BottomLiftSpeed", "Speed, bottom layers", "mm/min", 20, 200, true)] }] : []),
-      ...(moves ? [{ title: "Light", fields: [num("LightPWM", "Power, 0 to 255", undefined, 1, 255, true)] }] : []),
+      ...(moves ? [{ title: "Waiting", fields: [num("WaitTimeBeforeCure", "Before light", "s", 0, 10), num("WaitTimeAfterCure", "After light, normal layers", "s", 0, 5, true), num("WaitTimeAfterLift", "After lift", "s", 0, 5, true), num("BottomWaitTimeBeforeCure", "Before light, bottom layers", "s", 0, 180, true)] }] : []),
+      ...(lifts ? [{ title: "Lift", fields: [num("LiftHeight", "Height", "mm", 3, 15), num("LiftSpeed", "Speed", "mm/min", 20, 600), num("RetractSpeed", "Return speed, normal layers", "mm/min", 20, 600, true), num("BottomLiftHeight", "Height, bottom layers", "mm", 3, 15, true), num("BottomLiftSpeed", "Speed, bottom layers", "mm/min", 20, 200, true)] }] : []),
+      ...(moves ? [{ title: "Light", fields: [num("LightPWM", "Power, normal layers, 0 to 255", undefined, 1, 255, true)] }] : []),
     ] },
     { title: "Exposure", kind: "filament", groups: [
       { title: "Exposure", fields: [num("exposure_time", "Each layer", "s", p.minExposure, Math.min(60, p.maxExposure))] },

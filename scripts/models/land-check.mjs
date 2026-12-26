@@ -1,5 +1,5 @@
 // node scripts/models/land-check.mjs: puts the locks of the land blocks together on the computer and measures what touches, what holds and how far the clip bends.
-import { kit, LAND } from "../../src/land.ts";
+import { kit, LAND, SEAT, STUD } from "../../src/land.ts";
 import { geometry } from "../../src/solid.ts";
 const g = await geometry(), k = kit(g), v = (a, b) => +a.intersect(b).volume().toFixed(3), P = k.plate(150), stud = k.standing(), key = k.key();
 const up = (m, z) => m.translate([0, 0, z]), at = [-50, 0, 50].flatMap((x) => [-50, 0, 50].map((y) => [x, y, 0])), studs = g.Manifold.union(at.map((p) => stud.translate(p))), block = up(k.locked(k.ground(150, () => LAND.ground, 10)), LAND.plate);
@@ -17,5 +17,5 @@ console.log("free play, mm:", {
   "stud up out of the plate": until((d) => up(stud, d), (m) => m.intersect(P).volume()), "plates apart": 2 * until((d) => next.translate([d, 0, 0]), (m) => m.intersect(joined).volume()), "plates past each other": 2 * until((d) => next.translate([0, d, 0]), (m) => m.intersect(joined).volume()),
 });
 // The clip as a bent beam, PETG 2000 MPa, PLA 3000 MPa. The leg runs from the foot to the hook.
-const t = 1.5, b = 7, l = LAND.plate + 3.2 + 1 - 2, bend = 8.55 - 8, down = 8.55 - 7.8, force = (E) => E * b * t ** 3 * bend / (4 * l ** 3), pull = (E) => 2 * force(E) * 1.3 / 0.7;
+const t = STUD.leg, b = STUD.thick, l = LAND.plate + 3.2 + 1 - 2, bend = STUD.peak - SEAT.half, down = STUD.peak - STUD.out - 0.25, force = (E) => E * b * t ** 3 * bend / (4 * l ** 3), pull = (E) => 2 * force(E) * 1.3 / 0.7;
 console.log({ "leg mm": l, "bend % at the block": +(150 * t * bend / l ** 2).toFixed(2), "bend % going into the plate": +(150 * t * down / l ** 2).toFixed(2), "pull per stud, N, PETG": +pull(2000).toFixed(0), "PLA": +pull(3000).toFixed(0) });

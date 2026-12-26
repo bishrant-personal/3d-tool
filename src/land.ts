@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { inflateSync } from "node:zlib";
 import type { CrossSection, Manifold, ManifoldToplevel } from "manifold-3d/manifold.js";
 import atlas from "./circuits.json" with { type: "json" };
-import { dataDir } from "./config.ts";
+import { dataDir, replaceFile } from "./config.ts";
 import { flatten, fromSolid, geometry, toStl } from "./solid.ts";
 import { digits } from "./split.ts";
 
@@ -13,16 +13,16 @@ import { digits } from "./split.ts";
 export const LAND = {
   /** distance between locks */ grid: 50, /** what most printers take */ square: 150, /** thickness of the plate */ plate: 8,
   /** the height of the land at every open edge, so that any two blocks meet */ ground: 12, /** the lowest land that still covers the locks */ least: 10,
-  /** room between a lock and its place, each side */ fit: 0.12,
+  /** room between a lock and its place, each side. The ribs, nubs and tapers below take it up, so that nothing rattles */ fit: 0.08,
   /** a square is this much smaller than its place, each side */ gap: 0.15,
 };
 const L = LAND;
 /** Bow-tie key: half its length, half its width at the end and in the middle, the floor under it. */
-const KEY = { half: 11, wide: 7, neck: 3.5, floor: 2, height: 5.7, pry: 13.4 };
-/** Stud: a spring clip that stays in the plate. Its two hooks hold the block from inside. */
-const STUD = { thick: 7, foot: 10, flange: 2, leg: 1.5, out: 7.55, peak: 8.55 };
+export const KEY = { half: 8, wide: 4.8, neck: 2.3, floor: 2, height: 5.7, pry: 10.2, /** how far its ribs stand out: a little more than the room, so they are squeezed */ rib: 0.14 };
+/** Stud: a spring clip that stays in the plate. Its two hooks hold the block from inside, and lean on its slope a few hundredths of a mm, which pulls it down. */
+export const STUD = { thick: 6, foot: 8.1, flange: 2, leg: 1.5, out: 5.85, peak: 6.85 };
 /** The place for a stud under a block, and the two bars on the plate that keep the block from sliding. */
-const SEAT = { half: 8, bars: 3, wall: 3.6, inside: 9.2, high: 8 };
+export const SEAT = { half: 6.2, bars: 3, wall: 3.6, inside: 7.5, high: 8 };
 
 export type Kit = ReturnType<typeof kit>;
 /** The locks, plates and blocks. `fit` is the room each side of a lock: more for a printer that prints fat. */
@@ -32,6 +32,7 @@ export function kit(g: ManifoldToplevel, fit = L.fit) {
   /** A slab whose lower and upper edges are cut off at 45 degrees, for outlines without hollows. */
   const eased = (cs: CrossSection, from: number, to: number, low: number, high: number) => Manifold.hull([slab(cs.offset(-low, "Miter"), from, from + 0.01), slab(cs, from + low, to - high), slab(cs.offset(-high, "Miter"), to - 0.01, to)]);
   const rect = (x: number, y: number) => CrossSection.square([x, y], true);
+  const round = (x: number, y: number, r: number) => rect(x - 2 * r, y - 2 * r).offset(r, "Round", 2, 64);
   const middles = (squares: number) => Array.from({ length: squares }, (_, i) => (i - (squares - 1) / 2) * L.grid);
   const count = (square: number) => { const n = square / L.grid; if (!Number.isInteger(n) || n < 1 || n > 8) throw new Error("A square is 50, 100, 150, 200, 250, 300, 350 or 400 mm"); return n; };
   /** One half of the bow-tie, from the middle towards +x, grown by `more`. */
@@ -39,7 +40,9 @@ export function kit(g: ManifoldToplevel, fit = L.fit) {
 
   /** Holds two plates together. It drops in from above and the blocks keep it there. */
   function key(): Manifold {
-    const half = wing(0).intersect(rect(40, 40).translate([20, 0])), one = Manifold.union([slab(half.offset(-0.4, "Miter").add(rect(1, 2 * KEY.neck - 0.8).translate([0.5, 0])), 0, 0.4), slab(half, 0.4, KEY.height)]);
+    // Two ribs on each slanted side. They start above the lower edge, so the key finds its place first and is then pressed home.
+    const flank = (x: number) => KEY.neck + (KEY.wide - KEY.neck) * x / KEY.half, r = 0.5, dot = CrossSection.circle(r, 24), ribs = Manifold.union([2.6, 5.4].flatMap((x) => [-1, 1].map((s) => { const y = flank(x) + KEY.rib - r; return Manifold.hull([slab(dot.translate([x, s * (y - 0.3)]), 0.9, 1), slab(dot.translate([x, s * y]), 1.9, KEY.height)]); })));
+    const half = wing(0).intersect(rect(40, 40).translate([20, 0])), one = Manifold.union([slab(half.offset(-0.4, "Miter").add(rect(1, 2 * KEY.neck - 0.8).translate([0.5, 0])), 0, 0.4), slab(half, 0.4, KEY.height), ribs]);
     return one.add(one.rotate([0, 0, 180]));
   }
   /** Fills a key place on the outside of the landscape. */
@@ -49,7 +52,9 @@ export function kit(g: ManifoldToplevel, fit = L.fit) {
     const s = STUD, up = L.plate + 3.1, root = s.out - s.leg;
     const leg = new CrossSection([[root, 1], [s.out, 1], [s.out, up], [s.peak, up + s.peak - s.out], [s.peak, up + 1.6], [s.out - 0.9, up + 3.9], [root, up + 3.9]]);
     const side = leg.add(new CrossSection([[root - 1.6, s.flange - 0.01], [root + 0.01, s.flange - 0.01], [root + 0.01, s.flange + 1.6]]));
-    return CrossSection.union([rect(2 * s.foot, s.flange).translate([0, s.flange / 2]), side, side.mirror([1, 0])]).extrude(s.thick);
+    // A point at each end of the foot is squeezed by the plate, so a clip doesn't drop out before a block is on.
+    const nub = new CrossSection([[s.foot - 0.01, 0.5], [s.foot + 0.22 + fit, 1.1], [s.foot - 0.01, 1.7]]);
+    return CrossSection.union([rect(2 * s.foot, s.flange).translate([0, s.flange / 2]), nub, nub.mirror([1, 0]), side, side.mirror([1, 0])]).extrude(s.thick);
   }
   /** The stud as it stands in its plate, with the plate's underside at 0. */
   const standing = () => stud().translate([0, 0, -STUD.thick / 2]).rotate([90, 0, 0]).translate([0, 0, 0.1]);
@@ -57,11 +62,20 @@ export function kit(g: ManifoldToplevel, fit = L.fit) {
   function plate(square = L.square, deep = square): Manifold {
     const xs = middles(count(square)), ys = middles(count(deep)), cut: Manifold[] = [], bars: Manifold[] = [];
     const body = eased(rect(square - 2 * L.gap, deep - 2 * L.gap), 0, L.plate, 0.4, 0.4);
-    const slot = 2 * fit + STUD.thick, place = Manifold.union([slab(rect(2 * (STUD.out + 0.25), slot), -1, 20), slab(rect(2 * STUD.foot + 0.6, slot), -1, STUD.flange + 0.2)]);
-    const y0 = slot / 2, y1 = SEAT.half - 0.03 - fit, bar = eased(rect(2 * y1, y1 - y0).translate([0, (y0 + y1) / 2]), L.plate - 0.5, L.plate + SEAT.bars, 0, 0.6);
+    const slot = 2 * fit + STUD.thick, place = Manifold.union([slab(rect(2 * (STUD.out + 0.25), slot), -1, 20), slab(rect(2 * (STUD.foot + 0.1 + fit), slot), -1, STUD.flange + 0.2)]);
+    // The bars are wider at the foot, so a block goes on easily and sits tight once it is down.
+    const y0 = slot / 2, barAt = (room: number, from: number, to: number) => { const y1 = SEAT.half - room; return slab(round(2 * y1, y1 - y0, 1.3).translate([0, (y0 + y1) / 2]), from, to); }, tight = fit / 2;
+    const bar = Manifold.hull([barAt(tight, L.plate - 0.5, L.plate + 1), barAt(tight + 0.12, L.plate + SEAT.bars - 0.8, L.plate + SEAT.bars - 0.79), barAt(tight + 0.7, L.plate + SEAT.bars - 0.01, L.plate + SEAT.bars)]);
     for (const x of xs) for (const y of ys) { cut.push(place.translate([x, y, 0])); bars.push(bar.translate([x, y, 0]), bar.mirror([0, 1, 0]).translate([x, y, 0])); }
+    // Open between the locks: 20 mm beams stay under every lock, with a softened edge above and below. It saves plastic and lets the plate lie flat.
+    const window = (x: number, y: number, r: number) => { const w = round(x, y, r), edge = (z: number, up: number) => Manifold.hull([slab(w, z, z + 0.01), slab(w.offset(1, "Round", 2, 48), z + up, z + up + 0.01)]); return Manifold.union([slab(w, -1, 20), edge(L.plate - 1, 1.01), edge(0.99, -1.01)]); };
+    const field = window(30, 30, 9), gaps = (all: number[]) => all.slice(1).map((v, i) => (v + all[i]) / 2);
+    for (const x of gaps(xs)) for (const y of gaps(ys)) cut.push(field.translate([x, y, 0]));
+    const side = window(26, 8, 3.9), strip = 10;
+    for (const x of gaps(xs)) for (const s of [-1, 1]) cut.push(side.translate([x, s * (deep / 2 - strip), 0]));
+    for (const y of gaps(ys)) for (const s of [-1, 1]) cut.push(side.rotate([0, 0, 90]).translate([s * (square / 2 - strip), y, 0]));
     // A slot for a screwdriver at the end of each key, to lift it out.
-    const pocket = slab(wing(fit).add(rect(KEY.pry - 8, 5).translate([(KEY.pry + 8) / 2, 0])), KEY.floor, 20).add(eased(wing(fit).hull().offset(0.4, "Miter").intersect(rect(60, 60)), L.plate - 0.4, 20, 0.4, 0));
+    const pocket = slab(wing(fit).add(rect(KEY.pry - 5, 3.6).translate([(KEY.pry + 5) / 2, 0])), KEY.floor, 20).add(eased(wing(fit).hull().offset(0.4, "Miter").intersect(rect(60, 60)), L.plate - 0.4, 20, 0.4, 0));
     for (const x of xs) cut.push(pocket.rotate([0, 0, 90]).translate([x, -deep / 2, 0]), pocket.rotate([0, 0, -90]).translate([x, deep / 2, 0]));
     for (const y of ys) cut.push(pocket.translate([-square / 2, y, 0]), pocket.rotate([0, 0, 180]).translate([square / 2, y, 0]));
     return body.subtract(Manifold.union(cut)).add(Manifold.union(bars));
@@ -135,7 +149,7 @@ export async function heights(r: Region, step: number): Promise<(east: number, n
       let a: Response | undefined;
       for (let k = 0; k < 3 && !a?.ok; k++) a = await fetch(`${TILES}/${zoom}/${x}/${y}.png`, { signal: AbortSignal.timeout(20_000) }).catch(() => undefined);
       if (!a?.ok) throw new Error("The heights could not be fetched. Check the internet connection and try again");
-      b = Buffer.from(await a.arrayBuffer()); writeFileSync(`${file}.${process.pid}`, b); renameSync(`${file}.${process.pid}`, file);
+      b = Buffer.from(await a.arrayBuffer()); replaceFile(file, b);
     }
     const { channels, data } = readPng(b);
     for (let v = 0; v < 256; v++) for (let u = 0; u < 256; u++) { const o = (v * 256 + u) * channels; all[(j * 256 + v) * W + i * 256 + u] = data[o] * 256 + data[o + 1] + data[o + 2] / 256 - 32768; }
@@ -167,6 +181,7 @@ export type Order = {
   /** a circuit by name, or a stretch of land */ circuit?: string; land?: { lat: number; lon: number; /** km from west to east */ km: number };
   /** mm */ square?: number; /** squares from west to east and from south to north */ squares?: [number, number];
   /** how many times steeper than it is; left out, it is chosen */ steeper?: number; /** the outer edges come down to the common height, so other sets join; off, the land is cut off where it ends */ meets?: boolean; fit?: number;
+  /** fir trees beside the track, placed by eye and not from a map */ trees?: boolean;
 };
 export type Block = { /** cut into the underside: 1 is the north-west corner, then as one reads */ number: number; col: number; row: number; land: Manifold; /** pieces of road, printed flat and pressed in */ road?: Manifold; /** the same road as it lies in the land, for pictures */ laid?: Manifold };
 export type LandSet = { title: string; blocks: Block[]; squares: [number, number]; square: number; /** one to so many */ scale: number; steeper: number; highest: number; name?: string };
@@ -200,12 +215,12 @@ export async function makeLand(o: Order, tell: (t: string) => void = () => {}): 
   blur(c ? 40 : 1);
   let low = Infinity, high = -Infinity; for (const z of T) { if (z < low) low = z; if (z > high) high = z; }
   // Flat land is drawn steeper, or nothing of it would be seen; a peak stays near its own shape.
-  const steeper = o.steeper ?? Math.min(c ? 3 : 2.5, Math.max(1, (c ? 26 : 62) * Math.sqrt(S / 150) / Math.max(1, high - low)));
+  const steeper = o.steeper ?? Math.min(c ? 3 : 2.5, Math.max(1, (c ? 30 : 78) * Math.sqrt(S / 150) / Math.max(1, high - low)));
   const read = (x: number, y: number) => { const u = Math.min(nx - 1.001, Math.max(0, (x + W / 2 + pad) / cell)), v = Math.min(ny - 1.001, Math.max(0, (y + D / 2 + pad) / cell)), i = Math.floor(u), j = Math.floor(v), a = j * nx + i, s = u - i, t = v - j; return (T[a] * (1 - s) + T[a + 1] * s) * (1 - t) + (T[a + nx] * (1 - s) + T[a + nx + 1] * s) * t; };
-  const rim = Math.min(c ? 20 : 26, S / 4), base = (x: number, y: number) => { const z = L.ground + (read(x, y) - low) * steeper; return meets ? L.ground + (z - L.ground) * step(0, rim, Math.min(W / 2 - Math.abs(x), D / 2 - Math.abs(y))) : z; };
+  const rim = Math.min(c ? 20 : 17, S / 4), base = (x: number, y: number) => { const z = L.ground + (read(x, y) - low) * steeper; return meets ? L.ground + (z - L.ground) * step(0, rim, Math.min(W / 2 - Math.abs(x), D / 2 - Math.abs(y))) : z; };
   // Circuits stand on contour steps, as on an architect's model: gentle hills would hardly be seen otherwise. Each riser is as wide as one line of plastic.
   const RISE = 1.2, stepped = (x: number, y: number) => { const z = base(x, y), f = z / RISE, i = Math.floor(f), wide = Math.min(1, Math.max(0.02, Math.hypot(base(x + 1, y) - base(x - 1, y), base(x, y + 1) - base(x, y - 1)) / 2 * 0.7 / RISE)); return RISE * (i + step(1 - wide, 1, f - i)); };
-  let height = base, roadAt: CrossSection | undefined, groove: CrossSection | undefined;
+  let height = base, roadAt: CrossSection | undefined, groove: CrossSection | undefined, toRoad = (_x: number, _y: number) => 99;
   if (c) {
     tell("Laying the track");
     // Corners of the map become bends, then the road gets one height across its width.
@@ -222,9 +237,17 @@ export async function makeLand(o: Order, tell: (t: string) => void = () => {}): 
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const i of bins.get(bin(x + a * B, y + b * B)) ?? []) { const d = Math.hypot(fine[i][0] - x, fine[i][1] - y); if (d > 11) continue; near = Math.min(near, d); const w = 1 / (0.3 + d * d) ** 2; sum += w * z[i]; all += w; }
       const z0 = stepped(x, y); return all ? z0 + (sum / all - z0) * (1 - step(3.2, 5.5, near)) : z0;
     };
+    toRoad = (x, y) => { let near = 99; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const i of bins.get(bin(x + a * B, y + b * B)) ?? []) near = Math.min(near, Math.hypot(fine[i][0] - x, fine[i][1] - y)); return near; };
     const pen = (r: number) => { const dots = fine.map(([x, y]) => g.CrossSection.circle(r, 32).translate([x, y])), bits: CrossSection[] = []; for (let i = 0; i < dots.length; i++) bits.push(g.CrossSection.hull([dots[i], dots[(i + 1) % dots.length]])); return g.CrossSection.union(bits).simplify(0.01); };
     roadAt = pen(ROAD.half); groove = pen(ROAD.half + ROAD.room);
   }
+  // Woods: one place in each 6.5 mm, a little off the grid, and only where a slow wave says there is a wood.
+  const chance = (i: number, j: number, k: number) => { const v = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); }, woods: number[][] = [], STEP = 6.5;
+  if (o.trees) for (let i = Math.ceil(-W / 2 / STEP); i * STEP < W / 2; i++) for (let j = Math.ceil(-D / 2 / STEP); j * STEP < D / 2; j++) {
+    const x = (i + (chance(i, j, 1) - 0.5) * 0.7) * STEP, y = (j + (chance(i, j, 2) - 0.5) * 0.7) * STEP, wood = Math.sin(x / 23 + 1) + Math.sin(y / 19 + 2) + Math.sin((x + y) / 31);
+    if (wood > 0.15 + chance(i, j, 3) * 0.5 && toRoad(x, y) > 7 && Math.min(W / 2 - Math.abs(x), D / 2 - Math.abs(y)) > 4) woods.push([x, y, 0.8 + chance(i, j, 4) * 0.5]);
+  }
+  const fir = g.Manifold.union([[1.9, 0.9, -1.2, 2.6], [1.5, 0.45, 1.3, 5.6]].map(([a, b, from, to]) => g.Manifold.cylinder(to - from, a, b, 8).translate([0, 0, from])));
   const blocks: Block[] = [], inside = S - 2 * L.gap;
   for (let row = 0; row < R; row++) for (let col = 0; col < C; col++) {
     tell(`Shaping square ${blocks.length + 1} of ${C * R}`);
@@ -237,7 +260,9 @@ export async function makeLand(o: Order, tell: (t: string) => void = () => {}): 
       road = g.Manifold.union(mine(roadAt).decompose().filter((q) => q.area() > 6).map((q) => q.extrude(ROAD.thick)));
     }
     // A layer is 0.2 mm high: the surface may move by less than half of that to keep the file small.
-    for (const mm of [0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08]) if (land.numTri() > 30_000) land = land.simplify(mm);
+    for (const mm of [0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08]) if (land.numTri() > (c ? 30_000 : 42_000)) land = land.simplify(mm);
+    const mineToo = woods.filter(([x, y]) => Math.max(Math.abs(x - cx), Math.abs(y - cy)) < S / 2 - 3);
+    if (mineToo.length) land = land.add(g.Manifold.union(mineToo.map(([x, y, s]) => fir.scale([s, s, s]).translate([x - cx, y - cy, h(x - cx, y - cy)]))));
     const number = (R - 1 - row) * C + col + 1;
     blocks.push({ number, col, row, land: k.numbered(k.locked(land, S), number), ...(road ? { road, laid } : {}) });
   }

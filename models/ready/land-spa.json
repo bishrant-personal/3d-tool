@@ -82,7 +82,7 @@
     "Join the plates, press the blocks on, then bend each road piece into its groove, starting at an end.",
     "To add more later, lift the blocks at the edge, put the next plate against it, press two keys in and set the blocks back."
   ],
-  "limits": "Scale 1 to 5,083, 300 x 450 mm together, heights true to scale. The hills stand on contour steps of 1.2 mm. The road is about twice as wide as in real life so that it can be printed, and very tight corners are rounder. The outer edges come down to the common height so other sets join. Checked on the computer, not printed. Not made or approved by Formula One or the circuit.",
+  "limits": "Scale 1 to 5,083, 300 x 450 mm together, heights true to scale. The hills stand on contour steps of 1.2 mm. The trees are placed for looks, not from a map. The road is about twice as wide as in real life so that it can be printed, and very tight corners are rounder. The outer edges come down to the common height so other sets join. Checked on the computer, not printed. Not made or approved by Formula One or the circuit.",
   "sources": [
     "Track lines: f1-circuits by Tomislav Bacinger, MIT, https://github.com/bacinger/f1-circuits. Not official, and not approved by Formula One.",
     "Heights: Terrain Tiles by Mapzen on AWS Open Data, https://registry.opendata.aws/terrain-tiles, built from SRTM, GMTED2010 and 3DEP (courtesy of the U.S. Geological Survey), EU-DEM (produced using Copernicus data and information funded by the European Union), ETOPO1 (NOAA) and others, https://github.com/tilezen/joerd/blob/master/docs/attribution.md"

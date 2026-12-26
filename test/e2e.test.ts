@@ -51,6 +51,25 @@ test("slicing, by tool", async (t) => {
     const r = await call(client, "slice_model", { model: join(root, "test/fixtures/overhang.stl"), printer: P1S });
     assert.match(r.text, /Warning: .*enable support/);
   });
+  await t.test("what quietly does nothing is said", async () => {
+    const say = async (args: object, want: RegExp) => { const r = await call(client, "slice_model", { model: join(root, "test/fixtures/overhang.stl"), printer: P1S, ...args }); assert.match(r.text, want); return r; };
+    await say({ overrides: { enable_support: true, support_type: "tree(manual)" } }, /No supports were printed: this support type/);
+    await say({ overrides: { enable_support: true, support_type: "normal(auto)", support_base_pattern: "hollow" } }, /Rectilinear will be used instead/);
+    await say({ printer: "Anycubic Kobra 3 0.4 nozzle", overrides: { activate_chamber_temp_control: true, chamber_temperature: 60 } }, /has no chamber heater, so that setting was left out/);
+    await say({ overrides: { outer_wall_acceleration: 90000 } }, /outer_wall_acceleration is 90000, but this printer's profile stops at/);
+    const { data } = await say({ filaments: [{ preset: "Overture ABS Basic @System" }] }, /ABS Basic/);
+    assert.ok(!readFileSync(data.job.gcode, "utf8").includes(join(root, "test")), "the file names the person's folders");
+    await say({ printer: "Prusa MK4S 0.4 nozzle", process: "0.20mm SOLUBLE FULL @MK4S 0.4" }, /supports with filament 5, and there is 1/);
+    await say({ overrides: { layer_height: 0.6 } }, /thicker than the 0.4 mm nozzle is wide/);
+    await say({ printer: "Prusa XL 0.25 nozzle", process: "0.12mm Structural @Prusa XL 0.25", model: MODEL }, /Prusa XL/);
+  });
+  await t.test("prices are only saved for what exists, once for a filament on every printer", async () => {
+    const name = "Bambu PLA Basic @BBL";
+    assert.ok((await call(client, "set_costs", { electricity: 5 })).error); assert.match((await call(client, "set_costs", { filamentPerKg: { Nothing: 5 } })).text, /no filament or resin called/);
+    await call(client, "set_costs", { filamentPerKg: { [`${name} P1S 0.4 nozzle`]: 40 } });
+    assert.match((await call(client, "set_costs", { filamentPerKg: { [`${name} A1`]: 25 } })).text, /"filamentPerKg":\{"Bambu PLA Basic @BBL A1":25\}/);
+    assert.match((await call(client, "set_costs", { filamentPerKg: { [`${name} P1S 0.4 nozzle`]: null } })).text, /"filamentPerKg":\{\}/);
+  });
   await t.test("a STEP file slices like its STL, and can be turned", async () => {
     const r = await call(client, "slice_model", { model: MODEL.replace(".stl", ".step"), printer: P1S, rotate: [90, 0, 0] });
     assert.ok(!r.error, r.text);
@@ -138,6 +157,24 @@ test("colours, nozzles and mixed plates", async (t) => {
   /** Filament grams, how many changes, and which T commands are in the G-code. */
   const tools = (gcode: string) => [...new Set([...readFileSync(gcode, "utf8").matchAll(/^\s*T(\d+)\b/gm)].map((m) => +m[1]).filter((n) => n < 16))].sort();
   let id = "";
+  await t.test("by height, beside something taller", async () => {
+    const r = await slice({ model: TWO, filaments: two, color_bands: [{ from: 5, filament: 2 }], extra_models: [{ model: MODEL, filament: 1 }] });
+    assert.ok(!r.error, r.text);
+    assert.deepEqual(tools(r.data.job.gcode), [0, 1]);
+    assert.ok(r.data.job.filaments[1].grams > 1, r.text);
+  });
+  await t.test("on Creality's Hi, and lying as asked on a printer with a moving plate", async () => {
+    const hi = await slice({ model: TWO, printer: "Creality Hi 0.4 nozzle", filaments: two, body_filaments: [1, 2] });
+    assert.ok(!hi.error, hi.text);
+    const a1 = await slice({ model: TWO, printer: "Bambu Lab A1 0.4 nozzle", filaments: two, body_filaments: [1, 2] }), at = { X: [Infinity, -Infinity], Y: [Infinity, -Infinity] };
+    let wall = false;
+    for (const l of readFileSync(a1.data.job.gcode, "utf8").split("\n")) { if (l.startsWith("; FEATURE:")) wall = l.includes("Outer wall"); if (wall && /^G1 X.*E\.?\d/.test(l)) for (const k of ["X", "Y"] as const) { const v = Number(new RegExp(`${k}([\\d.]+)`).exec(l)?.[1]); if (v) at[k] = [Math.min(at[k][0], v), Math.max(at[k][1], v)]; } }
+    assert.ok(at.X[1] - at.X[0] > at.Y[1] - at.Y[0], JSON.stringify(at));
+  });
+  await t.test("filament numbers that don't exist, and solids left in the air, are named", async () => {
+    assert.match((await slice({ filaments: two, overrides: { sparse_infill_filament: 9 } })).text, /sparse_infill_filament is filament 9, and there are 2/);
+    assert.match((await slice({ model: TWO, rotate: [0, 90, 0] })).text, /nothing between 20\.0 and 21\.0 mm/);
+  });
   await t.test("by height", async () => {
     const r = await slice({ filaments: two, color_bands: [{ from: 20, filament: 2 }] }), j = r.data.job;
     id = j.id;

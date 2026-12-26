@@ -13,7 +13,7 @@ const SIDES: { name: string; matrix: number[] }[] = [
 export type Side = { name: string; matrix: number[]; /** mm² touching the plate */ contact: number; /** mm² steeper than 45° that would print in the air */ overhang: number; size: number[] };
 
 /** Turns that lay the largest slanted faces flat on the plate. */
-function slanted(bodies: Indexed[]): typeof SIDES {
+function slanted(bodies: Indexed[], share = 0.05, most = 4): typeof SIDES {
   const faces = new Map<string, { n: number[]; area: number }>();
   let all = 0;
   for (const { points: p, triangles: t } of bodies) for (let i = 0; i < t.length; i += 3) {
@@ -25,7 +25,7 @@ function slanted(bodies: Indexed[]): typeof SIDES {
     const key = n.map((x) => Math.round(x / size * 100)).join(), had = faces.get(key);
     if (had) { had.area += size; n.forEach((x, k) => { had.n[k] += x; }); } else faces.set(key, { n, area: size });
   }
-  return [...faces.values()].filter((f) => f.area > 0.05 * all).sort((a, b) => b.area - a.area).slice(0, 4).map(({ n }) => {
+  return [...faces.values()].filter((f) => f.area > share * all).sort((a, b) => b.area - a.area).slice(0, most).map(({ n }) => {
     // The face looks down, and the part's own axis nearest to level runs along the plate.
     const long = Math.hypot(...n), z = n.map((x) => -x / long), k = z.map(Math.abs).indexOf(Math.min(...z.map(Math.abs))), flat = z.map((x, i) => (i === k ? 1 : 0) - z[k] * x), l = Math.hypot(...flat), x = flat.map((c) => c / l);
     return { name: "on its slanted face", matrix: [...x, z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0], ...z] };
@@ -50,9 +50,10 @@ export function hanging(m: Indexed, side: Side, holes: Box[]): { at: number[]; a
 }
 
 /** Prefers little overhang, then a broad base, then a low part. `fits` can rule sides out, and overhang in `holes` doesn't count. */
-export function bestSide(bodies: Indexed[], fits: (size: number[]) => boolean = () => true, holes: Box[] = []): Side {
+export function bestSide(bodies: Indexed[], fits: (size: number[]) => boolean = () => true, holes: Box[] = []): Side { const { score: _, ...best } = ranked(bodies, fits, holes, slanted(bodies))[0]; return best; }
+function ranked(bodies: Indexed[], fits: (size: number[]) => boolean, holes: Box[], more: typeof SIDES): (Side & { score: number })[] {
   const skips = bodies.map((b) => holes.length ? within(b, holes) : undefined);
-  const all = [...SIDES, ...slanted(bodies)].map(({ name, matrix: m }): Side & { score: number } => {
+  const all = [...SIDES, ...more].map(({ name, matrix: m }): Side & { score: number } => {
     const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
     const at = (p: Float32Array, v: number, r: number) => m[r * 3] * p[v * 3] + m[r * 3 + 1] * p[v * 3 + 1] + m[r * 3 + 2] * p[v * 3 + 2];
     for (const { points } of bodies) for (let v = 0; v < points.length / 3; v++) for (let k = 0; k < 3; k++) { const c = at(points, v, k); if (c < min[k]) min[k] = c; if (c > max[k]) max[k] = c; }
@@ -72,6 +73,22 @@ export function bestSide(bodies: Indexed[], fits: (size: number[]) => boolean = 
     return { name, matrix: m, contact, overhang, size, score: 1.5 * overhang - 0.5 * contact + unsteady + 0.15 * size[2] * Math.sqrt(size[0] * size[1]) };
   }).filter((s) => fits(s.size)).sort((a, b) => a.score - b.score);
   if (!all.length) throw new Error("This doesn't fit the printer on any side");
-  const { score, ...best } = all[0];
-  return best;
+  return all;
+}
+
+/** Degrees about X, then Y, then Z that turn the same way as a matrix by rows. */
+export function anglesOf(m: number[]): number[] {
+  const y = Math.asin(Math.max(-1, Math.min(1, -m[6]))), [x, z] = Math.abs(m[6]) > 0.99999 ? [Math.atan2(-m[5], m[4]), 0] : [Math.atan2(m[7], m[8]), Math.atan2(m[3], m[0])];
+  return [x, y, z].map((a) => Math.round(a * 180 / Math.PI * 100) / 100 + 0);
+}
+/** How to turn a part that lies badly in its file so that it prints well, or nothing if it is fine as it is.
+ *  Like Tweaker-3, it looks for a side with a broad base and little hanging in the air. It also tries narrow flat rims, such as those of a lid. */
+export function lieWell(bodies: Indexed[]): number[] | undefined {
+  const floor = (s: Side) => s.size[0] * s.size[1], barely = (s: Side) => s.contact < 0.02 * floor(s);
+  // A side that hardly touches the plate falls over, however little of it hangs.
+  const all = ranked(bodies, () => true, [], slanted(bodies, 0.002, 32)).map((s) => ({ ...s, score: s.score + (barely(s) ? 3 * floor(s) : 0) })).sort((a, b) => a.score - b.score), now = all.find((s) => s.matrix === SIDES[0].matrix)!, best = all[0];
+  // Who made the file mostly knew which way up it goes. Only one that stands on next to nothing, or hangs over far more than it has to, is turned.
+  const shaky = barely(now) && best.contact > 3 * now.contact + 5, hangs = now.overhang > 2 * best.overhang && now.overhang - best.overhang > 0.3 * floor(now);
+  if (best === now || !(shaky || hangs) || barely(best) || now.score - best.score < 100) return;
+  return anglesOf(best.matrix);
 }

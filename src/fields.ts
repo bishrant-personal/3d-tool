@@ -18,6 +18,7 @@ export function misfit(f: Field, value: string): string | undefined {
   const s = value.trim(), m = /^(-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?)\s*(%?)$/i.exec(s), n = m ? Number(m[1]) : NaN, part = f.type === "text" && m?.[2] === "%";
   const unit = f.unit?.replace(/ or %$/, ""), max = part ? f.most ?? f.max : f.max, u = part ? " %" : unit ? ` ${unit}` : "", { min } = f;
   if (!m) return f.type !== "text" || f.unit === "%" ? "a number" : "a number or a percentage";
+  if (!Number.isFinite(n) || m[2] && f.type === "number" && !f.unit?.includes("%")) return "a number";
   if (f.whole && n % 1) return "a whole number";
   if (min !== undefined && n < min || max !== undefined && n > max) return min === undefined ? `${max}${u} or less` : max === undefined ? `${min}${u} or more` : `from ${min} to ${max}${u}`;
 }

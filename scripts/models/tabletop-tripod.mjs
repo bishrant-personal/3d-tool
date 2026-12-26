@@ -38,7 +38,7 @@ export function cap() {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const l = leg(), h = hub(), c = cap(), legs = [0, 1, 2].map((i) => place(l, i)), bolt = cyl(3.175, BOLT).add(hex(N.af, HEAD).translate([0, 0, -HEAD])).translate([0, 0, headAt]), nut = hex(N.af, N.t).subtract(cyl(3.18, 20).translate([0, 0, -1])).translate([0, 0, TOP - N.t - 0.25]);
   save("tabletop-tripod-leg", l.simplify(0.01)); save("tabletop-tripod-hub", h.rotate([180, 0, 0]).simplify(0.01)); save("tabletop-tripod-cap", c.rotate([180, 0, 0]).simplify(0.01));
-  save("../whole/tabletop-tripod", Manifold.union([...legs, h, c, bolt, nut]).simplify(0.02));
+  save("../whole/tabletop-tripod", Manifold.union([...legs, h, c]).simplify(0.02));
   const all = Manifold.union([h, c, ...legs]), g = 9.81;
   console.log({ legHub: hits(legs[0], h), legCap: hits(legs[0], c), hubCap: hits(h, c), legLeg: hits(legs[0], legs[1]), bolt: hits(all, bolt), nut: hits(all, nut), cap_mm: capTop - headAt, underCap: headAt - HEAD, standsOut: headAt + BOLT - TOP, own: centre(all),
     tipRadius_mm: (FOOT - 5) / 2, legStress_MPa: 1.5 * g * 60 / (T * 16 ** 2 / 6), lugForce_N: 1.5 * g * 95 / 16 });

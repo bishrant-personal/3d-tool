@@ -42,7 +42,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   save("card-battery-case-base", b.simplify(0.01)); save("card-battery-case-lid", lidForPrint(l).simplify(0.01));
   const put = (cs, h, x, y, z) => up(at(cs, x, y), z, z + h);
   const things = [put(box2(38.4, 56.8, 3), 21, x0 + BAT[0] / 2, y0 + BAT[1] / 2, FLOOR), put(box2(38.7, 51.7, 3), 22.7, -x0 - BAT[0] / 2, y0 + BAT[1] / 2 - 2.9, FLOOR), ...sdY.map((y, i) => (i < 4 ? put(box2(32, 2.1), 24, sdX, y, FLOOR) : put(box2(28, 2.8), 20, sdX, y, FLOOR))), put(box2(38.5, 29.8, 1), 3.8, cfX, cardY, cfFloor), put(box2(38.5, 29.8, 1), 3.8, cfX, cardY, cfFloor + 3.85)];
-  save("../whole/card-battery-case", Manifold.union([b, ...things, closed.translate([W + 14, 0, -SEAM])]).simplify(0.02));
+  save("../whole/card-battery-case", Manifold.union([b, closed.translate([W + 14, 0, -SEAM])]).simplify(0.02));
   console.log({ outside: [W, L, H], baseLid: hits(b, closed), things: things.map((t) => [hits(b, t), hits(closed, t)].join("/")), click_mm: 0.9 - 0.55, wallAtSD: pitch - SD[1] });
 }
 /** The lid is mirrored when it is turned over, so the file holds the mirror image. */

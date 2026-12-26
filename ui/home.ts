@@ -1,16 +1,18 @@
 // The home page: every model the person has, with a preview that turns when they point at it.
 import * as THREE from "three";
 import type { Asset, Guide } from "../src/library.ts";
+import { cutAt, heightsIn, paintWhole, tones } from "../src/palette.ts";
 import { calm } from "./calm.ts";
 import { icon, type IconName } from "./icons.ts";
 
-export type Shape = { chunks: Uint16Array[]; size: number[] };
-type Card = { asset: Asset; canvas: HTMLCanvasElement; name: HTMLElement; about: HTMLElement; /** the part of `about` that changes with each slice */ last: HTMLElement; el: HTMLElement; mesh?: THREE.Mesh; shape?: Shape; failed?: boolean; /** the folder that shows this picture too */ also?: Folder };
+export type Shape = { chunks: Uint16Array[]; size: number[]; /** triangles in each solid */ counts: number[] };
+type Card = { asset: Asset; canvas: HTMLCanvasElement; name: HTMLElement; about: HTMLElement; /** the part of `about` that changes with each slice */ last: HTMLElement; el: HTMLElement; mesh?: THREE.Mesh; shape?: Shape; /** the colours it was last drawn in */ worn?: string; failed?: boolean; /** the folder that shows this picture too */ also?: Folder };
 /** Parts that belong together, shown as one card until it is opened. */
 type Folder = { id: string; el: HTMLElement; canvas: HTMLCanvasElement; name: HTMLElement; about: HTMLElement; parts: Asset[]; /** the finished thing */ whole?: Card };
 const W = 440, H = 330, START = -0.55;
 
-export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; rename: (path: string, name: string) => Promise<Asset[]>; remove: (path: string | string[], undo: boolean) => Promise<Asset[]>; place: (paths: string[], category: string, folder: string) => Promise<Asset[]>; shape: (path: string) => Promise<Shape>; unpack: (chunks: Uint16Array[], size: number[]) => THREE.BufferGeometry; open: (path: string, a: Asset) => void; /** puts several parts on one plate */ together: (parts: Asset[]) => void; choice: (names: ({ group: string; values: [string, string][] } | [string, string])[], now: string, run: (v: string) => void, label: string) => HTMLElement; /** copies a file in and says where it went */ add: (file: File, progress: (t: string) => void) => Promise<string>; choose: () => void; about: (a: Asset) => string; color: () => string }) {
+export type Section = { name: string; parts: Asset[] };
+export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; rename: (path: string, name: string) => Promise<Asset[]>; remove: (path: string | string[], undo: boolean) => Promise<Asset[]>; place: (paths: string[], category: string, folder: string) => Promise<Asset[]>; shape: (path: string) => Promise<Shape>; unpack: (chunks: Uint16Array[], size: number[]) => THREE.BufferGeometry; open: (path: string, a: Asset) => void; /** prints a whole object: its parts, on as many plates as they need */ together: (parts: Asset[], name: string, /** given to print one section after the other */ sections?: Section[]) => void; choice: (names: ({ group: string; values: [string, string][] } | [string, string])[], now: string, run: (v: string) => void, label: string) => HTMLElement; /** copies a file in and says where it went */ add: (file: File, progress: (t: string) => void) => Promise<string>; choose: () => void; about: (a: Asset) => string; /** for a model without a colour of its own */ color: () => string }) {
   const grid = host.querySelector<HTMLElement>(".cards")!, cards = new Map<string, Card>();
   const folders = new Map<string, Folder>(), title = host.querySelector<HTMLElement>(".top h1")!, tabs = host.querySelector<HTMLElement>(".kinds")!, leaflet = host.querySelector<HTMLElement>(".leaflet")!;
   let renderer: THREE.WebGLRenderer | undefined, turning = 0, visit = 0, all: Asset[] = [], kind = "", inside = "", part: "print" | "buy" | "build" = "print";
@@ -22,6 +24,20 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
   sun.position.set(-0.7, -1, 1.5); camera.up.set(0, 0, 1); camera.position.set(0, -4.4, 1.9); camera.lookAt(0, 0, 0);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x7b8a92, 1.7), sun);
 
+  /** The colours something has now: a finished picture takes them from its parts. */
+  const coloursOf = (a: Asset): string[] => (a.dress?.looks ?? []).map((l) => l.color);
+  const partsIn = (c: Card) => all.filter((a) => a.set?.whole === c.asset.path), stem = (path: string) => path.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, "");
+  const worn = (c: Card) => { const own = c.asset.name === undefined ? partsIn(c) : all.filter((a) => a.path === c.asset.path); return JSON.stringify(own.map((a) => [a.path, coloursOf(a), a.size])); };
+  function tint(c: Card, g: THREE.BufferGeometry) {
+    const { counts } = c.shape!, whole = c.asset.name === undefined, at = g.getAttribute("position").array as Float32Array, one = all.find((a) => a.path === c.asset.path);
+    // A case is shown in the size that was chosen, or the first.
+    const parts = whole ? mine(partsIn(c)) : [], of = (file: string) => { const a = parts.find((p) => stem(p.path) === file) ?? parts.find((p) => stem(p.path).startsWith(file.replace(/[^-]+$/, "")) && stem(p.path).endsWith(file.replace(/^.*(?=-)/, ""))) ?? parts.find((p) => stem(p.path).startsWith(`${file}-`)); return a && coloursOf(a); };
+    const dress = one?.dress, cut = cutAt(at, counts, whole ? heightsIn(c.asset.path) : dress?.from ?? []), painted = whole ? paintWhole(c.asset.path, cut.at, cut.counts, of) : undefined;
+    if (cut.at.length !== at.length) { g.setAttribute("position", new THREE.BufferAttribute(cut.at, 3)); g.computeVertexNormals(); }
+    const colors = painted?.colors ?? (whole ? coloursOf(partsIn(c)[0] ?? {} as Asset) : coloursOf(one!)), by = painted?.of ?? tones(whole ? undefined : dress, cut.at, cut.counts), palette = (colors.length ? colors : [""]).map((x) => new THREE.Color(x || o.color())), out = new Float32Array(cut.at.length);
+    for (let i = 0; i < by.length; i++) for (let v = 0; v < 3; v++) (palette[by[i]] ?? palette[0]).toArray(out, i * 9 + v * 3);
+    return g.setAttribute("color", new THREE.BufferAttribute(out, 3));
+  }
   /** Only the card being drawn has its triangles laid out. The others keep the compact form they arrived in. */
   let held: Card | undefined;
   const none = new THREE.BufferGeometry();
@@ -29,7 +45,7 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
   const hold = (c: Card) => {
     if (held === c) return;
     if (held) drop(held);
-    const { chunks, size } = c.shape!, g = o.unpack(chunks, size), k = 2 / Math.hypot(...size);
+    const { chunks, size } = c.shape!, g = tint(c, o.unpack(chunks, size)), k = 2 / Math.hypot(...size);
     c.mesh!.geometry = g.translate(-size[0] / 2, -size[1] / 2, -size[2] / 2).scale(k, k, k);
     held = c;
   };
@@ -37,9 +53,10 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
   const draw = (c: Card, angle: number) => {
     renderer ??= new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(W, H, false);
+    const now = worn(c) + o.color();
+    if (c.worn !== now) { drop(c); c.worn = now; }
     hold(c);
     const m = c.mesh!;
-    (m.material as THREE.MeshStandardMaterial).color.set(o.color());
     m.rotation.z = angle;
     scene.add(m); renderer.render(scene, camera); scene.remove(m);
     const at = c.canvas.getContext("2d")!;
@@ -65,7 +82,7 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
     loading.add(c);
     try {
       const { size } = c.shape = await o.shape(c.asset.path);
-      c.mesh = new THREE.Mesh(none, new THREE.MeshStandardMaterial({ roughness: 0.65, side: THREE.DoubleSide }));
+      c.mesh = new THREE.Mesh(none, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, side: THREE.DoubleSide }));
       draw(c, START);
       c.about.prepend(`${size.map((n) => n.toFixed(0)).join(" × ")} mm`, document.createElement("br"));
     } catch { c.failed = true; c.about.prepend("This file can't be previewed", document.createElement("br")); }
@@ -222,7 +239,7 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
     const [best, why] = (parts[0].tips?.material ?? "").split(/(?:, |\. )(.*)/s);
     if (best) { fact("Best in", best); if (why) { const more = document.createElement("span"); more.className = "quiet"; more.textContent = why.charAt(0).toUpperCase() + why.slice(1); facts.lastElementChild!.classList.add("long"); facts.lastElementChild!.append(more); } }
     if (parts.length > 1) fact("Sliced", `${done.length} of ${parts.length}`);
-    words.className = "words"; words.append(...(page.about ? [about] : []), ...fitting(), ...plates(parts), facts);
+    words.className = "words"; words.append(...(page.about ? [about] : []), ...fitting(), ...plates(parts, title.textContent!), facts);
     if (page.whole && !wholes.get(page.whole)?.failed) hero.append(wholeOf(page.whole).el);
     else if (folder) { const box = document.createElement("div"), c = Object.assign(document.createElement("canvas"), { width: W, height: H }); box.className = "whole parts waiting"; c.setAttribute("aria-hidden", "true"); box.append(c); hero.append(box); collage(folder); }
     hero.append(words);
@@ -236,22 +253,34 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
     l.append(t, o.choice(buds ? makers.map((group) => ({ group, values: names.filter((n) => n.startsWith(`${group} `)).map((n): [string, string] => [n, n.slice(group.length + 1)]) })) : names.map((n): [string, string] => [n, n]), sized(parts), (v) => { chosen.set(keyOf(one), v); try { localStorage.setItem(keyOf(one), v); } catch { /* no storage here: it lasts as long as the page */ } void fill(all); leaflet.querySelector("select")?.focus(); }, one.sizes!));
     return [l];
   }
-  /** Parts that can share a plate: all but a test ring and what needs another colour. */
-  function plates(parts: Asset[]): HTMLElement[] {
-    const groups = new Map<string, Asset[]>();
-    for (const p of parts) {
-      if (/^test ring/i.test(p.name)) continue;
-      const special = p.size || / or in /.test(p.name) ? "" : /\((?:print in )?([a-z]+(?: [a-z]+)?)(?: or [a-z ]+)?\)$/i.exec(p.name)?.[1] ?? "";
-      groups.set(special, [...groups.get(special) ?? [], p]);
-    }
-    return [...groups].flatMap(([special, g], i) => {
-      const n = g.reduce((s, p) => s + (p.copies ?? 1), 0);
-      if (g.length < 2) return [];
-      const box = document.createElement("div"), b = document.createElement("button"), what = document.createElement("span"), names = g.map((p) => `${(p.copies ?? 1) > 1 ? `${p.copies} × ` : ""}${p.name.replace(/ \(.*\)$/s, "")}`);
-      box.className = "together"; b.className = i ? "wide" : "main wide"; b.append(icon("grid"), `Print ${n} ${special ? `${special} ` : ""}parts together`); b.onclick = () => o.together(g);
-      what.className = "quiet"; what.textContent = `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`; box.append(b, what);
-      return [box];
+  /** The pieces an object is made of, if its parts fall into more than one. */
+  const sectionsOf = (parts: Asset[]): Section[] => {
+    const by = new Map<string, Section & { nth: number }>();
+    for (const p of parts) { const s = p.section; if (!s) return []; by.set(s.name, { name: s.name, nth: s.nth, parts: [...by.get(s.name)?.parts ?? [], p] }); }
+    return by.size > 1 ? [...by.values()].sort((a, b) => a.nth - b.nth) : [];
+  };
+  const countOf = (parts: Asset[]) => parts.reduce((s, p) => s + (p.copies ?? 1), 0), plain = (name: string) => name.replace(/ \(.*\)$/s, "");
+  /** The parts under the section they belong to, each with a button of its own. */
+  function sectioned(sections: Section[]): HTMLElement[] {
+    return sections.map((s, i) => {
+      const box = document.createElement("section"), head = document.createElement("header"), words = document.createElement("div"), h = document.createElement("h2"), about = document.createElement("span"), b = document.createElement("button"), n = countOf(s.parts), list = document.createElement("div");
+      box.className = "part-of"; box.dataset.n = String(s.parts.length); h.id = `section-${i}`; h.textContent = s.name; box.setAttribute("aria-labelledby", h.id); about.className = "quiet"; about.textContent = `${n} ${n === 1 ? "part" : "parts"}`; words.append(h, about);
+      b.append(icon("layers"), "Print section"); b.setAttribute("aria-label", `Print section ${s.name}`); b.onclick = () => o.together(s.parts, `${title.textContent}, ${s.name}`);
+      list.className = "cards"; list.append(...shelf(s.parts)); head.append(words, b); box.append(head, list); return box;
     });
+  }
+  /** A section is as wide as its cards, so that small ones stand side by side. */
+  const widths = () => { const cols = getComputedStyle(grid).gridTemplateColumns.split(" ").length; for (const b of grid.querySelectorAll<HTMLElement>(".part-of")) { const n = Math.min(+b.dataset.n!, cols), wide = n; b.style.gridColumn = `span ${wide}`; b.style.setProperty("--n", String(wide)); } };
+  new ResizeObserver(widths).observe(grid);
+  /** One button for the whole object, whatever colours its parts are. A test ring is printed first, and extras only if wanted, so those stay out. */
+  function plates(parts: Asset[], name: string): HTMLElement[] {
+    const all = parts.filter((p) => !/^(test|fit) ring|, if you like$/i.test(p.name)), n = countOf(all), sections = sectionsOf(parts);
+    if (n < 2) return [];
+    const box = document.createElement("div"), make = (label: string, i: IconName, main: boolean, about: string, run: () => void) => { const b = document.createElement("button"), what = document.createElement("span"); b.className = main ? "main wide" : "wide"; b.append(icon(i), label); b.onclick = run; what.className = "quiet"; what.textContent = about; box.append(b, what); };
+    const names = all.map((p) => `${(p.copies ?? 1) > 1 ? `${p.copies} × ` : ""}${plain(p.name).split(", ")[0]}`), said = (l: string[]) => l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l.at(-1)}` : l[0], left = parts.filter((p) => !all.includes(p));
+    box.className = "together"; make("Print all together", "grid", true, `${n === 2 ? "Both parts" : `All ${n} parts`}${names.length > 6 ? "" : `: ${said(names)}`}. ${left.length ? `Without ${said(left.map((p) => plain(p.name).split(",")[0].toLowerCase()))}.` : "They fill as many plates as they need."}`, () => o.together(all, name));
+    if (sections.length) make("Print section by section", "layers", false, sections.length > 4 ? `${sections.length} sections, ${sections[0].name} to ${sections.at(-1)!.name}, one after the other.` : `${said(sections.map((s, i) => i ? s.name.charAt(0).toLowerCase() + s.name.slice(1) : s.name))}, one after the other.`, () => o.together(sections.flatMap((s) => s.parts), name, sections));
+    return [box];
   }
   /** Things to tick off. What is ticked is remembered. */
   function checklist(done: string, items: { text: string; n?: string; head: string; more: string }[], numbered = false, all = items) {
@@ -280,7 +309,7 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
     return [checklist("Things you have", items)];
   }
   const sizesIn = (parts: Asset[]) => [...new Set(parts.flatMap((a) => a.size ?? []))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  const sized = (parts: Asset[]) => { const names = sizesIn(parts), was = choiceOf(keyOf(parts.find((p) => p.size)!)); return names.includes(was) ? was : names.includes("Apple AirPods Pro 3") ? "Apple AirPods Pro 3" : names[0]; };
+  const sized = (parts: Asset[]) => { const names = sizesIn(parts), was = choiceOf(keyOf(parts.find((p) => p.size)!)); return names.includes(was) ? was : names.includes("Apple AirPods Pro 3") ? "Apple AirPods Pro 3" : [...parts].filter((p) => p.size).sort((a, b) => (a.nth ?? 0) - (b.nth ?? 0))[0]?.size ?? names[0]; };
   /** The parts to show in a folder: of those that come in sizes, only the chosen one. */
   const mine = (all: Asset[]) => { const parts = [...all].sort((a, b) => (a.nth ?? 0) - (b.nth ?? 0)); if (sizesIn(parts).length < 2) return parts; const now = sized(parts); return parts.filter((a) => !a.size || a.size === now).sort((a, b) => Number(/^Test ring/.test(b.name)) - Number(/^Test ring/.test(a.name))); };
   /** One card for each model or folder, in the order they come. */
@@ -292,7 +321,8 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
       const wanted = new Set(assets.map((a) => a.path));
       for (const [path, c] of cards) if (!wanted.has(path) || assets.find((a) => a.path === path)!.added !== c.asset.added) { drop(c); (c.mesh?.material as THREE.Material | undefined)?.dispose(); cards.delete(path); }
       for (const a of assets) if (!cards.has(a.path)) cards.set(a.path, make(a));
-      for (const a of assets) { const c = cards.get(a.path)!; c.asset = a; if (!c.name.isConnected || c.name.textContent !== a.name) c.name.textContent = a.name; word(c); }
+      for (const a of assets) { const c = cards.get(a.path)!; c.asset = a; if (c.mesh && c.worn !== worn(c) + o.color()) draw(c, START); if (!c.name.isConnected || c.name.textContent !== a.name) c.name.textContent = a.name; word(c); }
+      for (const c of wholes.values()) if (c.mesh && c.worn !== worn(c) + o.color()) draw(c, START);
       const sets = new Map<string, Asset[]>();
       for (const a of assets) if (a.set) sets.set(a.set.id, [...sets.get(a.set.id) ?? [], a]);
       for (const id of folders.keys()) if (!sets.has(id)) folders.delete(id);
@@ -311,7 +341,8 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
       if (kind && !kinds.includes(kind)) kind = "";
       top(kinds, inside ? mine(sets.get(inside)!) : assets);
       const heading = (k: string) => { const h = document.createElement("h2"); h.textContent = k; return h; };
-      grid.replaceChildren(...(inside ? shelf(mine(sets.get(inside)!)) : kind ? shelf(assets.filter((a) => a.category === kind)) : kinds.length < 2 ? shelf(assets) : kinds.flatMap((k) => [heading(k), ...shelf(assets.filter((a) => a.category === k))])), ...(inside ? [] : [slot]));
+      const own = inside ? mine(sets.get(inside)!) : [], sections = sectionsOf(own);
+      grid.replaceChildren(...(sections.length ? sectioned(sections) : inside ? shelf(own) : kind ? shelf(assets.filter((a) => a.category === kind)) : kinds.length < 2 ? shelf(assets) : kinds.flatMap((k) => [heading(k), ...shelf(assets.filter((a) => a.category === k))])), ...(inside ? [] : [slot])); widths();
       // One at a time, newest first, and only while the page is on screen.
       const near = (a: Asset) => inside ? a.set?.id === inside && mine(sets.get(inside)!).includes(a) : !kind || a.category === kind;
       const still = () => now === visit, first = [...assets.filter(near), ...assets.filter((a) => !near(a))], seen = new Set<string>();

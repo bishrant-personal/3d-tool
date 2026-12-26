@@ -3,6 +3,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { footprint } from "../src/plate.ts";
 import { calm } from "./calm.ts";
+import { Inside, type InsideLook } from "./inside.ts";
 import { Saw } from "./saw.ts";
 
 /** The colours slicers use for each feature, so the preview reads the same. Order matches FEATURES in src/gcode.ts. */
@@ -218,6 +219,7 @@ export class View3D {
     for (const t of this.things) this.put(t);
     this.held = undefined;
     this.hold(was?.item, was?.spot);
+    this.opened();
     this.spread();
   }
   /** Stands an object on the plate, at its place. */
@@ -256,6 +258,8 @@ export class View3D {
     this.held = this.things.find((t) => t.item === item && t.spot === spot);
     this.handles();
   }
+  /** The height of the tallest object on the plate, in mm. */
+  tall() { return Math.max(0, ...this.things.map((t) => t.size[2])); }
   use(tool: Tool) { this.tool = tool; this.handles(); }
   private handles() {
     const t = this.held, on = !!t && !!this.model?.visible && !this.cut.on.value, turning = on && this.tool !== "scale";
@@ -363,7 +367,8 @@ export class View3D {
         if (lean < 1.5 && vUp > .3 && normalize(cross(dFdx(vAt), dFdy(vAt))).z * (gl_FrontFacing ? 1. : -1.) < -lean) outgoingLight = mix(outgoingLight, vec3(.78, .1, .07), .72);
         if (cutOn > 0.) {
           if (vUp > cutZ) discard;
-          outgoingLight = gl_FrontFacing ? mix(outgoingLight * (.86 + .14 * step(.18, fract(vUp / cutStep))), cutGlow * 1.25, step(cutZ - cutStep, vUp)) : cutGlow * .8;
+          if (cutOn < 1.5) outgoingLight = gl_FrontFacing ? mix(outgoingLight * (.86 + .14 * step(.18, fract(vUp / cutStep))), cutGlow * 1.25, step(cutZ - cutStep, vUp)) : cutGlow * .8;
+          else if (!gl_FrontFacing) outgoingLight = cutGlow * .5;
         }
         #include <opaque_fragment>`);
     };
@@ -374,7 +379,8 @@ export class View3D {
     cancelAnimationFrame(this.cutting);
     this.cut.on.value = 0;
     this.handles();
-    if (!on || calm() || !this.model?.visible || this.bounds.isEmpty()) return this.draw();
+    if (this.open) this.open.mesh.visible = false;
+    if (!on || calm() || !this.model?.visible || this.bounds.isEmpty()) return this.opened();
     const tall = this.bounds.max.z, layer = this.cut.step.value = tall / 90, began = performance.now();
     this.cut.on.value = 1; this.handles(); this.cut.glow.value.set(color);
     let last = -1;
@@ -387,7 +393,23 @@ export class View3D {
   }
 
   private saw?: Saw;
-  private shown: "model" | "pieces" | "paths" = "model";
+  private shown: "model" | "inside" | "pieces" | "paths" = "model";
+  /** Whether the model itself is on show, whole or cut open. */
+  private get solid() { return this.shown === "model" || this.shown === "inside"; }
+  private open?: Inside;
+  private look1?: { z: number; look: InsideLook };
+  /** Cuts everything on the plate open at a height, and shows what the settings put inside. */
+  inside(z: number, look: InsideLook) { this.look1 = { z, look }; this.opened(); }
+  private opened() {
+    const on = this.shown === "inside" && !!this.look1 && !this.saw && !this.guest && this.things.length > 0;
+    if (!on) { if (this.open) this.open.mesh.visible = false; if (this.cut.on.value === 2) { this.cut.on.value = 0; this.handles(); } return this.draw(); }
+    this.open ??= new Inside({ outer: FEATURE_COLORS[0], inner: FEATURE_COLORS[1], fill: FEATURE_COLORS[3], solid: FEATURE_COLORS[4] });
+    this.scene.add(this.open.mesh);
+    const all = this.things.map((t) => { const x = this.triangles(t.item, t.spot)!; for (let i = 0; i < x.points.length; i += 3) { x.points[i] += x.at.x; x.points[i + 1] += x.at.y; } return x.points; }), at = new Float32Array(all.reduce((n, l) => n + l.length, 0));
+    let o = 0; for (const l of all) { at.set(l, o); o += l.length; }
+    this.cut.z.value = this.look1!.z; this.cut.on.value = 2; this.cut.glow.value.set(FEATURE_COLORS[1]);
+    this.open.cut(at, this.look1!.z, this.look1!.look); this.handles();
+  }
   /** Shows one copy of the first model being cut, at places in mm from its lowest corner. Without places it is whole again. */
   sawing(places?: number[][], spot = 0, color = "#52bec5") {
     cancelAnimationFrame(this.cutting);
@@ -399,8 +421,8 @@ export class View3D {
       this.saw = new Saw(shapes, box, places.map((all, k) => all.map((v) => low[k] + v)), look, color);
       this.scene.add(this.saw.group);
     }
-    if (this.model) this.model.visible = this.shown === "model" && !this.saw;
-    if (this.saw) { this.saw.group.visible = this.shown === "model"; this.saw.step(0, calm()); }
+    if (this.model) this.model.visible = this.solid && !this.saw;
+    if (this.saw) { this.saw.group.visible = this.solid; this.saw.step(0, calm()); }
     this.handles();
     if (!this.saw || calm()) return;
     let last = performance.now();
@@ -424,7 +446,7 @@ export class View3D {
   visit(guest?: THREE.Object3D, box?: THREE.Box3) {
     const came = !!guest && guest !== this.guest, left = !guest && !!this.guest;
     if (guest !== this.guest) { this.guest?.removeFromParent(); this.guest = guest; if (guest) this.scene.add(guest); }
-    if (this.model) this.model.visible = this.shown === "model" && !this.saw && !guest;
+    if (this.model) this.model.visible = this.solid && !this.saw && !guest;
     this.handles();
     if (!guest) { if (left && this.model?.visible) { this.spread(); if (!this.bounds.isEmpty()) this.fly(this.bounds, this.camera.position.clone().sub(this.controls.target).normalize()); } return this.draw(); }
     if (this.paths) this.paths.visible = false;
@@ -529,14 +551,14 @@ export class View3D {
   /** Shows layers 1 to n. */
   showLayers(n: number) { if (this.paths) { this.paths.geometry.instanceCount = this.ends[n - 1] ?? 0; this.draw(); } }
   showFeature(i: number, on: boolean) { if (this.paths) { this.paths.material.uniforms.shown.value[i] = on ? 1 : 0; this.draw(); } }
-  mode(m: "model" | "pieces" | "paths") {
+  mode(m: "model" | "inside" | "pieces" | "paths") {
     this.shown = m;
-    if (this.model) this.model.visible = m === "model" && !this.saw;
-    if (this.saw) this.saw.group.visible = m === "model";
+    if (this.model) this.model.visible = this.solid && !this.saw;
+    if (this.saw) this.saw.group.visible = this.solid;
     if (this.pieces) this.pieces.visible = m === "pieces";
     if (this.paths) { this.paths.visible = m === "paths"; this.paths.material.uniforms.onlyAdded.value = 0; }
     this.bounds.copy(m === "pieces" ? this.pieceBox : m === "paths" ? this.pathBox : new THREE.Box3());
-    this.handles();
+    this.handles(); this.opened();
     this.spread();
   }
 

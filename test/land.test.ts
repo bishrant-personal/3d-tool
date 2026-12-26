@@ -28,15 +28,16 @@ test("plates, keys, studs and blocks go together whichever way they are turned",
   for (const s of [50, 100, 150, 200]) {
     const plate = k.plate(s), half = s / 2, places = Array.from({ length: s / 50 }, (_, i) => (i - (s / 50 - 1) / 2) * 50), studs = g.Manifold.union(places.flatMap((x) => places.map((y) => k.standing().translate([x, y, 0])))), block = up(k.locked(k.ground(s, () => LAND.ground, 10), s), LAND.plate), key = k.key().translate([half, places[0], 2]);
     for (const m of [plate, block]) { assert.equal(m.status(), "NoError"); assert.equal(m.decompose().length, 1); }
-    for (const a of [0, 90, 180, 270]) { const p = plate.rotate([0, 0, a]), b = block.rotate([0, 0, a]); assert.ok(touch(p, studs.rotate([0, 0, a])) < 0.01); assert.ok(touch(b, plate) < 0.01 && touch(b, studs) < 0.01, `${s} mm block turned ${a}`); assert.ok(touch(plate.add(p.translate([s, 0, 0])), key) < 0.01, `${s} mm plate turned ${a}`); }
+    for (const a of [0, 90, 180, 270]) { const p = plate.rotate([0, 0, a]), b = block.rotate([0, 0, a]); const n = places.length ** 2, squeezed = (what: string, v: number, most: number) => assert.ok(v > 0.01 && v < most, `${s} mm, turned ${a}, ${what}: ${v} mm3`);
+      assert.ok(touch(b, plate) < 0.01, `${s} mm block turned ${a}`); squeezed("clip in plate", touch(p, studs.rotate([0, 0, a])) / n, 0.5); squeezed("clip in block", touch(b, studs) / n, 0.5); squeezed("key", touch(plate.add(p.translate([s, 0, 0])), key), 1.2); }
     assert.ok(touch(block, up(k.key().translate([half, places[0], 2]), 0)) < 0.01, "a block lies flat over the keys");
   }
 });
 test("the locks hold: a small move in any direction meets a stop", () => {
   const plate = k.plate(100), at = [-25, 25], studs = g.Manifold.union(at.flatMap((x) => at.map((y) => k.standing().translate([x, y, 0])))), block = up(k.locked(k.ground(100, () => LAND.ground, 10), 100), LAND.plate), key = k.key().translate([50, 25, 2]), next = plate.translate([100, 0, 0]);
-  assert.ok(touch(up(block, 0.4), studs) > 0.2, "up"); assert.ok(touch(up(studs, 0.4), plate) > 1, "the studs stay in the plate");
-  for (const d of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) assert.ok(touch(block.translate([d[0], d[1], 0]), plate) > 0.2, `sideways ${d}`);
-  assert.ok(touch(next.translate([0.4, 0, 0]), key) > 0.1, "apart"); assert.ok(touch(next.translate([0, 0.4, 0]), key) > 0.1, "past each other");
+  assert.ok(touch(up(block, 0.4), studs) > 0.2, "up"); assert.ok(touch(up(studs, 0.4), plate) > 5, "the studs stay in the plate");
+  for (const d of [[0.15, 0], [-0.15, 0], [0, 0.15], [0, -0.15]]) assert.ok(touch(block.translate([d[0], d[1], 0]), plate) > 0.2, `sideways ${d}`);
+  assert.ok(touch(next.translate([0.2, 0, 0]), key) > touch(next, key) + 0.3, "apart"); assert.ok(touch(next.translate([0, 0.4, 0]), key) > touch(next, key) + 0.3, "past each other");
   const loose = kit(g, 0.3); assert.ok(loose.plate(50).volume() < k.plate(50).volume() && touch(loose.plate(50).translate([0.3, 0, 0]), loose.standing()) < touch(k.plate(50).translate([0.3, 0, 0]), k.standing()) + 0.01);
   for (const s of [0, 75, 450, NaN]) assert.throws(() => k.plate(s), /A square is/);
 });

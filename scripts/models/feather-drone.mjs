@@ -154,6 +154,8 @@ if (process.argv[2] === "check") {
   const camP = tilted(cradle, TILT), camD = tilted(camera, TILT);
   const bad = []; const hit = (n, a, b) => { const v = a.intersect(b).volume(); if (v > 0.01) bad.push(n); console.log(`${v > 0.01 ? "HIT " : "ok  "} ${v.toFixed(3)} mm3  ${n}`); };
   const P = { frame, canopy, cradle: camP, tray, feet }, B = { motors, props, board, chips, balls, fcHeads, battery, camera: camD };
+  // The picture of the finished drone shows what is printed, without motors, board or battery.
+  save("../whole/feather-drone", union(Object.values(P)).rotate([0, 0, 180]).simplify(0.03));
   const pk = Object.keys(P), bk = Object.keys(B);
   pk.forEach((a, i) => pk.slice(i + 1).forEach((b) => hit(`${a} / ${b}`, P[a], P[b])));
   const spring = box(-4, 4, 1, Y1 + 1, floor - 3, floor + 1.6); // the tongue bends away, so leave it out here

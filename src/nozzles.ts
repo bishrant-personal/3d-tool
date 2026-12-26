@@ -22,8 +22,8 @@ export function shipped(printer: string): { material: Material; maxTemp?: number
   return { material: size === "0.2" ? "stainless" : material === "stainless" && (size === "0.6" || size === "0.8") ? "hardened" : material, maxTemp };
 }
 
-/** The hottest the plate gets, by the maker. First match wins. The MK3S has only a nominal 120, and the X1E reaches 120 only at 110 V. */
-const PLATE: [RegExp, number][] = [[/A1 mini|A2L/, 80], [/^Bambu Lab (A1|P1)/, 100], [/^Bambu Lab (P2S|X1E)/, 110], [/^Bambu Lab/, 120], [/^Prusa MINI/, 100], [/^Prusa/, 120], [/Kobra S1/, 120], [/Kobra (2|3) Max|Kobra 2 Plus|Kobra Max/, 90], [/Kobra (X|Plus)|Chiron|Predator|4Max/, 100]];
+/** The hottest the plate gets, by the maker. First match wins. The MK3S has only a nominal 120, and the X1 Carbon and X1E reach 120 only at 110 V. */
+const PLATE: [RegExp, number][] = [[/A1 mini|A2L/, 80], [/^Bambu Lab (A1|P1)/, 100], [/^Bambu Lab (P2S|X1)/, 110], [/^Bambu Lab/, 120], [/^Prusa MINI/, 100], [/^Prusa/, 120], [/Kobra S1/, 120], [/Kobra (2|3) Max|Kobra 2 Plus|Kobra Max/, 90], [/Kobra (X|Plus)|Chiron|Predator|4Max/, 100]];
 export function bedLimit(printer: string): { max: number; unconfirmed?: true } {
   const made = madeBy(printer);
   if (!made) return { max: PLATE.find(([r]) => r.test(printer))?.[1] ?? 110 };

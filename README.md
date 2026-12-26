@@ -65,9 +65,9 @@ Bambu Lab printers need an AMS, and Anycubic printers a preset with a filament c
 
 ### Land blocks
 
-![Spa-Francorchamps, the Everest range and Nyatapola temple joined on one set of plates](docs/land.png)
+![Land plates, Spa-Francorchamps, the Everest range and Nyatapola temple](docs/land.png)
 
-Real landscape as square blocks on plates that lock together and can always grow. Spa-Francorchamps, the Everest range and Nyatapola temple come with the tool. `make_land` makes any of 40 Formula One circuits or any place on earth, in squares that fit your printer. Print the lock test first. [docs/LAND.md](docs/LAND.md) has the measurements and the sources.
+Real landscape as square blocks on plates that lock together and can always grow. Spa-Francorchamps, the Everest range and Nyatapola temple come with the tool. `make_land` makes any of 40 Formula One circuits or any place on earth, in squares that fit your printer. Print one plate, a key and a stud first to see how the locks fit. [docs/LAND.md](docs/LAND.md) has the measurements and the sources.
 
 ### Cutting big parts
 

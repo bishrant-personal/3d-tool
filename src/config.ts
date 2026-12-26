@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -92,9 +92,33 @@ export function loadConfig(): Config {
 
 export function saveConfig(c: Config) {
   mkdirSync(dataDir(), { recursive: true, mode: 0o700 });
-  const tmp = file() + ".tmp";
-  writeFileSync(tmp, JSON.stringify(c, null, 2), { mode: 0o600 });
-  renameSync(tmp, file());
+  replaceFile(file(), JSON.stringify(c, null, 2), 0o600);
+}
+const nap = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+/** Writes a file whole or not at all. Another copy of the tool may be reading or writing it just then, which Windows refuses for a moment. */
+export function replaceFile(path: string, data: string | Uint8Array, mode?: number) {
+  const tmp = `${path}.${process.pid}-${Math.random().toString(36).slice(2, 8)}.tmp`;
+  writeFileSync(tmp, data, { mode });
+  for (let n = 0; ; n++) try { renameSync(tmp, path); return; } catch (e) {
+    if (n > 40 || !/EPERM|EBUSY|EACCES/.test((e as NodeJS.ErrnoException).code ?? "")) { rmSync(tmp, { force: true }); throw e; }
+    nap(10 + n);
+  }
+}
+/** Lets one copy of the tool at a time change what is saved. A lock left behind by one that was stopped is ignored after 5 s. */
+export function alone<T>(name: string, change: () => T): T {
+  const lock = join(dataDir(), `${name}.lock`);
+  mkdirSync(dataDir(), { recursive: true, mode: 0o700 });
+  for (;;) try { mkdirSync(lock); break; } catch (e) {
+    if (!/EEXIST|EPERM|EBUSY|EACCES/.test((e as NodeJS.ErrnoException).code ?? "")) throw e;
+    let age = 0;
+    try { age = Date.now() - statSync(lock).mtimeMs; } catch { /* just gone */ }
+    if (age > 5000) try { rmdirSync(lock); } catch { /* another was first */ } else nap(8);
+  }
+  try { return change(); } finally { try { rmdirSync(lock); } catch { /* already gone */ } }
+}
+/** Loads the settings, changes them and saves them, with no other copy of the tool in between. */
+export function changeConfig(change: (c: Config) => void): Config {
+  return alone("config", () => { const c = loadConfig(); change(c); saveConfig(c); return loadConfig(); });
 }
 
 export function publicPrinter(p: PrinterConfig) {

@@ -291,9 +291,20 @@ async function slice(req: ResinRequest, id: string): Promise<ResinResult> {
     if (printer.format === "cxdlp") {
       const moves = Object.fromEntries(Object.entries({ ...printer.notes, ...customs }).filter(([k]) => MOTION.test(k)).map(([k, v]) => [k, String(v)])), kept = storable(printer.format, moves);
       const changed = Object.keys(motion).filter((k) => Number(kept[k]) !== motion[k]);
-      if (changed.length) warnings.push(`This printer's file only holds whole steps, so ${changed.map((k) => `${k} ${motion[k]} became ${kept[k]}`).join(" and ")}.`);
+      if (changed.length) warnings.push(`This printer's file only holds whole steps, so ${listed(changed.map((k) => `${plain(k)} ${motion[k]} became ${kept[k]}`))}.`);
       Object.assign(customs, Object.fromEntries(Object.entries(kept).map(([k, v]) => [k, Number(v)])));
     }
+    // These have a single light-off time, during which the plate moves too. UVtools can lose the wait on the way there, so it is worked out here.
+    if (ONE_WAIT.test(printer.format) || printer.format === "ctb" && /FILEVERSION_[123]\b/.test(ini.printer_notes ?? "")) {
+      const all = { ...printer.notes, ...Object.fromEntries(Object.entries(customs).map(([k, v]) => [k, String(v)])) } as Ini, own = customs as Record<string, number>;
+      for (const b of ["", "Bottom"]) {
+        const wait = Number(all[`${b}WaitTimeBeforeCure`] ?? (b && all.WaitTimeBeforeCure)) || 0;
+        if (wait) own[`${b}LightOffDelay`] = Math.round((moving(all, b) + wait) * 100) / 100;
+        for (const k of ["BeforeCure", "AfterCure", "AfterLift"]) delete own[`${b}WaitTime${k}`];
+      }
+    }
+    // UVtools 7.2.3 writes the settings into this file, without the steps the printer follows.
+    if (printer.format === "jxs") warnings.push("This printer's file is missing its list of steps, so it may not print, or ignore your waits and light power. Slice it in the program UniFormation supplies instead.");
     if (printer.format === "qdt") warnings.push(`This printer's file has no exposure times in it. Set them on the printer: ${exposure} s a layer, and ${bottomExposure} s for the first ${bottomLayers}.`);
     const job: Ini = {
       ...ini, ...print, ...Object.fromEntries(REPLACED.map((k) => [`material_ow_${k}`, "nil"])),
@@ -325,14 +336,12 @@ async function slice(req: ResinRequest, id: string): Promise<ResinResult> {
     const screen: Screen = { pixels: printer.pixels, size: [Number(ini.display_width), Number(ini.display_height)], mirror: [used.display_mirror_x === "1", used.display_mirror_y === "1"], portrait: used.display_orientation === "portrait" };
     const file = join(dir, `${name}.${printer.format}`), hollow = print.hollowing_enable === "1" || holes.length > 0;
     const asked = { ...Object.fromEntries(Object.entries({ ...printer.notes, ...customs }).map(([k, v]) => [k, String(v)])), ExposureTime: String(exposure), BottomExposureTime: String(bottomExposure), BottomLayerCount: String(bottomLayers) };
-    const unkept: string[] = [];
     const both = await Promise.allSettled([ // the archive can only be deleted once neither has it open
       preview(sl1, screen, layerHeight, parts, Math.max(0, height - tall), [area.x, area.y], hollow || raise <= 0 ? Math.min(0.7, ...holes.map((h) => h.diameter / 4)) : undefined),
-      prusa ? Math.round(Number(stats.printTime)) : convert(converter!, sl1, file, dir, layers, printer.tilt, asked, /^(goo|prz)$/.test(printer.format) && !/FILEVERSION_5/.test(ini.printer_notes) ? "GooFile" : "auto").then((c) => { if (!MISREAD.test(printer.format)) unkept.push(...Object.keys(motion).filter((k) => motion[k] > 0 && !/^BottomWait/.test(k) && c.kept[k] !== undefined && (/PWM/.test(k) ? Number(c.kept[k]) !== motion[k] : !Number(c.kept[k])))); return c.seconds; }),
+      prusa ? Math.round(Number(stats.printTime)) : convert(converter!, sl1, file, dir, layers, printer.tilt, asked, /^(goo|prz)$/.test(printer.format) && !/FILEVERSION_5/.test(ini.printer_notes) ? "GooFile" : "auto").then((c) => { if (c.read) warnings.push(...lostIn(c.read, { ...Object.fromEntries(Object.entries(motion).map(([k, v]) => [k, Number((asked as Ini)[k] ?? v)])), ...(printer.format === "qdt" ? {} : { ExposureTime: exposure, BottomExposureTime: bottomExposure }) }, /^(qdt|svgx|nanodlp)$/.test(printer.format))); return c.seconds; }),
     ]);
     for (const b of both) if (b.status === "rejected") throw b.reason;
     const [seen, seconds] = both.map((b) => (b as PromiseFulfilledResult<unknown>).value) as [Preview, number];
-    if (unkept.length) warnings.push(`This printer's file has no place for ${unkept.join(" and ")}, so the printer uses its own. Set ${unkept.length === 1 ? "it" : "them"} on the printer, if it can.`);
     const lost = seen.found.filter((f) => f < (print.hollowing_enable === "1" ? 0.02 : 0.7)).length;
     if (lost) { const what = `${lost} of ${seen.found.length} parts ${lost === 1 ? "is" : "are"} missing or incomplete in the sliced layers`; if (watertight) throw new Error(`${what}, so the result was thrown away. Try another orientation or fewer copies.`); warnings.push(`${what}. Repair the model, or export it again.`); }
     if (seen.touches) warnings.push("The pad under the part reaches the edge of the screen, so its rim is cut off. The part itself is whole.");
@@ -441,23 +450,66 @@ function basePrint(prusa: Ini | undefined, layerHeight: number): Ini {
 }
 
 /** Files UVtools writes right and reads back wrong, tried with 7.2.3. */
-const MISREAD = /^(svgx|nanodlp|lgs.*|cws)$/;
+const MISREAD = /^cws$/;
+const ONE_WAIT = /^(phz|fdg|photon|cbddlp)$/;
+/** What the printer's file holds, from its first layer, the first one after the bottom layers, and its last. */
+type FileRead = { bottom: Ini; after: Ini; normal: Ini; /** layers that fade, by its header */ fade: number };
+const PLAIN: Record<string, string> = { WaitTimeBeforeCure: "wait before light", WaitTimeAfterCure: "wait after light", WaitTimeAfterLift: "wait after lift", LightPWM: "light power", LiftHeight: "lift height", LiftSpeed: "lift speed", RetractSpeed: "return speed", ExposureTime: "exposure", TransitionLayerCount: "layers to fade" };
+const plain = (k: string) => k.startsWith("Bottom") && PLAIN[k.slice(6)] ? `${PLAIN[k.slice(6)]} of the bottom layers` : PLAIN[k] ?? k;
+const listed = (all: string[]) => all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all.at(-1)}` : all.join("");
+/** Says which of the values asked for the file doesn't hold. `bare`: a type without movements, for which UVtools shows 6 mm and 100 mm/min. */
+export function lostIn({ bottom, after, normal, fade }: FileRead, asked: Record<string, number>, bare = false): string[] {
+  const gone: string[] = [], changed: string[] = [];
+  for (const [k, want] of Object.entries(asked)) {
+    if (k === "TransitionLayerCount") { if (want > 0 && fade !== want && Number(after.ExposureTime) <= Number(normal.ExposureTime) + 0.01 && Number(bottom.ExposureTime) > Number(normal.ExposureTime) + 0.1) gone.push(k); continue; }
+    const from = k.startsWith("Bottom") ? bottom : normal, key = k.replace(/^Bottom/, ""), got = Number(from[key]);
+    if (from[key] === undefined || !(want > 0)) continue;
+    // Some hold one wait, during which the plate moves too.
+    if (key === "WaitTimeBeforeCure" && !got && Number(from.LightOffDelay) >= moving(from) + want - 0.2) continue;
+    // Speeds are kept in mm a second, and light in percent, by some.
+    if (Math.abs(got - want) <= (/Speed$/.test(k) ? Math.max(1, want * 0.02) : /PWM/.test(k) ? 3 : /Exposure/.test(k) ? 0.02 : 0.06)) continue;
+    if (got && !/PWM/.test(k) && !(bare && got === (/Height/.test(k) ? 6 : /Speed/.test(k) ? 100 : 0))) changed.push(`${plain(k)} ${want} became ${Math.round(got * 100) / 100}`); else gone.push(k);
+  }
+  return [...(gone.length ? [`This printer's file has no place for ${listed(gone.map(plain))}, so the printer uses its own. Set ${gone.length === 1 ? "it" : "them"} on the printer, if it can.`] : []), ...(changed.length ? [`This printer's file can't hold every value, so ${listed(changed)}.`] : [])];
+}
+const travel = (h: number, speed: number) => h && speed ? h / speed * 60 : 0;
+/** Seconds the plate moves in one layer. `b` is "Bottom" for those of the bottom layers. */
+function moving(v: Ini, b = ""): number {
+  const n = (k: string) => Number(v[b + k]) || 0, lift = n("LiftHeight"), more = n("LiftHeight2"), back = n("RetractHeight2");
+  return travel(lift, n("LiftSpeed")) + travel(more, n("LiftSpeed2")) + travel(lift + more - back, n("RetractSpeed")) + travel(back, n("RetractSpeed2"));
+}
 /** Writes the printer's own file. Returns the printing time in seconds and what the file says of the movements. */
-async function convert(converter: string, sl1: string, file: string, dir: string, layers: number, tilt: boolean, asked: Ini, target: string): Promise<{ seconds: number; kept: Ini }> {
+async function convert(converter: string, sl1: string, file: string, dir: string, layers: number, tilt: boolean, asked: Ini, target: string): Promise<{ seconds: number; read?: FileRead }> {
   // Left to itself UVtools writes every .goo as version 5.1, which is laid out differently and was made for the Jupiter 2: https://github.com/sn4k3/UVtools/pull/1129
   // UVtools' --no-progress breaks this command; -q before it is what keeps the output short.
-  const { code, output } = await exec(converter, ["-q", "convert", sl1, target, file, "--cache-folder", join(dir, "cache")], dir, 60 * 60_000);
+  const { code, output } = await exec(converter, ["-q", "convert", sl1, target, file, ...(file.endsWith(".pm4n") ? ["-v", "517"] : []), "--cache-folder", join(dir, "cache")], dir, 60 * 60_000);
   // With "auto" it ignores the name asked for, and puts its file beside the archive under the archive's name.
   const made = target === "auto" && readdirSync(dir).find((f) => /^layers\.(?!sl1$|json$)/.test(f));
   if (made) renameSync(join(dir, made), file);
   if (!existsSync(file) || !statSync(file).size) throw new Error(`UVtools could not write the printer's file (exit ${code}).\n${lastWords(output)}`);
   const v = await properties(converter, file, dir);
   if (Number(v.LayerCount) !== layers) throw new Error(`The printer's file has ${v.LayerCount ?? "no"} layers instead of ${layers}, so it was thrown away`);
-  // Read quickly, a file made of G-code shows only defaults, and others leave out the waits of the bottom layers. Those come from what was asked for.
-  if (v.SupportGCode === "True") return { kept: {}, seconds: printSeconds({ LiftHeight: "6", LiftSpeed: "100", RetractSpeed: "100", BottomLiftHeight: "6", BottomLiftSpeed: "100", BottomRetractSpeed: "100", ...asked, LayerCount: v.LayerCount }, tilt) };
-  const kept = { ...v };
+  // What a file says of itself as a whole leaves out much of the bottom layers, and some types say nothing. Its layers have it all.
+  const bottoms = Number(asked.BottomLayerCount), fade = Number(asked.TransitionLayerCount) || 0;
+  if (!MISREAD.test(extname(file).slice(1)) && layers > bottoms + fade && statSync(file).size < 40e6) {
+    const [bottom, after, normal] = await layerValues(converter, file, dir, [0, bottoms, layers - 1]);
+    if (normal) {
+      // This one has no exposures in it, so UVtools shows its own.
+      if (file.endsWith(".qdt")) { bottom.ExposureTime = asked.BottomExposureTime; after.ExposureTime = normal.ExposureTime = asked.ExposureTime; }
+      const own = Number(v.TransitionLayerCount) || 0, fades = own === fade || Number(after.ExposureTime) > Number(normal.ExposureTime) + 0.01;
+      return { read: { bottom, after, normal, fade: own }, seconds: printSeconds({ ...normal, ...Object.fromEntries(Object.entries(bottom).map(([k, x]) => [`Bottom${k}`, x])), LayerCount: String(layers), BottomLayerCount: String(bottoms), TransitionLayerCount: String(fades ? fade : 0) }, tilt) };
+    }
+  }
+  // Read quickly, a file made of G-code shows only defaults, and others leave out some of the bottom layers. Those come from what was asked for.
+  if (v.SupportGCode === "True") return { seconds: printSeconds({ LiftHeight: "6", LiftSpeed: "100", RetractSpeed: "100", BottomLiftHeight: "6", BottomLiftSpeed: "100", BottomRetractSpeed: "100", ...asked, LayerCount: v.LayerCount }, tilt) };
   for (const k of ["BeforeCure", "AfterCure", "AfterLift"]) if (Number(v[`WaitTime${k}`])) v[`BottomWaitTime${k}`] = asked[`BottomWaitTime${k}`] ?? v[`BottomWaitTime${k}`];
-  return { seconds: printSeconds(v, tilt), kept };
+  if (!Number(v.BottomRetractSpeed)) v.BottomRetractSpeed = "100";
+  return { seconds: printSeconds(v, tilt) };
+}
+async function layerValues(converter: string, file: string, dir: string, layers: number[]): Promise<Ini[]> {
+  const { output } = await exec(converter, ["-q", "print-properties", file, ...layers.flatMap((i) => ["-i", String(i)]), "--cache-folder", join(dir, "cache")], dir, 30 * 60_000);
+  const found = new Map(output.split(/^(?=Index: )/m).slice(1).map((x) => { const v = Object.fromEntries([...x.matchAll(/^(\w+): (.*?)\r?$/gm)].map((m) => [m[1], m[2]])); return [Number(v.Index), v] as const; }));
+  return layers.every((i) => found.has(i)) ? layers.map((i) => found.get(i)!) : [];
 }
 async function properties(converter: string, file: string, dir: string): Promise<Ini> {
   // The quick way fails on some types, such as Creality's cxdlp, whose files are fine.
@@ -474,9 +526,7 @@ async function properties(converter: string, file: string, dir: string): Promise
 export function printSeconds(v: Record<string, string>, tilt: boolean): number {
   const n = (k: string) => Number(v[k]) || 0, layers = n("LayerCount"), bottom = Math.min(layers, n("BottomLayerCount")), fade = Math.min(layers - bottom, n("TransitionLayerCount"));
   const layer = (b: string) => {
-    const go = (h: number, speed: number) => h && speed ? h / speed * 60 : 0;
-    const lift = n(`${b}LiftHeight`), more = n(`${b}LiftHeight2`), back = n(`${b}RetractHeight2`);
-    const moves = tilt ? TILT_SECONDS : go(lift, n(`${b}LiftSpeed`)) + go(more, n(`${b}LiftSpeed2`)) + go(lift + more - back, n(`${b}RetractSpeed`)) + go(back, n(`${b}RetractSpeed2`));
+    const moves = tilt ? TILT_SECONDS : moving(v, b);
     const waits = n(`${b}WaitTimeBeforeCure`) + n(`${b}WaitTimeAfterCure`) + n(`${b}WaitTimeAfterLift`);
     // Older printers have one light-off time, during which the plate moves.
     return n(`${b}ExposureTime`) + (waits ? waits + moves : Math.max(moves, n(`${b}LightOffDelay`)));

@@ -1,20 +1,22 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { getUiCapability, registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { acceptedContent, CLIENT_CAPABILITIES_META_KEY, type ClientCapabilities, inputRequired, McpServer, type ServerContext } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import { cli } from "./cli.ts";
-import { dataDir, findPrinter, lastRate, loadConfig, MONEY, publicPrinter, saveConfig } from "./config.ts";
+import { resinPrice } from "./prices.ts";
+import { changeConfig, dataDir, findPrinter, lastRate, loadConfig, MONEY, publicPrinter } from "./config.ts";
 import { failPercent, filamentPrice, wastePercent } from "./prices.ts";
 import { powerOf } from "./power.ts";
 import { packLayers, parseGcode, type Layer } from "./gcode.ts";
 import { beginCut, getCut, nextCut, roomOf, slicePieces, suggestCut, waitCut } from "./cuts.ts";
-import { loadMesh, packView, viewOf } from "./mesh.ts";
+import { loadMesh, packView, viewOf, type Mesh } from "./mesh.ts";
+import { lieWell } from "./orient.ts";
 import { landSummary, orderLand } from "./lands.ts";
-import { deleteAsset, library, placeAssets, renameAsset } from "./library.ts";
+import { addModels, colourAsset, deleteAsset, dressFor, flatFor, library, madeFor, ownCopy, placeAssets, renameAsset } from "./library.ts";
 import { findModel, keepNewest, MODEL_TYPES, plainName, sliceable } from "./model.ts";
 import { cancelJob, filamentSlots, getJob, orcaVersion, profiles, sameButNozzle, wait, type SliceRequest, type SliceResult } from "./orca.ts";
 import { checkLoaded, checkMatch, connect, findPrinters, heat, matchFilaments, savePrinter, send, sendAndStart, watch, wayNote, waysOf } from "./printers.ts";
@@ -75,6 +77,9 @@ const cutSummary = (c: Cut) => [
   `Assembly guide: ${c.guide}`, "Next: slice_pieces makes a separate job for every piece.",
 ].join("\n");
 
+/** How to turn a model that lies badly in its file, kept as long as the model is. */
+const lies = new WeakMap<object, number[] | null>();
+const lying = (m: Mesh) => { if (!lies.has(m)) lies.set(m, lieWell(m.bodies) ?? null); return lies.get(m) ?? undefined; };
 const getMesh = async (path: string) => loadMesh(await sliceable(findModel(path)));
 let toolpaths: { id: string; layers: Layer[] } | undefined;
 
@@ -88,7 +93,7 @@ const withPrinter = <T extends Record<string, unknown>>(filament: T, machine: Re
 /** Everyday filaments before the special ones, when one has to be suggested. */
 const oddity = (preset: string) => { const p = product(preset); return /aero|support|foam|tough|wood|glow|marble|metal|sparkle|galaxy|-?[CG]F\b|lite|85A|90A|AMS/i.test(p) ? 2 : /basic|95A|^\S+ (PLA|PETG|ABS|ASA|TPU|PC)$/i.test(p) ? 0 : 1; };
 
-async function panelState(q: { printer?: string; process?: string; filament?: string; filaments?: string[]; high_flow?: boolean }) {
+async function panelState(q: { printer?: string; process?: string; filament?: string; filaments?: string[]; high_flow?: boolean; /** the filaments come from another printer */ moved?: boolean }) {
   const pr = await profiles();
   const { printers, costs } = loadConfig();
   const printer = q.printer ?? printers[0]?.preset ?? "Bambu Lab P1S 0.4 nozzle", resin = resinBrands();
@@ -105,7 +110,7 @@ async function panelState(q: { printer?: string; process?: string; filament?: st
   const process = pr.carry(printer, "process", q.process) ?? d.process, flow = q.high_flow && hasHighFlow(printer, size) ? withHighFlow : (x: Preset) => x, base = flow(pr.resolve(vendor, "process", process));
   const asked = (q.filaments?.length ? q.filaments : [q.filament]).slice(0, slots), swaps: { from: string; to: string }[] = [];
   const rolls = asked.map((name) => {
-    const preset = pr.carry(printer, "filament", name) ?? d.filament, f = flow(pr.resolve(vendor, "filament", preset));
+    const preset = pr.carry(printer, "filament", name, q.moved) ?? d.filament, f = flow(pr.resolve(vendor, "filament", preset));
     if (name && product(name) !== product(preset)) swaps.push({ from: product(name), to: product(preset) });
     return { preset, filament: f, type: first(f.filament_type), values: fieldValues(base, withPrinter(f, m)), temps: bedTemperatures(f), colours: coloursOf(preset), ...(roughly(preset) ? { roughly: true } : {}), price: filamentPrice(preset, first(f.filament_type), Number(first(f.filament_cost)) || 0),
       range: [Number(first(f.nozzle_temperature_range_low)) || 0, Number(first(f.nozzle_temperature_range_high)) || 0], dry: drying(preset, first(f.filament_type)), hardened: abrasive(preset, first(f.filament_type), Number(first(f.required_nozzle_HRC)) || 0), clogs: clogs(preset, first(f.filament_type), size), clogsFast: clogs(preset, first(f.filament_type), size, true) };
@@ -235,7 +240,7 @@ export function createServer(panelHtml: string): McpServer {
     title: "Slice pieces", description: "Slice the pieces, pins and keys of a cut, each as its own job, with the support, brim and walls each needs. Gives time, filament and cost for each and in total.",
     inputSchema: z.strictObject({ cut_id: z.string(), pieces: z.array(z.number().int()).optional().describe("Only these pieces; left out, all of them and the pins and keys"), ...pieceShape }), annotations: { readOnlyHint: false, destructiveHint: false },
   }, async ({ cut_id, pieces, bed_type, ...base }) => {
-    const until = Date.now() + PATIENCE, started = slicePieces(getCut(cut_id), { ...base, bedType: bed_type }, pieces);
+    const until = Date.now() + PATIENCE, started = slicePieces(getCut(cut_id), { ...base, bedType: bed_type, nozzleMaterial: base.nozzle_material, highFlow: base.high_flow }, pieces);
     if (!started.length) throw new Error("No such pieces");
     let seconds = 0, grams = 0, price = 0, quote = 0, left = 0, currency = "";
     const rows = await Promise.all(started.map(async ({ label, id }) => {
@@ -258,12 +263,24 @@ export function createServer(panelHtml: string): McpServer {
       squares: z.array(z.number().int().min(1).max(12)).length(2).optional().describe("Squares from west to east and from south to north. Default 2 by 2, or one more along a long circuit."),
       steeper: z.number().min(0.2).max(20).optional().describe("How many times steeper than real life. Left out, it is chosen."),
       meets: z.boolean().optional().describe("Let the outer edges come down to the common height so other sets join. Default true."),
-      fit: z.number().min(0).max(0.5).optional().describe("Room on each side of a lock, mm. Default 0.12. More if the locks are tight."),
+      fit: z.number().min(0).max(0.5).optional().describe("Room on each side of a lock, mm. Default 0.08. More if the locks are tight."),
       plates: z.boolean().optional().describe("Write the plate, key, stud and edge cap too. Default true."), name: z.string().max(60).optional().describe("What to call the set"),
     }), annotations: { readOnlyHint: false, destructiveHint: false },
   }, async (a) => {
     const order = { ...a, squares: a.squares as [number, number] | undefined }, { done, progress } = await orderLand(order, PATIENCE);
     return text(done ? landSummary(order, done) : `Still working: ${progress}. Call make_land again with the same values to get the result.`);
+  });
+
+  if (!HOSTED) server.registerTool("add_models", {
+    title: "Add models to the home page", description: "Put model files you made for the person on the home page, in the category they belong in. Call it for every finished model you generate, with a plain name for each file; parts of one model go in one folder. New models is only for files the person adds themselves.",
+    inputSchema: z.strictObject({
+      files: z.array(z.strictObject({ path: z.string(), name: z.string().min(1).max(80).describe("What to call it, such as Roof 5 with the pinnacle") })).min(1).max(100),
+      category: z.string().min(1).max(40).describe("Camera, Cases, Clocks, Desk, Drones, Essentials, Home, Lamps, Land blocks, Music, Organisers, Toys, or a new one if none fits"),
+      folder: z.string().max(60).optional().describe("The model the files are parts of, such as Nyatapola temple. Leave out for a single file"),
+    }), annotations: { readOnlyHint: false, destructiveHint: false },
+  }, async ({ files, category, folder }) => {
+    const done = addModels(files, category, folder);
+    return text(`Added to ${done.category}${folder ? `, ${folder}` : ""}:\n${done.files.map((f) => `${f.name}: ${f.path}`).join("\n")}`);
   });
 
   server.registerTool("compare_slices", {
@@ -330,31 +347,38 @@ export function createServer(panelHtml: string): McpServer {
   });
 
   const costShape = {
-    currency: z.string().max(8).optional().describe("USD or NPR, for the prices in this call. USD if left out"), electricityPerKwh: z.number().min(0).nullable().optional(), averageWatts: z.number().min(0).max(5000).nullable().optional().describe("null goes back to each printer's own figure"),
-    machinePerHour: z.number().min(0).nullable().optional(), labourPerHour: z.number().min(0).nullable().optional(), labourMinutes: z.number().min(0).nullable().optional(),
+    currency: z.string().max(8).optional().describe("USD or NPR, for the prices in this call. USD if left out"), electricityPerKwh: z.number().min(0).max(1e9).nullable().optional(), averageWatts: z.number().min(0).max(5000).nullable().optional().describe("null goes back to each printer's own figure"),
+    machinePerHour: z.number().min(0).max(1e9).nullable().optional(), labourPerHour: z.number().min(0).max(1e9).nullable().optional(), labourMinutes: z.number().min(0).max(1e9).nullable().optional(),
     failurePercent: z.number().min(0).max(90).nullable().optional().describe("Share of prints that fail. null goes by the material"), wastePercent: z.number().min(0).max(300).nullable().optional().describe("Material lost beside what the slicer counts. null goes by the material"),
-    markupPercent: z.number().min(0).nullable().optional(), minimumQuote: z.number().min(0).nullable().optional().describe("No quote is lower than this. null for none"),
-    filamentPerKg: z.record(z.string(), z.number().min(0).nullable()).optional().describe("Price per kg by exact filament preset name. null goes back to the usual price. For resin printers, by exact resin name"),
-    ...Object.fromEntries((["alcoholPerLitre", "disposablesPerPrint", "filmPrice", "screenPrice", "resinMachinePerHour", "resinWatts"] as const).map((k) => [k, z.number().min(0).nullable().optional().describe("Resin printers only. null goes back to the usual figure")])) as Record<"alcoholPerLitre" | "disposablesPerPrint" | "filmPrice" | "screenPrice" | "resinMachinePerHour" | "resinWatts", z.ZodOptional<z.ZodNullable<z.ZodNumber>>>,
+    markupPercent: z.number().min(0).max(1e9).nullable().optional(), minimumQuote: z.number().min(0).max(1e9).nullable().optional().describe("No quote is lower than this. null for none"),
+    filamentPerKg: z.record(z.string(), z.number().min(0).max(1e9).nullable()).optional().describe("Price per kg by exact filament preset name. null goes back to the usual price. For resin printers, by exact resin name"),
+    ...Object.fromEntries((["alcoholPerLitre", "disposablesPerPrint", "filmPrice", "screenPrice", "resinMachinePerHour", "resinWatts"] as const).map((k) => [k, z.number().min(0).max(1e9).nullable().optional().describe("Resin printers only. null goes back to the usual figure")])) as Record<"alcoholPerLitre" | "disposablesPerPrint" | "filmPrice" | "screenPrice" | "resinMachinePerHour" | "resinWatts", z.ZodOptional<z.ZodNullable<z.ZodNumber>>>,
   };
   const viewShape = { showIn: z.enum(["USD", "NPR"]).optional(), nprPerUsd: z.number().min(0).max(100_000).optional().describe("0 goes back to the published rate") };
   const setCosts = async (a: z.infer<z.ZodObject<typeof costShape & typeof viewShape>>) => {
     const code = a.currency?.trim().toUpperCase(), inRupees = code === "NPR" || code === "NRS";
     if (code && code !== "USD" && !inRupees) throw new Error("Prices can be in US dollars (USD) or Nepali rupees (NPR). Other currencies aren't supported.");
-    const rate = inRupees ? a.nprPerUsd || a.nprPerUsd !== 0 && loadConfig().costs.nprPerUsd || (await rupeeRate()).nprPerUsd : 1, c = loadConfig(), rupees = { ...c.costs.rupees };
+    const rate = inRupees ? a.nprPerUsd || a.nprPerUsd !== 0 && loadConfig().costs.nprPerUsd || (await rupeeRate()).nprPerUsd : 1;
+    return changeConfig((c) => {
+    const rupees = { ...c.costs.rupees };
     // Built-in prices are in dollars, so everything is kept in dollars too. What was given in rupees is noted as well, so that it stays the same when the rate moves.
     const dollars = (key: string, v: number | null) => { if (inRupees && v !== null) rupees[key] = v; else delete rupees[key]; return v === null ? null : v / rate; };
     const given = Object.fromEntries(Object.entries({ ...a, ...(code ? { currency: "USD" } : {}), ...(inRupees ? { showIn: "NPR" as const } : {}) }).filter(([, v]) => v !== undefined));
     for (const k of MONEY) if (k in given) given[k] = dollars(k, given[k] as number | null);
+    // One spool has a preset for each printer, and one price.
+    for (const k of Object.keys(a.filamentPerKg ?? {})) for (const p of Object.keys(c.costs.filamentPerKg)) if (product(p) === product(k)) { delete c.costs.filamentPerKg[p]; delete rupees[`kg ${p}`]; }
     const kilos = Object.fromEntries(Object.entries(a.filamentPerKg ?? {}).map(([k, v]) => [k, dollars(`kg ${k}`, v)]));
     c.costs = { ...Object.fromEntries(Object.entries({ ...c.costs, ...given }).filter(([, v]) => v !== null)) as typeof c.costs, rupees, filamentPerKg: Object.fromEntries(Object.entries({ ...c.costs.filamentPerKg, ...kilos }).filter((e): e is [string, number] => e[1] !== null)) };
-    saveConfig(c);
-    return loadConfig().costs;
+    }).costs;
   };
   server.registerTool("set_costs", {
     title: "Set costs", description: "Save the person's own prices and rates, used for cost and quotes in later slices. Use only figures they gave.",
-    inputSchema: z.object(costShape), annotations: { readOnlyHint: false, destructiveHint: false },
-  }, async (a) => text(`Saved. ${JSON.stringify(await setCosts(a))}`));
+    inputSchema: z.strictObject(costShape), annotations: { readOnlyHint: false, destructiveHint: false },
+  }, async (a) => {
+    const pr = await profiles(), unknown = Object.keys(a.filamentPerKg ?? {}).filter((k) => !pr.isFilament(k) && !resinPrice(k, ""));
+    if (unknown.length) throw new Error(`There is no filament or resin called ${unknown.map((k) => `"${k}"`).join(" or ")}. Use list_presets for the exact names.`);
+    return text(`Saved. ${JSON.stringify(await setCosts(a))}`);
+  });
 
   server.registerTool("printer_status", {
     title: "Printer status", description: "Live state, temperatures and progress of a configured printer.",
@@ -420,11 +444,12 @@ export function createServer(panelHtml: string): McpServer {
       return text("ok", await run(a));
     }) as never);
 
-  appTool("panel_state", { printer: z.string().optional(), process: z.string().optional(), filaments: z.array(z.string()).max(16).optional(), high_flow: z.boolean().optional() }, async (a) => ({ state: await panelState(a) }));
+  appTool("panel_state", { printer: z.string().optional(), process: z.string().optional(), filaments: z.array(z.string()).max(16).optional(), high_flow: z.boolean().optional(), moved: z.boolean().optional() }, async (a) => ({ state: await panelState(a) }));
   appTool("panel_library", {}, async () => ({ models: library() }));
   appTool("panel_rename", { path: z.string(), name: z.string().max(80) }, async ({ path, name }) => { renameAsset(path, name); return { models: library() }; });
   appTool("panel_delete", { path: z.union([z.string(), z.array(z.string()).max(500)]), undo: z.boolean() }, async ({ path, undo }) => { deleteAsset(path, undo); return { models: library() }; });
   appTool("panel_place", { paths: z.array(z.string()).min(1).max(500), category: z.string().max(40), folder: z.string().max(60) }, async ({ paths, category, folder }) => { placeAssets(paths, category, folder); return { models: library() }; });
+  appTool("panel_colour", { paths: z.array(z.string()).min(1).max(200), name: z.string().max(60), color: z.string().regex(/^#[0-9a-f]{6}$/i).optional() }, async ({ paths, name, color }) => { const all = paths.map(findModel); colourAsset(all, color ? { name, color } : undefined); return { dress: dressFor(all[0]) ?? null }; });
   appTool("panel_job", { job_id: z.string() }, async ({ job_id }) => ({ job: await wait(job_id, Math.min(PATIENCE, 20_000)) ?? null }));
   // Looks for trapped resin and loose spots in a resin print, which takes about as long as slicing it.
   appTool("panel_check", { job_id: z.string() }, async ({ job_id }) => {
@@ -437,10 +462,10 @@ export function createServer(panelHtml: string): McpServer {
     // Pictures are kept, so that Home doesn't read and thin out every model again each time.
     const { mtimeMs, size: length } = statSync(findModel(model)), dir = join(dataDir(), "previews"), kept = join(dir, `${createHash("sha1").update(`1|${findModel(model)}|${mtimeMs}|${length}`).digest("hex")}.json`);
     if (preview && existsSync(kept)) try { return JSON.parse(readFileSync(kept, "utf8")); } catch { /* made again below */ }
-    const m = await getMesh(model), v = preview ? viewOf({ ...m }, 60_000) : viewOf(m);
+    const m = await getMesh(model), dress = from ? undefined : dressFor(findModel(model)), made = madeFor(findModel(model)), lie = from || preview ? undefined : made ? flatFor(findModel(model)) : lying(m), v = preview ? viewOf({ ...m }, 60_000) : viewOf(m);
     const answer = { min: m.min, size: m.size, volume: m.volume, watertight: m.watertight, triangles: m.triangles, counts: v.counts, simplified: v.simplified, ...packView(v, from, preview ? 60_000 : 8000 * ROOM) };
     if (preview) try { mkdirSync(dir, { recursive: true }); writeFileSync(`${kept}.${process.pid}`, JSON.stringify(answer)); renameSync(`${kept}.${process.pid}`, kept); keepNewest(dir, 200); } catch { /* only a saving */ }
-    return answer;
+    return { ...answer, ...(dress ? { dress } : {}), ...(lie ? { lie: { rotate: lie, ...(made ? { but: made } : {}) } } : {}) };
   });
   appTool("panel_cut", cutShape, async (a) => ({ id: startCut(a) }));
   appTool("panel_cut_wait", { id: z.string() }, ({ id }) => nextCut(id, Math.min(PATIENCE, 20_000)));
@@ -451,7 +476,7 @@ export function createServer(panelHtml: string): McpServer {
     const m = await loadMesh(p.placed), v = viewOf(m, 40_000);
     return { min: m.min, size: m.size, ...packView(v, from, 8000 * ROOM) };
   });
-  appTool("panel_slice_pieces", { id: z.string(), pieces: z.array(z.number().int()).optional(), ...pieceShape }, async ({ id, pieces, bed_type, ...base }) => ({ jobs: slicePieces(getCut(id), { ...base, bedType: bed_type }, pieces) }));
+  appTool("panel_slice_pieces", { id: z.string(), pieces: z.array(z.number().int()).optional(), ...pieceShape }, async ({ id, pieces, bed_type, ...base }) => ({ jobs: slicePieces(getCut(id), { ...base, bedType: bed_type, nozzleMaterial: base.nozzle_material, highFlow: base.high_flow }, pieces) }));
   appTool("panel_match", { job_id: z.string(), printer_id: z.string() }, async ({ job_id, printer_id }) => {
     const job = getJob(job_id), p = findPrinter(printer_id), s = p.connection === "bambu-lan" ? await connect(p).status() : undefined;
     return { matches: matchFilaments(job, s?.loaded), loaded: s?.loaded ?? null };
@@ -476,11 +501,8 @@ export function createServer(panelHtml: string): McpServer {
     const stem = plainName(basename(name, ext)), part = join(dir, `${stem}${ext}.part`);
     (isFirst ? writeFileSync : appendFileSync)(part, Buffer.from(data, "base64"));
     if (!last) return { path: part };
-    // Another model of the same name stays, and this one gets a number. The same file again is just opened.
-    const same = (p: string) => statSync(p).size === statSync(part).size && readFileSync(p).equals(readFileSync(part));
-    let path = join(dir, stem + ext);
-    for (let n = 2; existsSync(path) && !same(path); n++) path = join(dir, `${stem} (${n})${ext}`);
-    renameSync(part, path);
+    const path = ownCopy(part, stem + ext);
+    rmSync(part);
     keepNewest(dir, 0, /\.part$/); // uploads that broke off; models stay until the person deletes them
     return { path };
   });
@@ -494,9 +516,7 @@ export function createServer(panelHtml: string): McpServer {
     return { printers: (await savePrinter(a)).map(publicPrinter) };
   });
   appTool("panel_remove_printer", { id: z.string() }, async ({ id }) => {
-    const c = loadConfig();
-    c.printers = c.printers.filter((p) => p.id !== id);
-    saveConfig(c);
+    const c = changeConfig((now) => { now.printers = now.printers.filter((p) => p.id !== id); });
     record({ printer: id, what: "Removed", ok: true });
     return { printers: c.printers.map(publicPrinter) };
   });

@@ -34,7 +34,7 @@ export function holder() {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const h = holder(); save("ssd-shoe-holder", h.simplify(0.01));
   const ssd = soft(span(SSD.w, 0.1, SSD.h + 0.1, 5), SSD.t, { top: 1, bottom: 1 }).translate([0, 0, BACK + 0.1]);
-  save("../whole/ssd-shoe-holder", h.add(ssd.translate([0, 0.1, 0.1])).rotate([90, 0, 0]).simplify(0.01));
+  save("../whole/ssd-shoe-holder", h.rotate([90, 0, 0]).simplify(0.01));
   const Y = -FLOOR - 2.1, shoe = box(-10.5, 10.5, Y - 5, Y + 1.5, -0.1, 16).subtract(box(-9.3, 9.3, Y - 1.9, Y + 0.1, -1, 20)).subtract(box(-6.25, 6.25, Y - 1, Y + 5, -1, 20));
   const g = 9.81, m = 0.072 * g * 5 * 48; // the drive shaken sideways at five times its weight
   console.log({ drive: hits(h, ssd), shoe: hits(h, shoe), plugFree_mm: 19 - 6.5, latchLift_strain_percent: 100 * 1.5 * (BACK - 0.3) * 1.9 / 45 ** 2, footNeck_MPa: m / (DEEP * 12 ** 2 / 6), lipForce_N: m / 15, footDeep_mm: DEEP });

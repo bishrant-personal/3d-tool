@@ -38,6 +38,22 @@ export function arrange(items: { i: number; w: number; d: number }[], width: num
   return rows.flatMap((r) => { let x = -wide / 2; const out = r.items.map((it) => { const at = { i: it.i, x: x + it.w / 2, y: y + it.d / 2 }; x += it.w + gap; return at; }); y += r.d + gap; return out; });
 }
 
+/** Something to print: its size, its colours, and `alone` if nothing else with several colours may share its plate. */
+export type Thing = { size: number[]; colours: string[]; alone?: boolean };
+/** Shares things out over as few plates as they need. What is too big for a plate gets one to itself.
+ *  `room` is the plate, `slots` how many colours the printer takes at once, `apart` gives each colour plates of its own, and `tower` is the depth kept free where colours change. */
+export function plan(things: Thing[], { room: [w, d], slots, apart, gap, tower }: { room: number[]; slots: number; apart: boolean; gap: number; tower: number }): number[][] {
+  const colours = (list: number[]) => new Set(list.flatMap((i) => things[i].colours)), key = (i: number) => things[i].colours.join();
+  const fits = (list: number[]) => {
+    const n = colours(list).size;
+    if (list.filter((i) => things[i].alone).length > 1 || (apart ? list.some((i) => key(i) !== key(list[0])) : n > Math.max(1, slots))) return false;
+    return !!arrange(list.map((i) => ({ i, w: things[i].size[0], d: things[i].size[1] })), w, d - (n > 1 ? tower : 0), gap);
+  };
+  const share = (order: number[]) => { const out: number[][] = []; for (const i of order) { const p = out.find((l) => fits([...l, i])); if (p) p.push(i); else out.push([i]); } return out; };
+  const given = things.map((_, i) => i), one = share(given), two = share([...given].sort((a, b) => things[b].size[0] * things[b].size[1] - things[a].size[0] * things[a].size[1]));
+  return two.length < one.length ? two.map((l) => l.sort((a, b) => a - b)).sort((a, b) => a[0] - b[0]) : one;
+}
+
 /** Objects of one model that are turned and scaled alike. */
 export type Group = { rotate: number[]; scale: number; count: number; at: number[][] };
 export function groupsOf(x: { places?: Place[]; copies?: number; rotate?: number[]; scale?: number }): Group[] {

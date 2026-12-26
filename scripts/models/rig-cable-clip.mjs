@@ -25,6 +25,6 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const R = d / 2 + wall(d) / 2, bend = (d - gap) / 2;
     console.log({ d, mouth_mm: +gap.toFixed(1), opensEachSide_mm: +bend.toFixed(2), strain_percent: +(100 * wall(d) * bend / (4.71 * R * R)).toFixed(2), rod: hits(c, cyl(d / 2 - 0.12, 40)) });
   }
-  const rod = cyl(7.5, 62), k = out[0];
-  save("../whole/rig-cable-clip", Manifold.union([rod.translate([0, 0, -14]), k, cyl(3.2, 74).translate([7.4 + 2.475 + 3.3 + 0.6, 4.9, -18]), cyl(2.6, 70).translate([13.775, -4.9, -18]), k.translate([0, 0, 23])]).rotate([90, 0, 0]).simplify(0.01));
+  // Only what is printed: the pair, as it sits along a rod.
+  save("../whole/rig-cable-clip", Manifold.union([out[0], out[0].translate([0, 0, 23])]).rotate([90, 0, 0]).simplify(0.01));
 }

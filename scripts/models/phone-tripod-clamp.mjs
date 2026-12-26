@@ -35,7 +35,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const b = body(), s = slider(), k = thumb();
   save("phone-tripod-clamp-body", b.simplify(0.01)); save("phone-tripod-clamp-jaw", s.simplify(0.01)); save("phone-tripod-clamp-knob", k.simplify(0.01));
   const at = (w) => s.translate([0, SEAT + w, 0]), kx = -BAR - REAR - 2, kk = k.rotate([0, -90, 0]).translate([kx, SEAT + 78 + SH / 2, W / 2]);
-  save("../whole/phone-tripod-clamp", Manifold.union([b, at(78), kk, hex(M.af, 3.6).rotate([0, -90, 0]).translate([kx - 5.4, SEAT + 78 + SH / 2, W / 2])]).rotate([90, 0, 0]).rotate([0, 0, 90]).simplify(0.02));
+  save("../whole/phone-tripod-clamp", Manifold.union([b, at(78), kk]).rotate([90, 0, 0]).rotate([0, 0, 90]).simplify(0.02));
   // Bought parts in place: they must not touch the plastic.
   const nut = hex(N.af, N.t).rotate([0, 0, 30]).rotate([-90, 0, 0]), stud = cyl(3.175, 5.5).rotate([-90, 0, 0]), down = nut.translate([6.5, 1.62, W / 2]).add(stud.translate([6.5, 0, W / 2])), back = nut.rotate([0, 0, -90]).translate([-BAR - 1.58, 19, W / 2]).add(stud.rotate([0, 0, -90]).translate([-BAR - 3.2, 19, W / 2]));
   const phone = hull(ball(4, 7.4, SEAT + 4.1), ball(4, 7.4, SEAT + 73.9)).extrude(100).translate([0, 0, -40]);

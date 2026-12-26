@@ -20,7 +20,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const c = clamp(); save("rod-clamp", c.simplify(0.008));
   const rods = [-30, 30].map((x) => cyl(7.5, 200).translate([x, 0, -90])), bolt = cyl(2, 16).rotate([-90, 0, 0]).translate([0, -8.5, 0]).add(cyl(3.5, 4).rotate([-90, 0, 0]).translate([0, 7.55, 0])).add(hex(M.af, M.t).rotate([0, 0, 30]).rotate([-90, 0, 0]).translate([0, -5.25 - M.t, 0]));
   const nut = hex(N.af, N.t).rotate([0, 0, 30]).rotate([-90, 0, 0]).add(cyl(3.175, 5.5).rotate([-90, 0, 0]).translate([0, -1.6, 0])).translate([0, -HIGH / 2 + 1.62, DEEP / 2]);
-  save("../whole/rod-clamp", Manifold.union([c, ...rods.map((r) => r.intersect(box(-99, 99, -99, 99, -35, 55))), ...[-SX, SX].map((x) => bolt.translate([x, 0, DEEP / 2])), nut, nut.mirror([0, 1, 0])]).rotate([90, 0, 0]).simplify(0.01));
+  save("../whole/rod-clamp", c.rotate([90, 0, 0]).simplify(0.01));
   const pre = 150, g = 9.81;
   console.log({ rods: rods.map((r) => hits(c, r)), bolts: [-SX, SX].map((x) => hits(c, bolt.translate([x, 0, DEEP / 2]))), nut: hits(c, nut), boltTipInside: Math.sqrt((HIGH / 2) ** 2 - (SX - END) ** 2) - 8.5, thinnestAtRod_mm: HIGH / 2 - ROD / 2,
     gripPerRod_N: 0.2 * 2 * pre * (SX - 22) / 8, armStress_MPa: pre * 12.6 / (DEEP * 6.9 ** 2 / 6), tilt_Nmm: 1 * g * 80 * 3 });

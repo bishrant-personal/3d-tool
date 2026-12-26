@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync, readFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FEATURES, type Layer } from "../src/gcode.ts";
-import { checkResin, printSeconds, resinDefaults, resinLayers, resinPrinters, resinTools, sliceResin, storable, type ResinRequest } from "../src/resin.ts";
+import { checkResin, lostIn, printSeconds, resinDefaults, resinLayers, resinPrinters, resinTools, sliceResin, storable, type ResinRequest } from "../src/resin.ts";
 import { defaultCosts } from "../src/config.ts";
 import { outlines } from "../src/resin-preview.ts";
 import { resinCost, resinJob, resinState } from "../src/resins.ts";
@@ -131,6 +131,17 @@ test("support sizes are used, and motion reaches the printer's file", { skip }, 
   assert.deepEqual([thick.warnings, slow.warnings], [[], []]);
 });
 
+test("values the printer's file lost are named, and those it keeps another way aren't", () => {
+  const bottom = { ExposureTime: "30", LiftHeight: "8", LiftSpeed: "60", RetractSpeed: "150", WaitTimeBeforeCure: "2.5", LightPWM: "255" }, normal = { ...bottom, ExposureTime: "2.5", LiftSpeed: "119.4" };
+  const read = { bottom, after: { ...normal, ExposureTime: "20" }, normal, fade: 0 };
+  assert.deepEqual(lostIn(read, { LiftSpeed: 120, BottomLiftSpeed: 60, TransitionLayerCount: 5, ExposureTime: 2.5 }), []);
+  assert.match(lostIn(read, { BottomWaitTimeBeforeCure: 20 })[0], /wait before light of the bottom layers 20 became 2.5/);
+  assert.match(lostIn({ ...read, after: normal }, { TransitionLayerCount: 5, LightPWM: 100 })[0], /no place for layers to fade and light power/);
+  assert.deepEqual(lostIn({ ...read, after: normal, fade: 5 }, { TransitionLayerCount: 5 }), []);
+  // 8 mm up at 60 and down at 150 take 11.2 s.
+  assert.deepEqual(lostIn({ ...read, bottom: { ...bottom, WaitTimeBeforeCure: "0", LightOffDelay: "15.2" } }, { BottomWaitTimeBeforeCure: 4 }), []);
+});
+
 test("whole steps in Creality's files never move faster than asked, or stand still", () => {
   assert.deepEqual(storable("cxdlp", { LiftSpeed: "80", RetractSpeed: "150", BottomLiftSpeed: "20", LiftHeight: "6.6", WaitTimeBeforeCure: "0", TransitionLayerCount: "4" }), { LiftSpeed: "60", RetractSpeed: "120", BottomLiftSpeed: "60", LiftHeight: "7", WaitTimeBeforeCure: "1", TransitionLayerCount: "4" });
   assert.deepEqual(storable("ctb", { LiftSpeed: "80" }), { LiftSpeed: "80" });
@@ -139,7 +150,7 @@ test("whole steps in Creality's files never move faster than asked, or stand sti
 test("a file that can't hold what was asked says so", { skip }, async () => {
   const part = model("small.stl", box(0, 0, 0, 8, 8, 2)), over = { supports_enable: "0", pad_enable: "0" };
   const halot = await resinJob({ model: part, printer: "Creality Halot One Plus CL-79", overrides: { ...over, LiftSpeed: "100" } }, "ab000001");
-  assert.ok(halot.warnings.some((w) => w.includes("LiftSpeed 100 became 60")), halot.warnings.join());
+  assert.ok(halot.warnings.some((w) => w.includes("lift speed 100 became 60")), halot.warnings.join());
   const galaxy = await resinJob({ model: part, printer: "Emake3D Galaxy 1", overrides: over }, "ab000002");
   assert.ok(galaxy.warnings.some((w) => /no exposure times in it/.test(w)), galaxy.warnings.join());
 });
@@ -148,7 +159,7 @@ test("the printer gets a file it can read, and hears of what the file leaves out
   const part = model("small.stl", box(0, 0, 0, 8, 8, 2)), over = { supports_enable: "0", pad_enable: "0" }, start = (f: string) => readFileSync(f).subarray(0, 4).toString("latin1");
   const [saturn, jupiter, mini, halot] = await Promise.all([["Elegoo Saturn 3 Ultra", {}], ["Elegoo Jupiter 2", {}], ["Phrozen Sonic Mini 8K S", {}], ["Creality Halot One Plus CL-79", { WaitTimeAfterCure: "3", pad_enable: "1" }]].map(([printer, more], i) => resinJob({ model: part, printer: printer as string, overrides: { ...over, ...more as object } }, `ab00001${i}`)));
   assert.deepEqual([start(saturn.gcode), start(jupiter.gcode), start(mini.gcode)], ["V3.0", "V5.1", "V3.0"]); assert.match(mini.gcode, /\.prz$/);
-  assert.ok(halot.warnings.some((w) => /no place for WaitTimeAfterCure/.test(w)) && halot.warnings.some((w) => /^Without supports a pad/.test(w)), halot.warnings.join());
+  assert.ok(halot.warnings.some((w) => /no place for .*wait after light/.test(w)) && halot.warnings.some((w) => /^Without supports a pad/.test(w)), halot.warnings.join());
   assert.deepEqual(resinPrinters().find((p) => p.preset === "Wanhao CGR Mono")!.pixel, [50, 50]);
 });
 

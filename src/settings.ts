@@ -1,5 +1,6 @@
 // The settings people reach for first, laid out like a slicer's tabs. Every other OrcaSlicer key still works as an override.
 import { misfit, styleFits, type Field, type Need } from "./fields.ts";
+import { chamberMax, hasnt } from "./makers.ts";
 import { first, modernKey, type Preset, type Profiles } from "./profiles.ts";
 
 export type { Field } from "./fields.ts";
@@ -51,7 +52,7 @@ export const TABS: Tab[] = [
   { title: "Filament", kind: "filament", groups: [
     { title: "Plate temperature", fields: Object.entries({ "Textured PEI Plate": "textured_plate_temp", "High Temp Plate": "hot_plate_temp", "Cool Plate": "cool_plate_temp", "Engineering Plate": "eng_plate_temp", "Supertack Plate": "supertack_plate_temp", "Textured Cool Plate": "textured_cool_plate_temp" })
       .flatMap(([plate, key]) => [{ ...num(`${key}_initial_layer`, "First layer", "°C", 0, 120), plate }, { ...num(key, "Other layers", "°C", 0, 120), plate }]) },
-    { title: "Cooling", fields: [pct("fan_min_speed", "Fan min"), pct("fan_max_speed", "Fan max"), num("slow_down_layer_time", "Slow down below", "s", 0)] },
+    { title: "Cooling", fields: [pct("fan_min_speed", "Fan min"), pct("fan_max_speed", "Fan max"), num("slow_down_layer_time", "Slow down below", "s", 0, 1000)] },
     { title: "Material", fields: [num("filament_density", "Density", "g/cm³", 0.1, 25)] },
   ] },
 ];
@@ -62,7 +63,7 @@ const MORE: [tab: string, group: string, fields: Field[]][] = [
   ["Quality", "Ironing", [pct("ironing_flow", "Ironing flow"), num("ironing_spacing", "Ironing line spacing", "mm", 0.05, 1), num("ironing_speed", "Ironing speed", "mm/s", 1)]],
   ["Quality", "Line width", [width("top_surface_line_width", "Top surface")]],
   ["Quality", "Overhangs", [bool("overhang_reverse", "Reverse walls on even layers")]],
-  ["Quality", "Precision", [num("slice_closing_radius", "Close small gaps up to", "mm", 0, 1), bool("hole_to_polyhole", "Truer small holes"), pick("enable_arc_fitting", "Arc fitting", ["disabled", "enabled", "sparse_infill"]), num("resolution", "Path detail", "mm", 0, 0.1)]],
+  ["Quality", "Precision", [num("slice_closing_radius", "Close small gaps up to", "mm", 0, 1), bool("hole_to_polyhole", "Truer small holes"), pick("enable_arc_fitting", "Arc fitting", ["disabled", "enabled", "sparse_infill"]), num("resolution", "Path detail", "mm", 0.001, 0.1)]],
   ["Quality", "Seam", [pick("seam_slope_type", "Scarf seam", ["none", "external", "all"]), bool("seam_slope_conditional", "Scarf only on smooth curves"), text("scarf_joint_speed", "Scarf seam speed", "mm/s or %", 1), text("seam_gap", "Seam gap", "mm or %")]],
   ["Quality", "Surface", [bool("only_one_wall_top", "One wall on top surfaces"), bool("reduce_crossing_wall", "Avoid crossing walls"), bool("only_one_wall_first_layer", "One wall on first layer"), num("top_solid_infill_flow_ratio", "Top surface flow", undefined, 0.5, 2), pct("min_feature_size", "Smallest printed detail"), text("min_width_top_surface", "One wall threshold", "mm or %"), text("max_travel_detour_distance", "Longest detour", "mm or %")]],
   ["Strength", "Sparse infill", [bool("infill_combination", "Combine infill layers"), text("infill_combination_max_layer_height", "Thickest combined infill", "mm or %"), num("minimum_sparse_infill_area", "Fill small areas solid below", "mm²", 0), num("infill_direction", "Infill direction", "°", 0, 360)]],
@@ -72,7 +73,7 @@ const MORE: [tab: string, group: string, fields: Field[]][] = [
   ["Speed", "Other layers", [num("gap_infill_speed", "Gap fill", "mm/s", 1)]],
   ["Speed", "Overhangs", [bool("enable_overhang_speed", "Slow down for overhangs"), text("overhang_2_4_speed", "Overhang 25-50% speed", "mm/s or %"), text("overhang_3_4_speed", "Overhang 50-75% speed", "mm/s or %"), text("overhang_4_4_speed", "Overhang 75-100% speed", "mm/s or %"), bool("slowdown_for_curled_perimeters", "Slow down where edges curl"), text("overhang_1_4_speed", "Overhang 10-25% speed", "mm/s or %")]],
   ["Speed", "Small details", [num("small_perimeter_threshold", "Small holes: size limit (radius)", "mm", 0), text("small_perimeter_speed", "Small holes: speed", "mm/s or %")]],
-  ["Support", "Support", [num("support_object_xy_distance", "Side gap to the part", "mm", 0, 10), num("support_bottom_z_distance", "Bottom Z distance", "mm", 0, 5), pick("support_base_pattern", "Base pattern", ["default", "rectilinear", "rectilinear-grid", "honeycomb", "lightning", "hollow"]), num("support_base_pattern_spacing", "Base pattern spacing", "mm", 0), bool("independent_support_layer_height", "Separate support layer height")]],
+  ["Support", "Support", [num("support_object_xy_distance", "Side gap to the part", "mm", 0, 10), num("support_bottom_z_distance", "Bottom Z distance", "mm", 0, 5), pick("support_base_pattern", "Base pattern", ["default", "rectilinear", "rectilinear-grid", "honeycomb", "lightning", "hollow"]), num("support_base_pattern_spacing", "Base pattern spacing", "mm", 0, 20), bool("independent_support_layer_height", "Separate support layer height")]],
   ["Support", "Support interface", [num("support_interface_spacing", "Top contact spacing", "mm", 0), pick("support_interface_pattern", "Contact layer pattern", ["auto", "rectilinear", "concentric", "spiralinset", "rectilinear_interlaced", "grid"]), num("support_interface_bottom_layers", "Bottom interface layers", undefined, -1)]],
   ["Support", "Tree branches", [num("tree_support_wall_count", "Tree support walls", undefined, 0, 2), num("tree_support_tip_diameter", "Tree tip size (organic)", "mm", 0.1, 10), num("tree_support_branch_diameter_organic", "Branch diameter (organic)", "mm", 1, 10), num("tree_support_branch_angle_organic", "Branch angle (organic)", "°", 0, 60)]],
   ["Others", "Bed adhesion", [num("brim_object_gap", "Brim gap", "mm", 0, 2), pick("draft_shield", "Draft shield", ["disabled", "enabled"]), num("skirt_height", "Skirt height", "layers", 1, 10000)]],
@@ -81,7 +82,7 @@ const MORE: [tab: string, group: string, fields: Field[]][] = [
   ["Nozzle", "Retraction", [num("filament_retraction_minimum_travel", "Retract only after a move of", "mm", 0)]],
   ["Filament", "Chamber", [{ ...bool("activate_chamber_temp_control", "Heat the chamber"), only: "heated chamber" }, { ...num("chamber_temperature", "Chamber temperature", "°C", 0, 65), only: "heated chamber" }, { ...bool("activate_air_filtration", "Use exhaust fan"), only: "exhaust fan" }, { ...num("during_print_exhaust_fan_speed", "Exhaust fan while printing", "%", 0, 100), only: "exhaust fan" }]],
   ["Filament", "Colour changes", [{ ...num("filament_prime_volume", "Tower purge per change", "mm³", 1, 500), only: "bambu" }, { ...num("filament_minimal_purge_on_wipe_tower", "Minimum purge on tower", "mm³", 0, 200), only: "not bambu" }, { ...bool("filament_long_retractions_when_cut", "Long retraction when cut"), only: "bambu" }]],
-  ["Filament", "Cooling", [bool("dont_slow_down_outer_wall", "Keep outer wall speed steady"), { ...num("additional_cooling_fan_speed", "Side fan speed", "%", 0, 100), only: "side fan" }, num("overhang_fan_speed", "Overhang and bridge fan", "%", 0, 100), num("slow_down_min_speed", "Slowest cooling speed", "mm/s", 1), bool("slow_down_for_layer_cooling", "Slow down so layers cool"), num("close_fan_the_first_x_layers", "No fan for first layers", "layers", 0, 1000), pick("overhang_fan_threshold", "Overhang fan starts at", ["0%", "10%", "25%", "50%", "75%", "95%"]), bool("enable_overhang_bridge_fan", "Extra fan on overhangs")]],
+  ["Filament", "Cooling", [bool("dont_slow_down_outer_wall", "Keep outer wall speed steady"), { ...num("additional_cooling_fan_speed", "Side fan speed", "%", 0, 100), only: "side fan" }, { ...num("overhang_fan_speed", "Overhang and bridge fan", "%", 0, 100), hint: "Only works above the usual fan speed" }, num("slow_down_min_speed", "Slowest cooling speed", "mm/s", 1), bool("slow_down_for_layer_cooling", "Slow down so layers cool"), num("close_fan_the_first_x_layers", "No fan for first layers", "layers", 0, 1000), pick("overhang_fan_threshold", "Overhang fan starts at", ["0%", "10%", "25%", "50%", "75%", "95%"]), bool("enable_overhang_bridge_fan", "Extra fan on overhangs")]],
   ["Filament", "Material", [pct("filament_shrink", "Shrinkage (XY)", 90, 110)]],
 ];
 for (const [tab, title, less] of MORE) {
@@ -119,16 +120,16 @@ for (const f of TABS.flatMap((t) => t.groups.flatMap((g) => g.fields))) {
   if (needs) f.needs = needs;
 }
 
-/** The hottest the chamber gets, from Bambu Lab's pages for the X1E and its H2 printers. */
-export const chamberMax = (printer: string) => /X1E/.test(printer) ? 60 : 65;
+/** Whether its chamber has a heater, by its preset and its maker. */
+export const heated = (machine: Preset) => first(machine.support_chamber_temp_control) === "1" && !hasnt(machine.name ?? "", "heater");
 
 /** The tabs without settings this printer has no use for. */
 export function tabsFor(machine: Preset, vendor: string, hottestBed = 120): Tab[] {
   const has: Record<NonNullable<Field["only"]>, boolean> = {
-    "heated chamber": first(machine.support_chamber_temp_control) === "1", "side fan": first(machine.auxiliary_fan) === "1", "exhaust fan": first(machine.support_air_filtration) === "1",
+    "heated chamber": heated(machine), "side fan": first(machine.auxiliary_fan) === "1" && !hasnt(machine.name ?? "", "side fan"), "exhaust fan": first(machine.support_air_filtration) === "1" && !hasnt(machine.name ?? "", "exhaust fan"),
     "bambu": vendor === "BBL", "not bambu": vendor !== "BBL", "relative extrusion": first(machine.use_relative_e_distances) !== "0",
   };
-  const suited = (f: Field): Field => f.plate ? { ...f, max: hottestBed } : f.key === "chamber_temperature" ? { ...f, max: chamberMax(machine.name ?? ""), ...(/X1E/.test(machine.name ?? "") ? { hint: "Under 40 °C the heater stays off" } : {}) }
+  const suited = (f: Field): Field => f.plate ? { ...f, max: hottestBed } : f.key === "chamber_temperature" ? { ...f, max: chamberMax(machine.name ?? ""), ...(/X1E|K2 P/.test(machine.name ?? "") ? { hint: "Under 40 °C the heater stays off" } : {}) }
     : f.key === "wipe_tower_wall_type" && vendor === "BBL" ? { ...f, options: f.options!.filter((o) => o !== "cone") } : f; // it prints a rectangle instead
   return TABS.map((t) => ({ ...t, groups: t.groups.map((g) => ({ ...g, fields: g.fields.filter((f) => !f.only || has[f.only]).map(suited) })).filter((g) => g.fields.length) }));
 }

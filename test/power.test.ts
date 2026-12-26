@@ -20,8 +20,8 @@ test("average power comes from the person, then the printer, then a usual figure
 
 test("a printer is only heated as far as it goes", () => {
   const p = (name: string) => `Bambu Lab ${name} 0.4 nozzle`;
-  checkHeat(p("X1 Carbon"), { bed: 120 }); checkHeat(p("A1 mini"), { bed: 80, nozzle: 300 }); checkHeat(p("P1S"), { nozzle: 0 });
-  for (const [name, t] of [["A1 mini", { bed: 81 }], ["P1S", { bed: 101 }], ["P2S", { bed: 111 }], ["X1 Carbon", { bed: 121 }], ["P1S", { nozzle: 301 }], ["P1S", { bed: -1 }], ["P1S", { nozzle: NaN }]] as const) assert.throws(() => checkHeat(p(name), t), /can go from 0/, name);
+  checkHeat(p("X1 Carbon"), { bed: 110 }); checkHeat(p("A1 mini"), { bed: 80, nozzle: 300 }); checkHeat(p("P1S"), { nozzle: 0 });
+  for (const [name, t] of [["A1 mini", { bed: 81 }], ["P1S", { bed: 101 }], ["P2S", { bed: 111 }], ["X1 Carbon", { bed: 111 }], ["P1S", { nozzle: 301 }], ["P1S", { bed: -1 }], ["P1S", { nozzle: NaN }]] as const) assert.throws(() => checkHeat(p(name), t), /can go from 0/, name);
 });
 
 test("a price given in rupees stays the same when the dollar moves", () => {

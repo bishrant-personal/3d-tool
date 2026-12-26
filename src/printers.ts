@@ -1,6 +1,6 @@
 import { basename, extname } from "node:path";
 import { BambuLan, openBambuConnect, readFingerprint } from "./bambu.ts";
-import { findPrinter, loadConfig, saveConfig, type PrinterConfig } from "./config.ts";
+import { changeConfig, findPrinter, loadConfig, type PrinterConfig } from "./config.ts";
 import { madeBy } from "./makers.ts";
 import { bedMax, shipped } from "./nozzles.ts";
 import { discover, type Found } from "./discover.ts";
@@ -148,9 +148,7 @@ export async function savePrinter(given: PrinterConfig): Promise<PrinterConfig[]
     await connect(p).status();
   }
   record({ printer: p.id, what: old ? "Changed" : "Added", ok: true, detail: [p.preset, p.connection, p.host].filter(Boolean).join(", ") }, secrets(p));
-  c.printers = [...c.printers.filter((x) => x.id !== p.id), p];
-  saveConfig(c);
-  return c.printers;
+  return changeConfig((c) => { c.printers = [...c.printers.filter((x) => x.id !== p.id), p]; }).printers;
 }
 
 export function checkMatch(job: SliceResult, p: PrinterConfig) {

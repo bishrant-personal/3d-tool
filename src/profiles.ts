@@ -75,7 +75,19 @@ const CORRECT: [RegExp, Record<string, string>][] = [
   [/^Generic PETG-CF @SPARKX/, { nozzle_temperature_range_low: "240", nozzle_temperature_range_high: "270" }], // Bambu Lab's, as this one's 280 to 320 leaves out its own 260
 ];
 /** Printers whose official preset is bigger than the maker says. */
-const SIZES: [RegExp, number, number, number][] = [[/^Anycubic Vyper /, 245, 245, 260], [/^Creality Ender-5 S1 [(\d]/, 220, 220, 280], [/^Creality Ender-3 V3 KE /, 220, 220, 240]];
+const SIZES: [RegExp, number, number, number][] = [[/^Anycubic Vyper /, 245, 245, 260], [/^Creality Ender-5 S1 [(\d]/, 220, 220, 280], [/^Creality Ender-3 V3 KE /, 220, 220, 240], [/^Artillery M1 Pro /, 260, 260, 260]];
+/** The same, where the middle of the plate is the middle of the preset's: Elegoo's comparison of the Neptune 3s and product pages, the Giga's manual, Anycubic's shop, Artillery's Hornet manual, and Prusa's and MatterHackers' pages. */
+const TRIMS: [RegExp, number, number, number][] = [
+  [/^Elegoo Neptune 3 Pro /, 225, 225, 280], [/^Elegoo Neptune 3 Plus /, 320, 320, 400], [/^Elegoo Neptune 3 Max /, 420, 420, 500], [/^Elegoo Neptune 4 (Pro )?[(\d]/, 225, 225, 265], [/^Elegoo Neptune 4 Plus /, 320, 320, 385], [/^Elegoo Neptune 4 Max /, 420, 420, 480],
+  [/^Elegoo OrangeStorm Giga /, 800, 800, 1000], [/^Anycubic Kobra 3 Max /, 420, 420, 500], [/^Artillery Hornet /, 220, 220, 250], [/^Bambu Lab X2D /, 256, 256, 260], [/^Prusa CORE One L /, 300, 300, 330],
+];
+/** Cuts a plate and its height down to a size, about the middle. */
+function trim(preset: Raw, x: number, y: number, z: number): void {
+  const at = (preset.printable_area as string[]).map((p) => p.split("x").map(Number)), ends = [0, 1].map((k) => { const v = at.map((p) => p[k]), mid = (Math.min(...v) + Math.max(...v)) / 2, half = [x, y][k] / 2; return [mid - half, mid + half]; });
+  preset.printable_area = at.map((p) => p.map((v, k) => Math.min(Math.max(v, ends[k][0]), ends[k][1])).join("x"));
+  if (Number(first(preset.printable_height)) > z) preset.printable_height = String(z);
+  if (Array.isArray(preset.extruder_printable_height)) preset.extruder_printable_height = preset.extruder_printable_height.map((h) => String(Math.min(Number(h), z)));
+}
 /** What a plastic weighs where a preset gives nothing or another plastic's. From OrcaSlicer's own generic presets for Bambu Lab. */
 const WEIGHS: Record<string, number> = { ABS: 1.04, ASA: 1.04, PC: 1.2, PETG: 1.27, TPU: 1.22, EVA: 0.94, PE: 0.95, "PE-CF": 0.95 };
 function correct(p: Raw, name: string): void {
@@ -87,6 +99,9 @@ function correct(p: Raw, name: string): void {
   }
   const type = String(first(p.filament_type)), usual = WEIGHS[type], density = Number(first(p.filament_density));
   if (usual && (!density || density === 1.24 && usual < 1.1 || type === "PC" && density < 1.1)) p.filament_density = [String(usual)];
+  // Prusa's INDX ABS gives how much it shrinks where OrcaSlicer wants what is left, and refuses to slice.
+  const left = parseFloat(String(first(p.filament_shrinkage_compensation_z)));
+  if (left < 50) p.filament_shrinkage_compensation_z = [`${100 - left}%`];
   // Full fan cracks these. OrcaSlicer has 10 to 60 % for the same Overture ASA on every other printer.
   if (/^A[BS][SA]$/.test(type) && Number(first(p.fan_min_speed)) === 100) { p.fan_min_speed = ["10"]; p.fan_max_speed = ["60"]; }
   // The Kobra 3 Max comes with a textured plate, and these list every plate but that one.
@@ -157,11 +172,12 @@ export class Profiles {
     const sizes = all.filter((n) => n.replace(at, "") === printer.replace(at, "")).map((n) => at.exec(n)?.[0]);
     throw new Error(`There is no ${size} mm nozzle preset for ${printer}. Sizes: ${sizes.join(", ")} mm.`);
   }
-  /** The preset this printer has for the same filament or process: its own name, then the same product, then the same material or kind. */
-  carry(printer: string, kind: "process" | "filament", name?: string): string | undefined {
+  /** The preset this printer has for the same filament or process: its own name, then the same product, then the same material or kind.
+   *  Coming from another printer (`moved`), one made for this printer goes before a general "@System" one. */
+  carry(printer: string, kind: "process" | "filament", name?: string, moved = false): string | undefined {
     const list = this.compatible(printer, kind);
-    if (!name || list.includes(name)) return name;
-    const twin = list.find((n) => product(n) === product(name));
+    if (!name || list.includes(name) && !(moved && /@System$/.test(name))) return name;
+    const twin = list.find((n) => product(n) === product(name) && !/@System$/.test(n)) ?? list.find((n) => product(n) === product(name));
     if (twin) return twin;
     if (kind === "filament") {
       const type = this.typeOf(name), like = list.filter((n) => type && this.typeOf(n) === type);
@@ -218,6 +234,7 @@ export class Profiles {
     // Some of Creality's give the corners of the plate as one text.
     if (kind === "machine") for (const k of ["printable_area", "bed_exclude_area"]) if (typeof preset[k] === "string") preset[k] = (preset[k] as string).split(",").map((p) => p.trim()).filter(Boolean);
     if (kind === "machine" && raw.instantiation === "true" && raw !== this.user.presets.machine[name]) for (const [which, x, y, z] of SIZES) if (which.test(name)) { preset.printable_area = ["0x0", `${x}x0`, `${x}x${y}`, `0x${y}`]; preset.printable_height = String(z); }
+    if (kind === "machine" && raw.instantiation === "true" && raw !== this.user.presets.machine[name]) for (const [which, x, y, z] of TRIMS) if (which.test(name)) trim(preset, x, y, z);
     // Only official ones: what the person saved is theirs.
     if (kind === "filament" && raw.instantiation === "true" && raw !== this.user.presets.filament[name]) {
       correct(preset, name);
@@ -333,6 +350,10 @@ export class Profiles {
     return said || temperatures[usual] ? usual : ["High Temp Plate", ...Object.keys(temperatures)].find((b) => temperatures[b]) ?? usual;
   }
 
+  isFilament(name: string): boolean {
+    return name in this.user.presets.filament || Object.values(this.store).some((v) => name in v.filament);
+  }
+
   /** Every key that any preset of a kind sets: the settings OrcaSlicer knows for it. */
   knownKeys(kind: Kind): Set<string> {
     const keys = new Set<string>();
@@ -347,6 +368,8 @@ export function forCommandLine(machine: Preset, vendor = ""): Preset {
   // With relative extrusion, on unless a preset turns it off, the count has to restart at each layer. It changes nothing in the print.
   const layer = first(m.layer_change_gcode);
   if (vendor === "Anycubic" && /^marlin/.test(first(m.gcode_flavor)) && first(m.use_relative_e_distances) !== "0" && !/^\s*G92 E0/m.test(`${layer}\n${first(m.before_layer_change_gcode)}`)) m.layer_change_gcode = `${layer}\nG92 E0`.trim();
+  // Elegoo sets the plate back to the first layer's heat after OrcaSlicer changed it, so the heat for other layers never came.
+  if (/^Elegoo OrangeStorm Giga/.test(m.name)) m.layer_change_gcode = String(first(m.layer_change_gcode)).replaceAll("[bed_temperature_initial_layer_single]", "{bed_temperature[initial_extruder]}");
   // Several nozzles that aren't all the plain kind need theirs named, or OrcaSlicer crashes. Prusa's INDX presets leave it out.
   const tips = [m.nozzle_diameter].flat().length;
   if (tips > 1 && !m.extruder_type && first(m.default_nozzle_volume_type) && first(m.default_nozzle_volume_type) !== "Standard") m.extruder_type = Array(tips).fill("Direct Drive");

@@ -65,7 +65,10 @@ test("set up a printer, slice, inspect and print", async () => {
   await tab(f, "Printers");
   await fill(f, "Name", "core"); await fill(f, "Address", prusa.host); await fill(f, "PrusaLink password", "wrong");
   await press(f, "Add printer");
-  await f.getByText(/refused the username or password/).waitFor();
+  await f.getByText(/refused the username or password/).first().waitFor();
+  // What was typed is still there when the tab is drawn again, as after a slice.
+  await tab(f, "Part"); await tab(f, "Printers");
+  assert.deepEqual([await f.getByLabel("Name", { exact: true }).inputValue(), await f.getByLabel("Address", { exact: true }).inputValue()], ["core", prusa.host]);
   await fill(f, "PrusaLink password", "prusa-pass");
   await press(f, "Add printer");
   await press(f, "Remove core"); await press(f, "Cancel");
@@ -79,11 +82,11 @@ test("set up a printer, slice, inspect and print", async () => {
   assert.equal(a.overrides.sparse_infill_density, "35");
   assert.match(await page.evaluate(() => JSON.stringify(window.contexts)), /sparse_infill_density/);
   await shot(page, "2-toolpaths");
-  await f.getByText(/^Layer 260/).waitFor();
+  await f.locator("#l-now strong", { hasText: /^260$/ }).waitFor();
   assert.ok(await redraws(f, page, () => f.getByLabel("Layer shown").fill("90")), "the layer slider");
-  await f.getByText(/^Layer 90/).waitFor();
+  await f.locator("#l-now strong", { hasText: /^90$/ }).waitFor();
   assert.ok(await redraws(f, page, () => press(f, /^Outer wall/, false)), "hiding a feature");
-  for (const cam of ["Top", "Front", "Right", "3D"]) assert.ok(await redraws(f, page, () => f.getByRole("button", { name: cam, exact: true }).press("Enter")), cam);
+  for (const cam of ["Top", "Front", "Right", "Reset view"]) assert.ok(await redraws(f, page, () => f.getByRole("button", { name: cam, exact: true }).press("Enter")), cam);
   assert.ok(await redraws(f, page, () => press(f, "Model")), "showing the model");
   await press(f, "Toolpaths");
   await tab(f, "Cost");
@@ -223,7 +226,7 @@ test("settings: find, change, reset, refuse", async () => {
   await f.getByLabel("Brim width mm").waitFor();
   assert.equal(await f.getByLabel("Wall loops", { exact: true }).count(), 0);
   // OrcaSlicer sets the width itself while the brim is on Automatic, so the field waits for another kind.
-  assert.ok(await f.locator("#f-brim_width").isDisabled()); await f.locator("#f-brim_type").selectOption("outer_only");
+  assert.ok(await f.locator("#f-brim_width").isDisabled()); await f.locator("#f-brim_type-outer_only").click();
   await fill(f, "Brim width mm", "7");
   await f.getByRole("searchbox").fill("zzz"); await f.getByText(/Nothing by that name/).waitFor();
   await f.getByLabel("Setting name").fill("skirt_loops"); await f.getByLabel("Setting value").fill("3"); await press(f, "Add setting");
@@ -270,6 +273,34 @@ test("nozzle size, temperature and heating", async () => {
   await press(f, "Turn heat off"); await f.getByText(/nozzle heater off/).waitFor();
   assert.equal(bambu.commands.at(-1)!.param, "M104 S0\nM140 S0\n");
   await page.close();
+});
+
+test("models are shown in their own colours, out of the filament's or resin's", async () => {
+  const at = (n: string) => join(import.meta.dirname, "..", "models", "ready", `${n}.stl`), cap = at("pebble-clock-cap");
+  const o = await open((await call(client, "open_slicer", { model: cap, printer: P1S })).raw, { theme: "dark" }), { page, f } = o;
+  const picked = () => f.getByLabel(/^Colour of /), says = async () => (await picked().locator("option:checked").textContent())!.trim(), idle = () => f.locator("#working").waitFor({ state: "hidden" });
+  await picked().waitFor(); await idle();
+  assert.equal(await says(), "Black"); await shot(page, "colour-black");
+  const want = async (name: string) => { const i = await picked().locator("option").evaluateAll((l, n) => l.findIndex((x) => x.textContent!.trim() === n), name); assert.ok(i >= 0, name); await picked().selectOption({ index: i }); };
+  assert.ok(await redraws(f, page, () => want("Red")));
+  assert.match((await slice(o)).filaments[0].color, /^#C12E1F$/i);
+  await shot(page, "colour-red");
+  // An added model that shares the filament keeps its look, and it is said how it prints.
+  await f.getByRole("button", { name: "Add a model" }).waitFor();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), press(f, "Add a model")]);
+  await chooser.setFiles(at("pebble-clock-dial")); await f.getByLabel("Colour of pebble-clock-dial.stl").waitFor(); await idle();
+  await want("Blue"); await f.getByText(/print in its one colour/).waitFor(); await shot(page, "colour-two");
+  assert.match((await slice(o)).filaments[0].color, /^#C12E1F$/i);
+  await page.close();
+  // Next time it opens as it was left, and a resin printer has its own colours for it.
+  const again = await open((await call(client, "open_slicer", { model: cap, printer: P1S })).raw), ready = () => again.f.locator("#working").waitFor({ state: "hidden" });
+  await again.f.getByLabel(/^Colour of /).waitFor(); await ready();
+  assert.equal((await again.f.getByLabel(/^Colour of /).locator("option:checked").textContent())!.trim(), "Red");
+  await again.f.locator("#brand").selectOption("Anycubic"); await ready();
+  await again.f.locator("#printer").selectOption("Anycubic Photon Mono M7 Pro"); await ready();
+  const now = (await again.f.getByLabel(/^Colour of /).locator("option:checked").textContent())!.trim();
+  assert.match(now, /red/i); await shot(again.page, "colour-resin");
+  await again.page.close();
 });
 
 test("colours by solid and by height, printed from the AMS", async () => {
@@ -352,7 +383,7 @@ test("a part too big for the plate is cut, pulled apart and sliced", async () =>
   assert.equal(await f.locator("#msg.bad, #body .wrong").count(), 0);
   await f.getByText("Your cost").last().waitFor();
   await f.locator("#pieces").getByRole("button", { name: "Open", exact: true }).click();
-  await f.getByText(/^Layer \d+/).waitFor({ timeout: 90_000 });
+  await f.locator("#l-now strong", { hasText: /^\d+$/ }).waitFor({ timeout: 90_000 });
   await press(f, "Pieces");
   await press(f, "Cut differently");
   await press(f, "Equal pieces"); await fill(f, "Along X", "2");
@@ -503,7 +534,7 @@ test("resin printers have resins, exposure, presets and costs of their own", { s
 test("motion: the print builds up and can be paused; keys move between sections", async () => {
   const { page, f } = await open((await call(client, "slice_model", { model: MODEL, printer: P1S })).raw, { still: false });
   await sliced(page, f);
-  await f.getByText(/^Layer 260/).waitFor();
+  await f.locator("#l-now strong", { hasText: /^260$/ }).waitFor(); assert.equal(await f.locator("#l-all").innerText(), "260");
   await press(f, "Watch it print"); await page.waitForTimeout(400); await f.locator("#l-play").dispatchEvent("click"); // a real click waits for a still frame, and that can take longer than the print
   const at = +await f.getByLabel("Layer shown").inputValue();
   assert.ok(at > 1 && at < 260, String(at));
@@ -600,14 +631,14 @@ test("the cost tab adds up, in dollars and rupees, at any width", async () => {
 
 test("the view cube turns with the plate, and its sides are the views", async () => {
   const o = await open((await call(client, "open_slicer", { model: MODEL, printer: P1S })).raw, { theme: "dark" }), { page, f } = o;
-  const on = () => f.locator("#cube [aria-pressed=true], #home-view[aria-pressed=true]").allInnerTexts(), face = (n: string) => f.locator("#cube").getByRole("button", { name: n, exact: true });
+  const on = () => f.locator("#cube [aria-pressed=true], #home-view[aria-pressed=true]").evaluateAll((l) => l.map((b) => b.getAttribute("aria-label") ?? b.textContent!.trim())), face = (n: string) => f.locator("#cube").getByRole("button", { name: n, exact: true });
   await page.waitForTimeout(300); await shot(page, "40-cube");
-  assert.deepEqual(await on(), ["3D"]);
+  assert.deepEqual(await on(), ["Reset view"]);
   await face("Top").click(); await page.waitForTimeout(400); assert.deepEqual(await on(), ["Top"]);
   await face("Front").press("Enter"); await page.waitForTimeout(400); assert.deepEqual(await on(), ["Front"]);
   const b = (await f.locator("#cube").boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
   assert.ok(await redraws(f, page, async () => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x - 40, y + 24, { steps: 5 }); await page.mouse.up(); }), "dragging the cube turns the plate");
-  assert.deepEqual(await on(), []); await press(f, "3D"); await page.waitForTimeout(400); assert.deepEqual(await on(), ["3D"]);
+  assert.deepEqual(await on(), []); await press(f, "Reset view"); await page.waitForTimeout(400); assert.deepEqual(await on(), ["Reset view"]);
   // The numbers are dragged sideways, or typed after a click.
   const z = f.getByLabel("Rotate Z (°)", { exact: true }), drag = async (label: string, by: number) => { const r = (await f.getByLabel(label, { exact: true }).boundingBox())!; await page.mouse.move(r.x + 20, r.y + r.height / 2); await page.mouse.down(); await page.mouse.move(r.x + 20 + by, r.y + r.height / 2, { steps: 4 }); };
   assert.ok(await redraws(f, page, () => drag("Rotate Z (°)", 60)), "the part turns while the number is dragged"); await shot(page, "41-scrub"); await page.mouse.up();
@@ -626,11 +657,11 @@ test("supports show on the model as settings change", async () => {
   await fill(f, "Rotate Y (°)", "90"); await page.waitForTimeout(900); assert.equal(runs().length, 0, "nothing is sliced while nothing is added");
   await tab(f, "Settings"); await f.getByRole("tab", { name: "Support" }).click();
   assert.equal(await f.locator('#body [data-group="Support"] .row').first().innerText(), "Enable support");
-  assert.deepEqual((await f.locator("#f-support_type option").allInnerTexts()).filter((x) => /painted/.test(x)), [], "painted only is for painted models");
+  assert.deepEqual((await f.locator("[id^=f-support_type-]").evaluateAll((l) => l.map((b) => b.id))).filter((x) => /manual/.test(x)), [], "painted only is for painted models");
   assert.ok(await redraws(f, page, () => f.locator("#f-enable_support").click()), "what needs support is tinted at once"); await shot(page, "50-supports-wait");
   assert.ok(await redraws(f, page, done), "supports appear"); await shot(page, "51-supports");
   assert.equal(await f.locator("#modes [aria-pressed=true]").innerText(), "Model"); assert.equal(runs().length, 1);
-  await f.locator("#f-support_type").selectOption("normal(auto)"); await f.getByText("Updating supports…").waitFor(); await done(); await shot(page, "52-normal"); await f.locator("#cube").getByRole("button", { name: "Under", exact: true }).press("Enter"); await page.waitForTimeout(400); await shot(page, "54-under"); await press(f, "3D");
+  await f.locator("[id='f-support_type-normal(auto)']").click(); await f.getByText("Updating supports…").waitFor(); await done(); await shot(page, "52-normal"); await f.locator("#cube").getByRole("button", { name: "Under", exact: true }).press("Enter"); await page.waitForTimeout(400); await shot(page, "54-under"); await press(f, "Reset view");
   assert.equal(runs().at(-1)!.arguments.overrides.support_type, "normal(auto)");
   // Going back to what is already sliced needs no slicing, and going off takes them away.
   const n = runs().length; assert.ok(await redraws(f, page, () => f.locator("#f-enable_support").click())); await page.waitForTimeout(900); assert.equal(runs().length, n);
@@ -671,4 +702,48 @@ test("a long dropdown can be searched, and shows what matched", async () => {
   await page.close();
 });
 
+test("a long visit: what is on show stays what gets sliced", async () => {
+  const o = await open((await call(client, "open_slicer", { model: TWO, printer: P1S })).raw), { page, f, sent } = o, idle = () => f.locator("#working").waitFor({ state: "hidden", timeout: 60_000 });
+  await f.getByText(/2 separate solids/).waitFor();
+  // Something typed wrong for a filament goes with it, instead of stopping every slice without a word.
+  await tab(f, "Filament"); await press(f, "Add a filament"); await f.getByLabel("Colour of filament 2").waitFor(); await idle();
+  await tab(f, "Nozzle"); await f.locator("#f-nozzle_temperature").fill("9999"); await f.locator("#f-nozzle_temperature").press("Tab");
+  await tab(f, "Filament"); await press(f, "Remove filament 2"); await idle();
+  assert.equal((await slice(o)).filaments.length, 1);
+  // High flow is still on after a resin printer, and so are its numbers.
+  await tab(f, "Nozzle"); await press(f, "High flow"); await idle();
+  const preset = await f.locator("#filament").inputValue();
+  await f.locator("#brand").selectOption("Phrozen"); await idle();
+  await f.locator("#brand").selectOption("Bambu Lab"); await idle();
+  assert.equal(await f.locator("#filament").inputValue(), preset);
+  const w = await slice(o), g = readFileSync((await call(client, "slice_model", w)).data.job.gcode, "utf8");
+  assert.equal(w.high_flow, true);
+  await tab(f, "Settings"); await f.getByLabel("Find a setting").fill("outer wall speed");
+  assert.equal(await f.locator("#f-outer_wall_speed").inputValue(), /^; outer_wall_speed = (\d+)/m.exec(g)![1]);
+  // Another brand and back gives the profile made for this printer.
+  await f.locator("#brand").selectOption("Prusa"); await idle(); await f.locator("#brand").selectOption("Bambu Lab"); await idle();
+  assert.equal(await f.locator("#filament").inputValue(), preset);
+  // Pieces are asked for with the same nozzle, and say when settings have changed since.
+  await tab(f, "Cut"); await press(f, "Equal pieces"); await fill(f, "Along X", "2"); await cutIt(f); await isCut(f);
+  await f.locator("#slice-all").click(); await f.getByText("Print time").last().waitFor({ timeout: 90_000 }); await idle();
+  assert.equal(sent.findLast((x) => x.name === "panel_slice_pieces")!.arguments.high_flow, true);
+  assert.equal(await f.getByText(/Settings have changed since these were sliced/).count(), 0);
+  await tab(f, "Settings"); await f.getByLabel("Find a setting").fill("wall loops"); await f.locator("#f-wall_loops").fill("6"); await f.locator("#f-wall_loops").press("Tab");
+  await tab(f, "Cut"); await f.getByText(/Settings have changed since these were sliced/).waitFor();
+  await f.locator("#brand").selectOption("Prusa"); await idle(); await f.getByText(/These pieces were cut for the Bambu Lab P1S/).waitFor();
+  await page.close();
+});
+
+test("the part can be looked into before it is sliced, and choices are pictures", async () => {
+  const o = await open((await call(client, "open_slicer", { model: MODEL, printer: P1S })).raw, { theme: "dark" }), { page, f } = o, on = () => f.locator("#modes [aria-pressed=true]").innerText();
+  await tab(f, "Settings"); await f.getByRole("tab", { name: "Strength" }).click(); assert.equal(await on(), "Model");
+  assert.ok(await redraws(f, page, () => f.locator("#f-sparse_infill_pattern-honeycomb").click())); assert.equal(await on(), "Inside"); await shot(page, "62-inside");
+  assert.equal(await f.locator("#f-sparse_infill_density").inputValue(), "15"); assert.ok(await redraws(f, page, () => fill(f, "Density %", "40").catch(() => f.locator("#f-sparse_infill_density").fill("40")))); assert.equal(await f.getByRole("slider", { name: "Density" }).inputValue(), "40");
+  const r = f.getByLabel("Layer shown"), all = +(await f.locator("#l-all").innerText()); assert.equal(all, 260);
+  assert.ok(await redraws(f, page, () => r.evaluate((e) => { (e as HTMLInputElement).value = "200"; e.dispatchEvent(new Event("input", { bubbles: true })); }))); assert.equal(await f.locator("#l-now strong").innerText(), "200");
+  await press(f, /^All \d+ patterns$/); await f.locator("#f-sparse_infill_pattern-lightning").click(); await f.getByText(/shows in the toolpaths after slicing/).waitFor(); await f.locator("#f-sparse_infill_pattern-cubic").click();
+  for (const [t, id] of [["Quality", "seam_position"], ["Quality", "wall_generator"], ["Support", "support_type"], ["Others", "brim_type"]]) { await f.locator("#body").getByRole("tab", { name: t, exact: true }).click(); assert.ok(await f.locator(`[id^=f-${id}-] svg`).count() > 1, id); }
+  const a = await slice(o); assert.deepEqual([a.overrides.sparse_infill_pattern, parseInt(a.overrides.sparse_infill_density)], ["cubic", 40]); assert.equal(await on(), "Toolpaths");
+  await page.close();
+});
 test("nothing went wrong in the browser", () => assert.deepEqual(errors, []));

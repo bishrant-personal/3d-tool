@@ -1,5 +1,5 @@
 /** Little solids for the buttons over the plate, all drawn from the same corner. */
-export type Solid = "3d" | "top" | "front" | "side" | "model" | "paths" | "pieces" | "filaments" | "waiting";
+export type Solid = "3d" | "top" | "front" | "side" | "model" | "inside" | "paths" | "pieces" | "filaments" | "waiting";
 
 /** A box seen from a corner: its top, its front (left) and its side (right). */
 const box = (x: number, y: number, w: number, h: number, lit: string[] = ["a", "b", "c"]) => {
@@ -10,6 +10,7 @@ const cube = (...lit: string[]) => box(12, 7.5, 8.6, 9, lit);
 const DRAWN: Record<Solid, string> = {
   "3d": cube("a", "b", "c"), top: cube("lit", "off", "off"), front: cube("off", "lit", "off"), side: cube("off", "off", "lit"),
   model: `${box(12, 12.5, 9, 4.6)}<path class="b" d="M8 5.6v6.4a4 2 0 0 0 4 2z"/><path class="c" d="M16 5.6v6.4a4 2 0 0 1-4 2V5.6z"/><ellipse class="a" cx="12" cy="5.6" rx="4" ry="2"/>`,
+  inside: `${box(12, 9.5, 9, 7)}<path class="wire" d="M7.5 7.25l9 4.5M10.5 5.75l6 3M7.5 11.75l9-4.5M5.5 9l5-2.5M13.5 13l5-2.5"/>`,
   paths: [16, 11.6, 7.2].map((y) => box(12, y, 8.6, 1.9)).join(""),
   pieces: box(7, 9.5, 5, 6) + box(17, 9.5, 5, 6),
   filaments: box(12, 12, 8.6, 4.6, ["off", "off", "off"]) + box(12, 7, 8.6, 4.4),

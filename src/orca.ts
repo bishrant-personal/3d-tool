@@ -1,23 +1,24 @@
 // Runs OrcaSlicer's own command line. SliceBridge never generates G-code itself.
-import { madeBy } from "./makers.ts";
+import { chamberMax, madeBy } from "./makers.ts";
 import { MATERIALS, abrasive, bedLimit, cautions, clogs, hasHighFlow, isHard, shipped, twoNozzles, type Material } from "./nozzles.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, copyFileSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
+import { createInterface } from "node:readline";
 import { basename, extname, join } from "node:path";
-import { dataDir, loadConfig } from "./config.ts";
+import { dataDir, loadConfig, replaceFile } from "./config.ts";
 import { powerOf } from "./power.ts";
 import { filamentPrice } from "./prices.ts";
 import { cost, type Cost } from "./cost.ts";
-import { extent, loadMesh, merge, objectsOf, painted, placement, reachable, settle, transform, type Mesh } from "./mesh.ts";
+import { extent, loadMesh, merge, objectsOf, painted, placement, settle, transform, type Mesh } from "./mesh.ts";
 import { bestSide } from "./orient.ts";
 import { allPlaced, checkPlate, footprint, groupsOf, isRound, overlapped, type Place } from "./plate.ts";
-import { flatten, toStl, type Indexed } from "./solid.ts";
+import { flatten, fromSolid, toSolid, toStl, type Indexed } from "./solid.ts";
 import { findModel, keepNewest, plainName, sliceable } from "./model.ts";
 import { first, forNozzle, loadProfiles, product, type Profiles, forCommandLine } from "./profiles.ts";
-import { applyOverrides, BED_TYPES, bedTemperatures, chamberMax, PLATES, type Overrides } from "./settings.ts";
+import { applyOverrides, BED_TYPES, bedTemperatures, heated, PLATES, type Overrides } from "./settings.ts";
 
 function candidates(): string[] {
   const set = process.env.ORCA_SLICER;
@@ -199,6 +200,13 @@ export async function slice(req: SliceRequest, id = randomBytes(4).toString("hex
   for (const c of colors) if (!/^#[0-9a-f]{6}$/i.test(c)) throw new Error(`"${c}" isn't a colour like #FF8800`);
 
   const processPreset = pr.resolve(vendor, "process", processName), fitted = shipped(known), material = req.nozzleMaterial ?? fitted.material, hints: string[] = [];
+  // Kept from another printer, or asked for without knowing. OrcaSlicer leaves it out without a word.
+  if (!heated(machine)) for (const from of [req, ...wanted]) if (from.overrides && ["activate_chamber_temp_control", "chamber_temperature"].some((k) => k in from.overrides!)) {
+    const { activate_chamber_temp_control: on, chamber_temperature: _, ...rest } = from.overrides;
+    from.overrides = rest;
+    const say = `${product(printer)} has no chamber heater, so that setting was left out.`;
+    if (!/^(0|false)$/.test(String(on ?? "1")) && !hints.includes(say)) hints.push(say);
+  }
   const sets = names.map((n, i) => applyOverrides(pr, processPreset, forNozzle(pr.resolve(vendor, "filament", n), material, fitted.material), { ...req.overrides, ...wanted[i].overrides }));
   const set = applyOverrides(pr, processPreset, sets[0].filament, req.overrides ?? {});
   const usualBed = pr.bedFor(printer, bedTemperatures(sets[0].filament));
@@ -236,6 +244,11 @@ export async function slice(req: SliceRequest, id = randomBytes(4).toString("hex
   const chose = bedType !== "High Temp Plate" || sets.every((x) => bedTemperatures(x.filament)["Textured PEI Plate"]) ? bedType : "";
   hints.push(...cautions(names.map((n, i) => ({ preset: n, type: first(sets[i].filament.filament_type) })), known, chose, wanted.length < 2 ? undefined : vendor === "BBL" ? "AMS" : vendor === "Anycubic" && !/Kobra X/.test(known) ? "ACE" : madeBy(known) && !/Creator 5|D3 Pro/.test(known) ? "filament changer" : undefined));
   const thick = Number(first(set.process.layer_height)), [thin, most] = ["min", "max"].map((k) => Number(first(machine[`${k}_layer_height`])));
+  const missing = ["support_filament", "support_interface_filament"].map((k) => Number(first(set.process[k]))).find((n) => n > names.length);
+  if (missing && first(set.process.enable_support) === "1") throw new Error(`This profile prints supports with filament ${missing}, and there ${names.length === 1 ? "is 1" : `are ${names.length}`}. Add that filament, or choose another profile.`);
+  for (const [k, v] of Object.entries(set.applied)) if (/_filament(_id)?$/.test(k) && Number(v) > names.length) throw new Error(`${k} is filament ${v}, and there ${names.length === 1 ? "is 1" : `are ${names.length}`}.`);
+  const tallest1 = Math.max(thick, Number(first(set.process.initial_layer_print_height)) || 0);
+  if (tallest1 > size + 1e-6) throw new Error(`Layers of ${tallest1} mm are thicker than the ${size} mm nozzle is wide. Use ${size} mm or less.`);
   if (most && thick > most + 1e-6) hints.push(`Layers of ${thick} mm are thicker than the ${most} mm this nozzle is meant for, so they may not hold together.`);
   else if (thin && thick < thin - 1e-6) hints.push(`Layers of ${thick} mm are thinner than the ${thin} mm this nozzle is meant for, so the surface may be rough.`);
   if (req.process && !fits("process", req.process)) hints.push(`${product(req.process)} has no version for a ${size} mm nozzle, so this uses ${product(processName)}.`);
@@ -259,10 +272,13 @@ export async function slice(req: SliceRequest, id = randomBytes(4).toString("hex
 
   const dir = jobDir(id);
   mkdirSync(dir, { recursive: true });
+  // Another copy of the tool that shares this folder can tell from this that the job is still going.
+  writeFileSync(join(dir, "running"), String(globalThis.process.pid));
   const write = (name: string, data: object) => { const f = join(dir, name); writeFileSync(f, JSON.stringify(data)); return f; };
   const m = write("machine.json", { ...machine, name: pr.systemPrinter(printer), from: "system" });
   const process = { ...set.process, from: "system", curr_bed_type: bedType, post_process: [] };
-  const fs = sets.map((x, i) => write(`filament_${i + 1}.json`, { ...Object.fromEntries(Object.entries(x.filament).filter(([k, v]) => !(k.startsWith("filament_flush_") && [v].flat().includes("nil")))), from: "system" }));
+  // An empty note crashes OrcaSlicer's command line.
+  const fs = sets.map((x, i) => write(`filament_${i + 1}.json`, { ...Object.fromEntries(Object.entries(x.filament).filter(([k, v]) => !(k.startsWith("filament_flush_") && [v].flat().includes("nil")) && !(k === "filament_notes" && v === ""))), from: "system" }));
   const name = plainName(basename(model, extname(model)));
   const layer = Number(first(set.process.layer_height)) || 0.2;
   // OrcaSlicer's command line can't repeat a 3MF, so its copies are placed here too.
@@ -277,24 +293,30 @@ export async function slice(req: SliceRequest, id = randomBytes(4).toString("hex
   }
   let want = height;
 
-  const attempt = async (tower?: number[]) => {
-    const p = write("process.json", { ...process, ...(tower ? { wipe_tower_x: [String(tower[0])], wipe_tower_y: [String(tower[1])] } : {}) });
+  // OrcaSlicer writes the path it is given into some files, and with it the names of the person's folders.
+  const part = `${name}${extname(file).toLowerCase()}`;
+  if (!compose) copyFileSync(file, join(dir, part));
+  // A filament without a nozzle of its own goes in the one nobody asked for.
+  const free = wanted.some((f) => f.nozzle === 1) && !wanted.some((f) => f.nozzle === 2) ? 2 : 1;
+  const attempt = async (tower?: number[], more: object = {}) => {
+    const p = write("process.json", { ...process, ...more, ...(tower ? { wipe_tower_x: [String(tower[0])], wipe_tower_y: [String(tower[1])] } : {}) });
     const args = ["--load-settings", `${m};${p}`, "--load-filaments", fs.join(";"), ...(wanted.length > 1 ? ["--filament-colour", colors.join(";")] : []), ...(highFlow ? ["--nozzle-volume-type", Array([machine.nozzle_diameter].flat().length).fill("High Flow").join(",")] : []),
-      ...(wanted.some((f) => f.nozzle) ? ["--filament-map-mode", "Manual", "--filament-map", wanted.map((f) => f.nozzle ?? 1).join(",")] : [])];
-    if (compose) args.push("--load-assemble-list", write("plate.json", await plate()));
+      ...(wanted.some((f) => f.nozzle) ? ["--filament-map-mode", "Manual", "--filament-map", wanted.map((f) => f.nozzle ?? free).join(",")] : [])];
+    if (compose) args.push("--align-to-y-axis=0", "--load-assemble-list", write("plate.json", await plate()));
     else {
       // Without --ensure-on-bed, a scaled or turned part stays centred where it was, and whatever is under the bed is cut off.
-      args.push("--ensure-on-bed", "--arrange", "1", "--orient", orient === "auto" ? "1" : "0");
+      // On printers with a moving plate OrcaSlicer turns a part along it by itself, so that is off.
+      args.push("--ensure-on-bed", "--arrange", "1", "--align-to-y-axis=0", "--orient", orient === "auto" ? "1" : "0");
       if (scale !== 1) args.push("--scale", String(scale));
       for (const [i, flag] of ["--rotate-x", "--rotate-y", "--rotate"].entries()) if (stand[i]) args.push(flag, String(stand[i]));
       if (copies > 1) args.push("--clone-objects", String(copies));
     }
-    args.push("--slice", "0", "--export-statistics", "--debug", "2", "--outputdir", dir, "--export-3mf", `${name}.gcode.3mf`, ...(compose ? [] : [reachable(file, dir)]));
+    args.push("--slice", "0", "--export-statistics", "--debug", "2", "--outputdir", dir, "--export-3mf", `${name}.gcode.3mf`, ...(compose ? [] : [part]));
     return run(args, dir, 60 * 60_000);
   };
 
   /** Several bodies, colours or models: each is placed here and listed for OrcaSlicer, which arranges the plate. */
-  let list: object | undefined;
+  let list: object | undefined, cutColours = false;
   const plate = async () => {
     if (list) return list;
     const objects: object[] = [];
@@ -333,6 +355,7 @@ export async function slice(req: SliceRequest, id = randomBytes(4).toString("hex
       if (orient === "auto") { const { matrix } = bestSide(main.map((x) => x.b)); for (const x of main) x.b = transform(x.b, matrix); }
       const high = settle(main.map((x) => x.b))[2], above = bands.filter((b) => b.from < high);
       want = Math.max(want, high); left = Math.max(left, bands.length - above.length);
+      if (cutColours && above.length) { put(basename(model), await slabs(main.map((x) => x.b), above), g.count, g.at); continue; }
       // OrcaSlicer ignores height ranges on an object made of several bodies, so those become one body first.
       put(basename(model), above.length ? [{ b: merge(main.map((x) => x.b)), filament: 1 }] : main, g.count, g.at, above.length ? above.map((b, i) => ({ min_z: b.from, max_z: above[i + 1]?.from ?? high + 1, range_params: { extruder: String(b.filament), layer_height: String(layer) } })) : undefined);
     }
@@ -352,17 +375,42 @@ export async function slice(req: SliceRequest, id = randomBytes(4).toString("hex
   };
 
   let { code, output } = await attempt();
+  // Now and then it dies while writing a file of just the wrong length, always for the same job. A note in the file, which the printer never reads, is enough.
+  if (code === null || code === 139 || (code | 0) < -1000) ({ code, output } = await attempt(undefined, { notes: "Sliced again" }));
+  // Beside something of another height it takes no height ranges, so the part is cut where its colour changes.
+  const uneven = () => code !== 0 && bands.length > 0 && !cutColours && /variable layer height/i.test(output);
+  if (uneven()) { cutColours = true; list = undefined; ({ code, output } = await attempt()); }
   if (code !== 0 && touching) throw new Error(`${touching}, which OrcaSlicer won't slice. Move them apart, or arrange the plate again.`);
   if (touching) hints.push(`${touching}, so they may print joined together.`);
   // OrcaSlicer's own spot for the purge tower can be off the plate on printers with several nozzles.
   const [w, d] = across, spots = [[0.2 * w, 0.2 * d], [0.15 * w, 0.7 * d], [0.6 * w, 0.75 * d]];
-  while (code !== 0 && /prime tower.*outside|tower.*(collid|conflict|overlap)/i.test(output) && spots.length) ({ code, output } = await attempt(spots.shift()!.map(Math.round)));
+  // It says nothing about a tower that stands in a part, but for its number.
+  const blocked = () => code !== 0 && (/prime tower.*outside|tower.*(collid|conflict|overlap)/i.test(output) || (code! | 0) === -101 && names.length > 1);
+  if (blocked() && Number(first(set.process.wipe_tower_rotation_angle))) ({ code, output } = await attempt(undefined, { wipe_tower_rotation_angle: "0" }));
+  while (blocked() && spots.length || uneven()) {
+    if (uneven()) { cutColours = true; list = undefined; spots.unshift([0.2 * w, 0.2 * d]); }
+    ({ code, output } = await attempt(spots.shift()!.map(Math.round), { wipe_tower_rotation_angle: "0" }));
+  }
+  if (blocked()) throw new Error(["There is no room for the purge tower beside what is on this plate. Move the parts away from a corner, print fewer, or turn off the purge tower.", ...hints].join("\n"));
 
   const plates = readdirSync(dir).filter((x) => /^plate_\d+\.gcode$/.test(x));
   if (code !== 0 || !plates.length) {
     let reason = "";
     try { reason = JSON.parse(readFileSync(join(dir, "result.json"), "utf8")).error_string; } catch { /* written on Linux only */ }
     const log = output.split("\n").map((l) => l.replace(/Slic3r::CLI::run found error.*$/, "").trim()).filter((l) => l && !/XDG_RUNTIME_DIR/.test(l)).slice(-6).join("\n");
+    const known = REASONS.find(([r]) => r.test(log));
+    if (known) throw new Error([known[1], ...hints].join("\n"));
+    // It refuses an object with empty layers in it, supports or not, and gives only a number.
+    if ((code! | 0) === -100 && orient === "keep") {
+      const g = groupsOf({ places, copies, rotate, scale })[0], solids = mesh.bodies.map((x) => transform(x, placement(g.rotate, g.scale)));
+      settle(solids);
+      const spans = solids.map(({ points: q }) => { let low = Infinity, high = -Infinity; for (let i = 2; i < q.length; i += 3) { low = Math.min(low, q[i]); high = Math.max(high, q[i]); } return [low, high]; }).sort((x, y) => x[0] - y[0]);
+      let top = 0;
+      for (const [low, high] of spans) {
+        if (low > top + 0.01) throw new Error([`The way this lies, there is nothing between ${top.toFixed(1)} and ${low.toFixed(1)} mm, so everything above that would hang in the air. Turn it so all of its solids stand on the plate.`, ...hints].join("\n"));
+        top = Math.max(top, high);
+      }
+    }
     if (/empty first layer/i.test(log)) throw new Error([`This part barely touches the plate the way it lies now, so the first layer would be empty. ${orient === "keep" ? "Turn it onto a flat side, or t" : "T"}urn on supports.`, ...hints].join("\n"));
     throw new Error([`OrcaSlicer could not slice this ${mm} mm part (error ${code! | 0}). ${reason}`, ...hints, log].join("\n").trim());
   }
@@ -370,7 +418,7 @@ export async function slice(req: SliceRequest, id = randomBytes(4).toString("hex
 
   const gcode = join(dir, "plate_1.gcode");
   const stats = JSON.parse(readFileSync(join(dir, "plate_1.statistics.json"), "utf8")).summary;
-  const warnings = [...hints, ...warningsFrom(dir, output)];
+  const warnings = [...new Set(hints), ...warningsFrom(dir, output)];
   if ([set.process.post_process].flat().some(Boolean)) warnings.push("This process preset runs a post-processing script. SliceBridge doesn't run scripts, so it was skipped.");
   const written = readEnds(gcode);
   // Never pass off part of a model as the whole. When OrcaSlicer picks the side to lay it on, the height isn't known here.
@@ -389,18 +437,41 @@ export async function slice(req: SliceRequest, id = randomBytes(4).toString("hex
       if (got !== undefined && actual[k] !== v && !same(got, v)) ignored.add(`${k} was set to ${v}, but OrcaSlicer used ${got}`);
     }
   });
-  warnings.push(...ignored);
+  warnings.push(...ignored, ...beyond(actual, sets.map((s) => s.applied)));
+  const lift = Number(actual.filament_retract_lift_below?.split(",")[0]) || 0;
+  if (lift && lift < mesh.size[2] * scale && sets.some((s) => Number(s.applied.filament_z_hop) > 0)) warnings.push(`This preset only lifts the nozzle for the first ${lift} mm, so Z hop does nothing above that.`);
   type Used = { id: number; length: number; weight: number; prime_tower?: { weight: number }; flush?: { weight: number } };
+  // Colour changes that OrcaSlicer doesn't count right, for the printers known to have them.
+  if (names.length > 1) {
+    const { station, flushed, changes } = await purges(gcode, names.length);
+    // It counts only what is swapped inside a nozzle, not one tool taking over from another.
+    stats.filament_changes = Math.max(stats.filament_changes ?? 0, changes);
+    for (const u of stats.filaments as Used[]) {
+      const i = u.id - 1, each = u.length ? u.weight / u.length : 0, before = u.flush?.weight ?? 0;
+      if (flushed && before) { u.flush = { weight: flushed[i] * each }; u.length += flushed[i] - before / each; u.weight += flushed[i] * each - before; }
+      if (station) { stats.weight += station.all[i] * each - u.weight; u.flush = { weight: station.purged[i] * each }; u.length = station.all[i]; u.weight = station.all[i] * each; }
+    }
+  }
   const used = stats.filaments as Used[], cents = (n: number) => Math.round(n * 100) / 100;
   const filaments = names.map((preset, i): UsedFilament => {
     const u = used.find((x) => x.id === i + 1);
     return { preset, color: colors[i], material: first(sets[i].filament.filament_type), overrides: applyOverrides(pr, processPreset, sets[i].filament, wanted[i].overrides ?? {}).applied, grams: cents(u?.weight ?? 0), wasteGrams: cents((u?.prime_tower?.weight ?? 0) + (u?.flush?.weight ?? 0)) };
   });
   const wasteGrams = cents(filaments.reduce((a, f) => a + f.wasteGrams, 0));
+  if (first(set.process.enable_support) === "1" && Object.keys(set.applied).some((k) => k.includes("support")) && !Object.keys(stats.features).some((k) => /^support/i.test(k))) {
+    if (/manual/.test(first(set.process.support_type))) warnings.push("No supports were printed: this support type only puts them where the model file was painted. Choose an automatic one.");
+    else if (first(set.process.support_on_build_plate_only) === "1") warnings.push("No supports were printed. \"On build plate only\" is on, so overhangs above the part itself get none.");
+  }
   const idle = filaments.flatMap((f, i) => f.grams ? [] : [i + 1]);
-  if (idle.length) warnings.push(`Filament ${idle.join(" and ")} isn't used anywhere in this print.`);
+  if (idle.length) warnings.push(`Filament ${idle.join(" and ")} ${idle.length > 1 ? "aren't" : "isn't"} used anywhere in this print.`);
   if (wasteGrams > 0.3 * stats.weight && wasteGrams > 5) warnings.push(`${Math.round(wasteGrams / stats.weight * 100)}% of the filament is purged when changing colours. Printing several copies at once, or colouring by height, wastes much less per part.`);
   if (sides && map && filaments.filter((f) => f.grams).length > 1) warnings.push(`Load each filament on its own side: ${filaments.map((f, i) => `filament ${i + 1} in the ${sides[(map[i] ?? 1) - 1].toLowerCase()} nozzle`).join(", ")}.`);
+  // Filaments that share a nozzle and need very different heat. The H2C's right side swaps the whole hotend, so each has its own there.
+  if (sides && map && names.length > 1) for (const side of /H2C/.test(printer) ? [1] : [1, 2]) {
+    const here = names.map((_, i) => i).filter((i) => filaments[i].grams && (map[i] ?? 1) === side), at = (i: number, k: string) => Number(first(sets[i].filament[k])) || 0;
+    const pair = here.flatMap((a) => here.map((b) => [a, b])).find(([a, b]) => { const heat = at(a, "nozzle_temperature"), low = at(b, "nozzle_temperature_range_low"), high = at(b, "nozzle_temperature_range_high"); return heat && high && (heat < low || heat > high); });
+    if (pair) warnings.push(`Filaments ${pair.map((i) => i + 1).sort().join(" and ")} share the ${sides[side - 1].toLowerCase()} nozzle and need very different temperatures, so it may clog. Give each its own nozzle.`);
+  }
   const { costs, printers } = loadConfig();
   const result: SliceResult = {
     id, model, printer, process: processName, filament: names[0], bedType, bedTemperature: bedTemperatures(sets[0].filament)[bedType],
@@ -412,13 +483,28 @@ export async function slice(req: SliceRequest, id = randomBytes(4).toString("hex
     cost: cost({ filaments: filaments.map((f, i) => ({ preset: f.preset, grams: used.find((x) => x.id === i + 1)?.weight ?? 0, type: String(first(sets[i].filament.filament_type) ?? ""), ...filamentPrice(f.preset, String(first(sets[i].filament.filament_type) ?? ""), Number(first(sets[i].filament.filament_cost)) || 0) })), seconds: stats.time, copies, power: powerOf(pr.systemPrinter(printer), String(first(sets[0].filament.filament_type) ?? ""), costs, printers.find((x) => sameButNozzle(x.preset, printer))?.averageWatts) }, costs),
     gcode, project: join(dir, `${name}.gcode.3mf`),
   };
-  write("slicebridge.json", result);
-  for (const f of readdirSync(dir)) if (/^(body_\d+|model)\.(stl|obj|3mf)$/i.test(f)) rmSync(join(dir, f)); // they can be large, and the 3MF holds them
+  replaceFile(join(dir, "slicebridge.json"), JSON.stringify(result));
+  rmSync(join(dir, "running"), { force: true });
+  if (!compose) rmSync(join(dir, part), { force: true });
+  for (const f of readdirSync(dir)) if (/^(body_\d+|model)\.(stl|obj|3mf|step|stp)$/i.test(f)) rmSync(join(dir, f)); // they can be large, and the 3MF holds them
   keepNewest(join(dataDir(), "jobs"), 60, /^[a-z0-9]{8}$/);
   return result;
 }
 
 /** True for the same printer, whatever size of nozzle it has. */
+/** What was asked for but is more than the printer does. OrcaSlicer lowers accelerations without a word, and the printer itself lowers speeds. */
+export function beyond(used: Record<string, string>, asked: Record<string, string>[]): string[] {
+  const out = new Set<string>();
+  // The first of each pair is the normal mode, the second a quiet one.
+  const usual = (k: string) => Number(used[`machine_max_${k}`]?.split(",")[0]) || 0, xy = (kind: string) => Math.max(usual(`${kind}_x`), usual(`${kind}_y`));
+  for (const [k, v] of asked.flatMap((a) => Object.entries(a))) {
+    const n = /^-?[\d.]+$/.test(v) ? Number(v) : NaN, speed = /_speed$/.test(k) && !/fan|volumetric|^slow_down/.test(k), acceleration = /_acceleration$/.test(k);
+    const top = k === "filament_retraction_speed" ? usual("speed_e") : speed ? xy("speed") : k === "travel_acceleration" ? usual("acceleration_travel") || xy("acceleration") : acceleration ? Math.min(...[usual("acceleration_extruding"), xy("acceleration")].filter(Boolean)) : 0;
+    if (top && Number.isFinite(top) && n > top + 1e-6) out.add(`${k} is ${v}, but this printer's profile stops at ${top} ${acceleration ? "mm/s²" : "mm/s"}, so it prints at that.`);
+  }
+  return [...out];
+}
+
 export const sameButNozzle = (a: string, b: string) => a.replace(/\d\.\d+(?= nozzle)/, "") === b.replace(/\d\.\d+(?= nozzle)/, "");
 
 /** The settings and header sit at the ends of the file, which can be larger than a string may be. */
@@ -438,9 +524,47 @@ export function turnedHeight(m: Pick<Mesh, "bodies">, [x, y]: number[]): number 
   return max - min;
 }
 
+function stillRunning(dir: string): boolean {
+  try {
+    const pid = Number(readFileSync(join(dir, "running"), "utf8"));
+    if (!pid || pid === process.pid || Date.now() - statSync(join(dir, "running")).mtimeMs > 3 * 3_600_000) return false;
+    process.kill(pid, 0); // asks only whether it is there
+    return true;
+  } catch (e) { return (e as NodeJS.ErrnoException).code === "EPERM"; }
+}
+
+/** A part cut flat where its colour changes, each piece with its own filament. */
+async function slabs(bodies: Indexed[], bands: { from: number; filament: number }[]): Promise<{ b: Indexed; filament: number }[]> {
+  settle(bodies);
+  let rest = await toSolid(bodies), filament = 1;
+  const out: { b: Indexed; filament: number }[] = [];
+  for (const b of [...bands, undefined]) {
+    const [above, below] = b ? rest.splitByPlane([0, 0, 1], b.from) : [undefined, rest];
+    if (!below.isEmpty()) out.push({ b: fromSolid(below), filament });
+    if (above) { rest = above; filament = b!.filament; }
+  }
+  return out;
+}
+
+/** Millimetres of filament that OrcaSlicer's own count leaves out or gives to the wrong one. The INDX purges at its station in the printer's own commands, and the Centauri names the new filament before the change. */
+export async function purges(gcode: string, filaments: number): Promise<{ /** all that is pushed out, and how much of it at the station */ station?: { all: number[]; purged: number[] }; flushed?: number[]; /** from one filament to another, once the print has begun */ changes: number }> {
+  const [all, purged, flushed] = [0, 1, 2].map(() => Array<number>(filaments).fill(0));
+  let tool = 0, begun = false, laid = -1, changes = 0, station = false, found = false, named = false;
+  for await (const line of createInterface({ input: createReadStream(gcode) })) {
+    const t = /^\s*T(\d+)\b/.exec(line);
+    if (t) { if (+t[1] < filaments) tool = +t[1]; }
+    else if (/^;\s?(LAYER_CHANGE|CHANGE_LAYER)/.test(line)) begun = true;
+    else if (line.includes("Purge Station specific Gcode")) { station = line.includes("Start"); found = true; }
+    else if (line.startsWith("M6211")) { const m = /\bT(\d+)\b.*\bL([\d.]+)/.exec(line); if (m && +m[1] < filaments) { flushed[+m[1]] += +m[2]; named = true; } }
+    else { const e = /^\s*G[0-3]\b[^;]*\bE(-?[\d.]+)/.exec(line); if (e && tool < filaments) { all[tool] += +e[1]; if (station) purged[tool] += +e[1]; else if (begun && +e[1] > 0 && /[XY]/.test(line)) { if (laid >= 0 && laid !== tool) changes++; laid = tool; } } }
+  }
+  return { changes, ...(found ? { station: { all, purged } } : {}), ...(named ? { flushed } : {}) };
+}
+
 export function getJob(id: string): SliceResult {
   try { return JSON.parse(readFileSync(join(jobDir(id), "slicebridge.json"), "utf8")); }
   catch {
+    if (/^[a-z0-9]{8}$/.test(id) && stillRunning(jobDir(id))) throw new Error(`Job ${id} is still being sliced in another window. Ask again in a moment.`);
     if (/^[a-z0-9]{8}$/.test(id) && existsSync(jobDir(id))) throw new Error(`Job ${id} failed or was interrupted, so there is no result. Slice it again.`);
     throw new Error(`No sliced job "${id}"`);
   }
@@ -458,18 +582,29 @@ function warningsFrom(dir: string, output: string): string[] {
   // On Windows the log goes to a file in the job's folder, and its lines don't say how serious they are.
   const logs = readdirSync(dir).filter((f) => f.endsWith(".log")).map((f) => readFileSync(join(dir, f), "utf8"));
   for (const l of [output, ...logs].join("\n").split("\n")) {
+    // What it says about the settings before it starts. Those about precise walls and top acceleration come up with makers' own presets, and `beyond` says the second.
+    const said = /got warnings: *(.+?)\s*$/i.exec(l)?.[1];
+    if (said && !/precise wall|exceeds the printer's maximum/i.test(said)) found.add(said);
     const m = /slicing warnings: *(.+)/i.exec(l) ?? /\[warning\]\s*(.+)/i.exec(l);
     if (m && /support|overhang|bridge|cantilever|conflict/i.test(m[1])) found.add(m[1].trim());
   }
   return tidy();
 }
 
+/** What OrcaSlicer refuses in words of its own that don't say what to do. */
+const REASONS: [RegExp, string][] = [
+  [/enable_support: Invalid value when spiral vase/, "Spiral vase prints without supports. Turn one of them off."],
+  [/Line width too small/i, "One of the line widths is too small for this nozzle. Use at least as much as the layer is high."], [/too large line width/i, "One of the line widths is far too big for this nozzle. Use at most twice its size."],
+  [/nozzle temperatures are incompatible/i, "These filaments need nozzle temperatures too far apart to share a print. Choose filaments of the same kind."],
+  [/allow-rotations|object.*(too large|too big|not fit)/i, "Something here is too big for the plate. Scale it down or cut it."],
+  [/Organic support tree tip diameter must not be smaller/, "The tip of a tree support can't be thinner than the support line. Raise the tip diameter, or make the support line width smaller."],
+];
 function gcodeSettings(text: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const m of text.matchAll(/^; ([a-z_0-9]+) = (.*)$/gm)) out[m[1]] = m[2].trim();
   return out;
 }
 const same = (got: string, want: string) => got.split(",").every((g) => {
-  const a = g.trim().replace(/%$/, ""), b = want.replace(/%$/, "");
+  const a = g.trim().replace(/%$/, "").replace(/^"|"$/g, ""), b = want.replace(/%$/, "");
   return a === b || a !== "" && Number(a) === Number(b);
 });

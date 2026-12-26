@@ -25,7 +25,7 @@ const MADE: [RegExp, Made][] = [
   [/^Creality Ender-3 V3 SE/, { hot: 260, bed: 100, url: `${shop}ca/blogs/all/ender-3-v3-se-vs-ke` }], [/^Creality Ender-3 V3 KE/, { hot: 300, bed: 100, klipper: CREALITY, url: `${shop}ca/blogs/all/ender-3-v3-se-vs-ke` }],
   [/^Creality Ender-3 V3 Plus/, { hot: 300, tip: "hardened", klipper: CREALITY, url: "https://www.creality.com/products/creality-ender-3-v3-plus" }], [/^Creality Ender-3 V3/, { hot: 300, bed: 110, tip: "hardened", klipper: CREALITY, url: "https://www.creality.com/products/creality-ender-3-v3" }],
   [/^Creality Ender-3 (V2 Neo|V2|Neo)/, { hot: 260, bed: 100, url: `${shop}blogs/all/ender-3-v2-3-neo-3-v2-neo-comparison-guide` }],
-  [/^Creality Ender-3 S1 Pro/, { hot: 300, bed: 110, url: ENDER3 }], [/^Creality Ender-3 S1 \d/, { hot: 260, url: ENDER3 }], [/^Creality Ender-3 Pro/, { hot: 260, bed: 110, url: ENDER3 }],
+  [/^Creality Ender-3 S1 Pro/, { hot: 300, bed: 110, url: ENDER3 }], [/^Creality Ender-3 S1 \d/, { hot: 260, url: ENDER3 }], [/^Creality Ender-3 S1 Plus/, { hot: 260, bed: 100, url: "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/2378/Ender-3%20S1%20Plus%20Datasheet.pdf" }], [/^Creality Ender-3 Pro/, { hot: 260, bed: 110, url: ENDER3 }],
   [/^Creality Ender-2 Pro/, { hot: 260, said: { bed: 80 }, url: "https://www.creality.com/products/ender-2-pro-3d-printer" }],
   [/^Creality Ender-(5 \d|6)/, { hot: 260, url: "https://www.creality.com/blog/ender-5-vs-ender-6-what-are-the-differences-between-the-two-creality-cubic-3d-printers" }], [/^Creality Ender-5 Plus/, { hot: 260, bed: 110, url: "https://www.creality.com/products/ender-5-plus-3d-printer" }],
   [/^Creality Ender-5 S1 \d/, { hot: 300, bed: 110, url: "https://www.farnell.com/datasheets/3996626.pdf" }],
@@ -38,7 +38,7 @@ const MADE: [RegExp, Made][] = [
   // Elegoo. The Centauris speak Elegoo's own language, which isn't built in here.
   [/^Elegoo Centauri Carbon 2/, { hot: 350, bed: 110, tip: "hardened", closed: true, colours: 4, url: "https://www.matterhackers.com/store/l/elegoo-centauri-carbon-2-combo-3d-printer/sk/M6AN7MQE" }],
   [/^Elegoo Centauri Carbon/, { hot: 320, bed: 110, tip: "hardened", closed: true, colours: 4, url: "https://all3dp.com/1/the-elegoo-centauri-carbon-is-a-lot-of-3d-printer-for-300/" }],
-  [/^Elegoo Centauri 2/, { hot: 350, bed: 110, tip: "hardened", colours: 4, url: "https://elegoo-downloads.oss-us-west-1.aliyuncs.com/tutorials/Centauri%202/Centauri%202%20User%20Manual%20English-V2.0.pdf" }], [/^Elegoo Centauri/, { tip: "hardened" }],
+  [/^Elegoo Centauri 2/, { hot: 350, bed: 110, tip: "hardened", colours: 4, url: "https://elegoo-downloads.oss-us-west-1.aliyuncs.com/tutorials/Centauri%202/Centauri%202%20User%20Manual%20English-V2.0.pdf" }], [/^Elegoo Centauri/, { hot: 320, bed: 100, tip: "hardened", url: "https://www.manualslib.de/manual/1348698/Elegoo-Centauri.html" }],
   [/^Elegoo Neptune 4 Max/, { hot: 300, bed: 85, klipper: NEPTUNE, url: "https://wiki.elegoo.com/faq/neptune-4-max-faq" }], [/^Elegoo Neptune 4/, { hot: 300, bed: 110, klipper: NEPTUNE, url: "https://www.matterhackers.com/store/l/elegoo-neptune-4-max-3d-printer/sk/MA708MT0" }],
   [/^Elegoo Neptune 3 (Pro|Plus|Max)/, { hot: 260, bed: 100, url: "https://www.elegoo.com/blogs/3d-printer-user-guide/neptune-3-series-comparison-pro-vs-plus-vs-max" }],
   [/^Elegoo OrangeStorm Giga/, { hot: 300, bed: 100, klipper: WEB, url: "https://download.elegoo.com/06%20FDM%20Printer/03%20OrangeStorm%20Giga/1.User%20Manual/OrangeStorm%20Giga-User%20Manual-V1.5-20240604.pdf" }],
@@ -50,7 +50,7 @@ const MADE: [RegExp, Made][] = [
   // Qidi
   [/^Qidi Q2/, { hot: 370, bed: 120, tip: "hardened", closed: true, colours: 16, klipper: WEB, url: QIDI }], [/^Qidi X-(Plus|Max) 4/, { hot: 370, bed: 120, tip: "hardened", closed: true, colours: 16, klipper: WEB, url: QIDI }],
   [/^Qidi X-Plus 5/, { hot: 370, bed: 120, tip: "hardened", closed: true, colours: 16, klipper: WEB, url: "https://qidi3d.com/pages/qidi-plus5-techspecs" }],
-  [/^Qidi (Q1 Pro|X-Plus 3|X-Max 3)/, { hot: 350, bed: 120, tip: "hardened", closed: true, klipper: WEB, url: QIDI }], [/^Qidi X-Smart 3/, { bed: 120, tip: "hardened", closed: true, klipper: WEB, url: "https://qidi3d.com/pages/product-comparison-1" }],
+  [/^Qidi (Q1 Pro|X-Plus 3|X-Max 3)/, { hot: 350, bed: 120, tip: "hardened", closed: true, klipper: WEB, url: QIDI }], [/^Qidi X-Smart 3/, { hot: 300, bed: 120, tip: "hardened", closed: true, klipper: WEB, url: "https://qidi3d.com/pages/product-comparison-1" }],
   [/^Qidi X-Smart 5/, { hot: 300, bed: 80, tip: "hardened", url: "https://qidi3d.com/pages/makebuddy-smart5-techspecs" }], [/^Qidi X-(Max|Plus) \d\./, { tip: "hardened", closed: true, url: list("qidi-x-max") }], [/^Qidi X-CF Pro/, { tip: "hardened", closed: true, url: "https://www.3djake.com/qidi-tech/x-cf-pro" }], [/^Qidi/, { tip: "hardened" }],
   // Flashforge. Its own network language isn't built in here.
   // The two bigger nozzles are Flashforge's high-strength steel.
@@ -77,6 +77,22 @@ export function madeBy(printer: string): (Made & { colours: number }) | undefine
   // The K1 swaps filament only with Creality's upgrade kit, which has presets of its own.
   return { ...made, colours: / with CFS /.test(printer) ? CFS : made.colours ?? 1 };
 }
+export type Part = "heater" | "side fan" | "exhaust fan";
+const HEAT60 = /^(Bambu Lab X1E|Qidi Q1 Pro|Artillery M1 Pro|Creality K2 (Plus|Pro)) /;
+/** What OrcaSlicer's preset says a printer has, and its maker says it hasn't. The preset itself stays as it is: the K2 runs its exhaust with the chamber command, and the Ender-3 V3 a second fan on the head with the one for a side fan. */
+const HASNT: [RegExp, Part[], string][] = [
+  [/^Anycubic Kobra (2 )?Neo /, ["heater", "exhaust fan"], "https://store.anycubic.com/products/kobra-2-neo"], [/^Anycubic Kobra 3 (V2 )?\d/, ["heater", "exhaust fan"], "https://wiki.anycubic.com/en/fdm-3d-printer/kobra-3-combo/introduction"],
+  [/^Artillery Sidewinder X[34] /, ["heater", "exhaust fan"], "https://www.artillery3d.com/blogs/projects/artillery-sidewinder-x4-plus-in-depth-hands-on-review"],
+  [/^Creality CR-10 SE /, ["heater", "exhaust fan"], "https://wiki.creality.com/en/cr-series/cr-10-se/parts-list"], [/^Creality Ender-3 V3 (Plus )?\d/, ["heater"], "https://www.creality.com/support/creality-ender-3-v3"],
+  [/^Creality Hi /, ["heater"], "https://wiki.creality.com/en/cr-series/creality-hi/parts-list"], [/^Creality K2 \d/, ["heater"], "https://www.creality.com/products/k2-series"],
+  [/^Flashforge AD5X /, ["heater", "side fan", "exhaust fan"], "https://wiki.flashforge.com/en/ad5x/manual/intro"], [/^Flashforge Creator 5 \d/, ["side fan"], "https://www.matterhackers.com/store/l/flashforge-creator-5-4-toolheads-multi-color-3d-printer/sk/MP0QQM94"],
+  [/^Flashforge (Guider 4 \d|Adventurer A5 )/, ["heater"], "https://all3dp.com/4/flashforge-reveals-the-guider-4-and-guider-4-pro-3d-printers"], // open frames
+  [/^Qidi X-Smart 3 /, ["heater", "side fan"], "https://qidi3d.com/pages/product-comparison"], [/^Elegoo Centauri 2 /, ["side fan"], "https://all3dp.com/4/elegoos-centauri-2-drops-the-enclosure-to-make-fast-four-color-printing-more-affordable"],
+  [/^Bambu Lab P2S /, ["exhaust fan"], "https://wiki.bambulab.com/en/p2s/manual/p2s-faq"],
+];
+export const hasnt = (printer: string, part: Part) => HASNT.some(([r, parts]) => r.test(cleanName(printer)) && parts.includes(part));
+/** The hottest the chamber gets, from the makers' pages: Bambu Lab for the X1E and its H2 printers, Creality for the K2 Plus and Pro, Artillery for the M1 Pro, Qidi, Anycubic for the S1 Max, Flashforge for the Creator 5 Pro. */
+export const chamberMax = (printer: string) => HEAT60.test(cleanName(printer)) ? 60 : 65;
 /** Its limits, and whether a source gives them. */
 export const limits = (m: Made) => ({ hot: m.hot ?? Math.min(CAUTIOUS.hot, m.said?.hot ?? Infinity), bed: m.bed ?? Math.min(CAUTIOUS.bed, m.said?.bed ?? Infinity), sureHot: m.hot !== undefined, sureBed: m.bed !== undefined });
 
