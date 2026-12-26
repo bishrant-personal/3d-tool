@@ -195,6 +195,10 @@ test("a model made for the person goes in a category, and one only tried out isn
     process.env.TEMP = process.env.TMP = process.env.TMPDIR = temp;
     sliced(tried); assert.equal(at("ny-roof-5.stl"), undefined);
     sliced(theirs); assert.equal(at("theirs.stl")?.category, "New models");
+    // Test prints of a model still being made, in another copy of this tool.
+    const copy = join(mkdtempSync(join(tmpdir(), "elsewhere-")), "stands-copy"), made = join(copy, "models", "ready", "elephant-stand.stl"); mkdirSync(join(copy, "models", "ready"), { recursive: true }); writeFileSync(made, "z"); process.env.TEMP = process.env.TMP = process.env.TMPDIR = join(temp, "not-here");
+    sliced(made); assert.equal(at("elephant-stand.stl")?.category, "New models"); writeFileSync(join(copy, "package.json"), '{"name":"slicebridge"}'); assert.equal(at("elephant-stand.stl"), undefined);
+    process.env.TEMP = process.env.TMP = process.env.TMPDIR = temp;
     const { files: [f] } = addModels([{ path: tried, name: "Roof 5" }], "land BLOCKS", "Temple");
     rmSync(tried);
     assert.deepEqual([at("Roof 5")?.category, at("Roof 5")?.set?.name, at("Roof 5")?.path, existsSync(f.path)], ["Land blocks", "Temple", f.path, true]);

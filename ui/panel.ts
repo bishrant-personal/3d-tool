@@ -294,8 +294,9 @@ const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
 /** Another filament comes in other colours: keep the one of the same name, or else take the closest. */
 function match(r: Pick<Roll, "preset" | "checked" | "name" | "color">) {
   if (r.preset === r.checked || !range.has(r.preset ?? "")) return;
-  const all = coloursFor(r.preset), [a, b, c] = rgb(r.color), off = (h: string) => { const [x, y, z] = rgb(h), m = (a + x) / 2; return (2 + m / 256) * (a - x) ** 2 + 4 * (b - y) ** 2 + (2 + (255 - m) / 256) * (c - z) ** 2; };
-  if (!all.some((x) => x[1] === r.color)) { const best = all.find((x) => x[0].toLowerCase() === r.name?.toLowerCase()) ?? all.reduce((p, x) => off(x[1]) < off(p[1]) ? x : p); [r.name, r.color] = best; }
+  // A spool that changes colour on the way is only for who picks it.
+  const all = coloursFor(r.preset), one = all.filter((x) => x.length === 2), [a, b, c] = rgb(r.color), off = (h: string) => { const [x, y, z] = rgb(h), m = (a + x) / 2; return (2 + m / 256) * (a - x) ** 2 + 4 * (b - y) ** 2 + (2 + (255 - m) / 256) * (c - z) ** 2; };
+  if (!all.some((x) => x[1] === r.color)) { const best = all.find((x) => x[0].toLowerCase() === r.name?.toLowerCase()) ?? (one.length ? one : all).reduce((p, x) => off(x[1]) < off(p[1]) ? x : p); [r.name, r.color] = best; }
   else r.name = (all.find((x) => x[1] === r.color && x[0] === r.name) ?? all.find((x) => x[1] === r.color)!)[0];
   r.checked = r.preset;
 }

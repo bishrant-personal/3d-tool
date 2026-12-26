@@ -39,7 +39,7 @@ export async function orderLand(o: LandOrder, patience: number): Promise<{ done?
   finally { clearTimeout(timer); }
 }
 export function landSummary(o: LandOrder, d: LandDone): string {
-  const [c, r] = d.squares, total = c * r, lock = "Print the Land lock test from the library first: it shows which fit suits the printer. Two pits is the usual fit of 0.15; for one pit order again with fit 0.1, for three pits with 0.22. Only the plates change, the blocks, keys and studs stay.";
+  const [c, r] = d.squares, total = c * r, lock = "Print the lock test in Land plates on the home page first: it shows which fit suits the printer. Two pits is the usual fit of 0.15; for one pit order again with fit 0.1, for three pits with 0.22. Only the plates change, the blocks, keys and studs stay.";
   if (!o.circuit && !o.land) return [`${titleOf(o)}: plates of ${d.square} mm with ${o.fit ?? LAND.fit} mm of room on each side of a lock. In the library under Land blocks.`, ...d.files.map((f) => `${f.name}: ${f.path}`), "Print plates in PETG or PLA with 4 walls, studs in PETG with 6 walls lying as they are. No supports.", lock].join("\n");
   return [
     `${titleOf(o)}: ${total} square${total === 1 ? "" : "s"} of ${d.square} mm, ${c} from west to east and ${r} from south to north, ${c * d.square} by ${r * d.square} mm together. In the library under Land blocks.`,

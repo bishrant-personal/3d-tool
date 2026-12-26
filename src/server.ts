@@ -264,7 +264,7 @@ export function createServer(panelHtml: string): McpServer {
       squares: z.array(z.number().int().min(1).max(12)).length(2).optional().describe("Squares from west to east and from south to north. Default 2 by 2, or one more along a long circuit."),
       steeper: z.number().min(0.2).max(20).optional().describe("How many times steeper than real life. Left out, it is chosen."),
       meets: z.boolean().optional().describe("Let the outer edges come down to the common height so other sets join. Default true."),
-      fit: z.number().min(0).max(0.5).optional().describe("Room on each side of a lock, mm. Default 0.15. The Land lock test in the library tells which one a printer needs: 0.1, 0.15 or 0.22."),
+      fit: z.number().min(0).max(0.5).optional().describe("Room on each side of a lock, mm. Default 0.15. The lock test in Land plates tells which one a printer needs: 0.1, 0.15 or 0.22."),
       plates: z.boolean().optional().describe("Write the plate, key, stud and edge cap too. Default true."), name: z.string().max(60).optional().describe("What to call the set"),
     }), annotations: { readOnlyHint: false, destructiveHint: false },
   }, async (a) => {

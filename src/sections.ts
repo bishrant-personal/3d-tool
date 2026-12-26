@@ -17,7 +17,7 @@ const SECTIONS: Record<string, [string, RegExp][]> = {
   "fox-lamp": [["Fox", /^(Fox|Nose)/], ["Light", /^(Ball|Cup|Light)/]],
   "halo-drone": [["Frame and guards", /^(Frame|Propeller)/], ["Battery and cameras", /^(Battery|Camera)/]],
   "land-nyatapola": [["Square and hall", /^(Temple|Hall)/], ["Roofs", /^Roof/]],
-  "land-plates": [["Plates and locks", /^(Plate|Key|Stud)/], ["Plain block", /^Plain/], ["Edge caps", /^Edge/]],
+  "land-plates": [["Lock test to try first", /^Test /], ["Plates and locks", /^(Plate|Key|Stud)/], ["Plain block", /^Plain/], ["Edge caps", /^Edge/]],
   "land-spa": Array.from({ length: 6 }, (_, i): [string, RegExp] => [`Square ${i + 1}`, new RegExp(`quare ${i + 1}\\b`)]),
   "call-tower": [["Foot and head", /^(Foot|Head)/], ["Sections", /^Section/]],
   "click-angle-stand": [["Stand", /^(Base|Cradle)/], ["Knobs", /^Knob/]],

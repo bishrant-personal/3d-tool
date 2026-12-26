@@ -278,11 +278,11 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
   new ResizeObserver(widths).observe(grid);
   /** One button for the whole object, whatever colours its parts are. A test ring is printed first, and extras only if wanted, so those stay out. */
   function plates(parts: Asset[], name: string): HTMLElement[] {
-    const all = parts.filter((p) => !/^(test|fit) ring|, if you like$/i.test(p.name)), n = countOf(all), sections = sectionsOf(parts);
+    const all = parts.filter((p) => !/^(test|fit) ring|, if you like$/i.test(p.name) && p.section?.name !== "Lock test to try first"), n = countOf(all), sections = sectionsOf(parts);
     if (n < 2) return [];
     const box = document.createElement("div"), make = (label: string, i: IconName, main: boolean, about: string, run: () => void) => { const b = document.createElement("button"), what = document.createElement("span"); b.className = main ? "main wide" : "wide"; b.append(icon(i), label); b.onclick = run; what.className = "quiet"; what.textContent = about; box.append(b, what); };
     const names = all.map((p) => `${(p.copies ?? 1) > 1 ? `${p.copies} × ` : ""}${plain(p.name).split(", ")[0]}`), said = (l: string[]) => l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l.at(-1)}` : l[0], left = parts.filter((p) => !all.includes(p));
-    box.className = "together"; make("Print all together", "grid", true, `${n === 2 ? "Both parts" : `All ${n} parts`}${names.length > 6 ? "" : `: ${said(names)}`}. ${left.length ? `Without ${said(left.map((p) => plain(p.name).split(",")[0].toLowerCase()))}.` : "They fill as many plates as they need."}`, () => o.together(all, name, undefined, pictureOf(all)));
+    box.className = "together"; make("Print all together", "grid", true, `${n === 2 ? "Both parts" : `All ${n} parts`}${names.length > 6 ? "" : `: ${said(names)}`}. ${left.length ? `Without ${said([...new Set(left.map((p) => p.section?.name === "Lock test to try first" ? "the lock test" : plain(p.name).split(",")[0].toLowerCase()))])}.` : "They fill as many plates as they need."}`, () => o.together(all, name, undefined, pictureOf(all)));
     if (sections.length) make("Print section by section", "layers", false, sections.length > 4 ? `${sections.length} sections, ${sections[0].name} to ${sections.at(-1)!.name}, one after the other.` : `${said(sections.map((s, i) => i ? s.name.charAt(0).toLowerCase() + s.name.slice(1) : s.name))}, one after the other.`, () => o.together(sections.flatMap((s) => s.parts), name, sections, pictureOf(all)));
     return [box];
   }
@@ -316,9 +316,11 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
   const sized = (parts: Asset[]) => { const names = sizesIn(parts), was = choiceOf(keyOf(parts.find((p) => p.size)!)); return names.includes(was) ? was : names.includes("Apple AirPods Pro 3") ? "Apple AirPods Pro 3" : [...parts].filter((p) => p.size).sort((a, b) => (a.nth ?? 0) - (b.nth ?? 0))[0]?.size ?? names[0]; };
   /** The parts to show in a folder: of those that come in sizes, only the chosen one. */
   const mine = (all: Asset[]) => { const parts = [...all].sort((a, b) => (a.nth ?? 0) - (b.nth ?? 0)); if (sizesIn(parts).length < 2) return parts; const now = sized(parts); return parts.filter((a) => !a.size || a.size === now).sort((a, b) => Number(/^Test ring/.test(b.name)) - Number(/^Test ring/.test(a.name))); };
+  /** Stands where a card will be while the list is on its way. */
+  const blankCard = () => { const c = document.createElement("div"), line = (w: string) => { const g = document.createElement("div"); g.className = "ghost"; g.style.cssText = `--w:${w};--h:12px`; return g; }, f = document.createElement("div"); c.className = "card blank"; c.ariaHidden = "true"; f.className = "frame"; c.append(f, line("58%"), line("38%")); return c; };
   /** One card for each model or folder, in the order they come. */
   const shelf = (assets: Asset[]) => [...new Set(assets.map((a) => a.set && a.set.id !== inside && a.path !== inside ? folders.get(a.set.id)!.el : cards.get(a.path)!.el))];
-  const word = (c: Card) => { c.last.textContent = `${c.asset.size && /^Test ring/.test(c.asset.name) ? "Print this first. " : ""}${c.asset.copies ? `Print ${c.asset.copies}. ` : ""}${o.about(c.asset)}`; };
+  const word = (c: Card) => { c.last.textContent = `${c.asset.size && /^Test ring/.test(c.asset.name) || /to try first$/.test(c.asset.section?.name ?? "") ? "Print this first. " : ""}${c.asset.copies ? `Print ${c.asset.copies}. ` : ""}${o.about(c.asset)}`; };
   async function fill(assets: Asset[]) {
       const now = ++visit;
       all = assets;
@@ -361,6 +363,7 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
   return {
     async show() {
       host.hidden = false;
+      if (!all.length) { tabs.hidden = true; grid.replaceChildren(...Array.from({ length: 15 }, blankCard)); widths(); }
       const now = ++visit, assets = await o.list();
       if (now === visit) await fill(assets);
     },

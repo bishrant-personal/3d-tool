@@ -68,6 +68,8 @@ export function loader(host: HTMLElement, title: string, usually = "") {
   if (!still) frame = requestAnimationFrame(draw);
   const end = () => { over = true; cancelAnimationFrame(frame); clearInterval(timer); };
   return {
+    /** Changes the news and goes on. */
+    note(text: string) { words.textContent = text; },
     say(text: string) { end(); host.classList.add("over"); words.textContent = text; clock.remove(); },
     /** Puts something else in the middle, over the same field. `undefined` brings the news back. */
     show(card?: HTMLElement) { halo.hidden = !!card; host.querySelector(".setup")?.remove(); if (card) host.append(card); },

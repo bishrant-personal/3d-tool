@@ -53,7 +53,7 @@ async function begin() {
   keep();
   setInterval(keep, 60_000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) keep(); });
-  await showPanel(start, (p) => ask("/call", p));
+  await showPanel(start, (p) => ask("/call", p), () => wait.note("Still opening. This computer is busy."));
   document.body.append(ending);
   await wait.stop();
 }

@@ -135,7 +135,7 @@ const SETS: Record<string, { parts?: Record<string, Said>; whole?: Where }> = {
   "under-desk-anchor": { parts: { "": "charcoal" } },
   // Phone stands. In their finished pictures the screen looks to the front.
   "moon-bridge-stand": { parts: { "": "slate grey" }, whole: () => "" },
-  "elephant-stand": { parts: { "": "light blue" }, whole: () => "" },
+  "elephant-stand": { parts: { "": "grey" }, whole: () => "" },
   "snail-stand": { parts: { "": "sage" } },
   "fin-wave-stand": { parts: { "": "ivory" } },
   "stair-house-stand": { parts: { "": "terracotta" } },

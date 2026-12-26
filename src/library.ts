@@ -25,6 +25,12 @@ export function whereNow(path: string): string {
   if (!here || !existsSync(here)) return path;
   try { return realpathSync(path) === realpathSync(here) ? here : path; } catch { return here; } // gone from its old place
 }
+/** A model in another copy of this tool, such as one being worked on: ours has the finished one. */
+function inAnotherCopy(path: string): boolean {
+  const was = path.replace(/\\/g, "/"), at = was.lastIndexOf("/models/");
+  if (at < 0 || path.startsWith(join(import.meta.dirname, "..", "models") + sep)) return false;
+  try { return JSON.parse(readFileSync(was.slice(0, at) + "/package.json", "utf8")).name === "slicebridge"; } catch { return false; }
+}
 function notes(): Notes {
   const moved = <T>(o: Record<string, T> = {}) => Object.fromEntries(Object.entries(o).map(([k, v]) => [whereNow(k), v]));
   try { const n = JSON.parse(readFileSync(file(), "utf8")); return { names: moved(n.names), deleted: moved(n.deleted), places: moved(n.places), colours: moved(n.colours) }; }
@@ -120,13 +126,25 @@ type Leaflet = { name: string; /** the tab it is under */ category?: string; abo
 type Place = Pick<Asset, "nth" | "section" | "category" | "set" | "copies" | "tips" | "guide" | "size" | "sizes"> & { name?: string };
 const guide = (l: Leaflet, id: string, dir: string): Guide => { const whole = join(dir, "whole", `${id}.stl`); return { about: l.about, needs: l.needs, assembly: l.assembly, ...(existsSync(whole) ? { whole } : {}) }; };
 const CASES: Record<string, string> = { body: "lower case", lower: "lower case", lid: "lid", upper: "lid", ring: "test ring", "fit-ring": "test ring" };
+/** Small prints that show whether another model will fit. */
+const TRIED_FIRST: Record<string, string> = { "land-lock-test": "land-plates" };
 /** What each size of case fits. The same words for every design, so the choice of earbuds holds for all of them. */
 const EARBUDS: Record<string, string> = {
   "airpods-2": "Apple AirPods 1 and 2", "airpods-3": "Apple AirPods 3", "airpods-4": "Apple AirPods 4", "airpods-pro-1": "Apple AirPods Pro 1", "airpods-pro-2": "Apple AirPods Pro 2", "airpods-pro-3": "Apple AirPods Pro 3",
   "galaxy-buds-2": "Samsung Galaxy Buds2, Buds2 Pro, Buds Pro and FE", "galaxy-buds-3": "Samsung Galaxy Buds3, Buds3 Pro and Buds3 FE", "galaxy-buds-4": "Samsung Galaxy Buds4 and Buds4 Pro",
 };
+/** Leaflets are read once for a whole list: each part asks for the one of its model. */
+let read = { at: -Infinity, files: new Map<string, Leaflet>(), ids: new Map<string, string[]>() };
+const fresh = () => { if (performance.now() - read.at > 1000) read = { at: performance.now(), files: new Map(), ids: new Map() }; return read; };
+/** Those that were read before, for as long as their files stay the same. */
+const known = new Map<string, { at: number; size: number; l: Leaflet }>();
+function leaflet(dir: string, id: string): Leaflet {
+  const file = join(dir, "ready", `${id}.json`), had = fresh().files.get(file); if (had) return had;
+  const { mtimeMs: at, size } = statSync(file), old = known.get(file), l = old?.at === at && old.size === size ? old.l : JSON.parse(readFileSync(file, "utf8")) as Leaflet;
+  known.set(file, { at, size, l }); read.files.set(file, l); return l;
+}
 /** The models that have a leaflet, the longest names first, so "clock" doesn't take the parts of "clock-stand". */
-const leaflets = (dir: string) => existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5)).sort((a, b) => b.length - a.length) : [];
+const leaflets = (dir: string) => { const had = fresh().ids.get(dir); if (had) return had; const ids = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5)).sort((a, b) => b.length - a.length) : []; read.ids.set(dir, ids); return ids; };
 /** What is known about a model that comes with the tool: its own leaflet lies next to it. */
 function ours(path: string, dir: string): Place | undefined {
   if (!path.startsWith(dir)) return;
@@ -135,7 +153,7 @@ function ours(path: string, dir: string): Place | undefined {
   if (sized) {
     const [, design, model, part] = sized;
     let l: Leaflet = { name: `${spoken(design)} case, ${spoken(model)}` };
-    try { l = JSON.parse(readFileSync(join(dir, "ready", `${design}-case-${model}.json`), "utf8")); } catch { /* none written */ }
+    try { l = leaflet(dir, `${design}-case-${model}`); } catch { /* none written */ }
     const [name, fits] = l.name.split(/, (.*)/s);
     const device = EARBUDS[model] ?? fits ?? spoken(model);
     const name0 = spoken(CASES[part] ?? part), section = sectionOf(`${design}-case`, name0);
@@ -144,7 +162,12 @@ function ours(path: string, dir: string): Place | undefined {
   const bottle = path.startsWith(join(dir, "bottle") + sep), id = bottle ? "bottle" : leaflets(join(dir, "ready")).find((k) => file.startsWith(`${k}-`) || file.startsWith(`${k}.`));
   if (!id) return;
   let l: Leaflet = { name: spoken(id) };
-  try { l = JSON.parse(readFileSync(join(dir, "ready", `${id}.json`), "utf8")); } catch { /* none written */ }
+  try { l = leaflet(dir, id); } catch { /* none written */ }
+  if (TRIED_FIRST[id]) {
+    // A small print to try first: the first section of the model it is for, not a model of its own.
+    const of = TRIED_FIRST[id], [m, t] = [of, id].map((k) => leaflet(dir, k)), i = t.parts!.findIndex((p) => p.file === file), p = t.parts![i], named = p.name.replace(/^(?!Test )(?:Small )?(.)/, (_, c: string) => `Test ${c.toLowerCase()}`);
+    return { category: m.category ?? "Home", name: named, section: sectionOf(of, named), set: { id: `ours:${of}`, name: m.name, ...guide(m, of, dir) }, nth: i - t.parts!.length, ...((p.copies ?? 1) > 1 ? { copies: p.copies } : {}), tips: { kind: "filament", material: t.material, settings: t.settings ?? {} } };
+  }
   const part = l.parts?.find((p) => p.file === file), alone = l.parts ? l.parts.length === 1 : file === `${id}.stl` && !bottle, short = part?.name ?? spoken(file.replace(extname(file), "").replace(id, "").replace(/^-/, "") || id);
   const section = alone ? undefined : sectionOf(id, short);
   return { category: l.category ?? KINDS[id] ?? "Home", ...(section ? { section } : {}), name: alone ? l.name : short, ...(alone ? l.needs || l.assembly ? { guide: { whole: path, ...guide(l, id, dir) } } : {} : { set: { id: `ours:${id}`, name: l.name, ...guide(l, id, dir) } }), ...(part?.size && l.sizes ? { size: part.size, sizes: l.sizes } : {}), ...(part ? { nth: l.parts!.indexOf(part) } : {}), ...((part?.copies ?? 1) > 1 ? { copies: part!.copies } : {}),
@@ -164,22 +187,30 @@ function cutPieces(): Map<string, { from: string; at: number; place: Place }> {
   return out;
 }
 
+/** What the list tells of a saved slice. Read from the disk once, and again only if it changed. */
+const slices = new Map<string, { at: number; size: number; job: Pick<SliceResult, "model" | "seconds" | "printer"> & { quote: number } }>();
+function sliceIn(id: string, file: string) {
+  const { mtimeMs: at, size } = statSync(file), had = slices.get(file);
+  if (had?.at === at && had.size === size) return had;
+  const { model, seconds, printer, cost } = getJob(id), now = { at, size, job: { model, seconds, printer, quote: cost.quote } };
+  slices.set(file, now); return now;
+}
+
 /** Newest first. */
 export function library(): Asset[] {
   const n = notes();
-  clear(n);
-  const own = join(import.meta.dirname, ".."), last = new Map<string, { at: number; job: SliceResult }>(), jobs = join(dataDir(), "jobs");
+  read.at = -Infinity; clear(n);
+  const own = join(import.meta.dirname, ".."), last = new Map<string, ReturnType<typeof sliceIn>>(), jobs = join(dataDir(), "jobs");
   for (const id of existsSync(jobs) ? readdirSync(jobs) : []) {
     const f = join(jobs, id, "slicebridge.json");
     if (!existsSync(f)) continue;
-    const job = getJob(id), at = statSync(f).mtimeMs;
-    const model = whereNow(job.model);
-    if (at > (last.get(model)?.at ?? 0)) last.set(model, { at, job });
+    const s = sliceIn(id, f), model = whereNow(s.job.model);
+    if (s.at > (last.get(model)?.at ?? 0)) last.set(model, s);
   }
   // Sliced from the computer's temporary folder: something being tried out, not a model of the person's. Unless all of our data is there.
   const temp = tmpdir() + sep, tried = (p: string) => !dataDir().startsWith(temp) && p.toLowerCase().startsWith(temp.toLowerCase()) && !n.places[p];
   // Pieces of a cut are sliced too, but they belong to the model they were cut from.
-  const sliced = [...last.keys()].filter((p) => existsSync(p) && isModel(p) && !tried(p) && !p.startsWith(dataDir() + sep) && !p.startsWith(join(own, "test") + sep));
+  const sliced = [...last.keys()].filter((p) => existsSync(p) && isModel(p) && !tried(p) && !inAnotherCopy(p) && !p.startsWith(dataDir() + sep) && !p.startsWith(join(own, "test") + sep));
   const all = new Set([...list(join(dataDir(), "models")), ...list(join(own, "models"), true), ...sliced]);
   const pieces = cutPieces(), dir = join(own, "models") + sep, plain = (path: string) => n.names[path] ?? ours(path, dir)?.name ?? basename(path);
   return [...all, ...pieces.keys()].filter((path) => !path.startsWith(join(dir, "whole") + sep) /* one without its leaflet isn't finished */ && (!path.startsWith(dir) || ours(path, dir))).map((path) => {
@@ -187,7 +218,7 @@ export function library(): Asset[] {
     const set = put?.folder ? { id: `own:${put.folder.toLowerCase()}`, name: put.folder } : put ? undefined : at?.set && { ...at.set, name: piece ? `${source?.set ? `${source.set.name}, ` : ""}${plain(piece.from)}, cut` : at.set.name };
     if (set && n.names[set.id]) set.name = n.names[set.id];
     return { path, name: n.names[path] ?? at?.name ?? basename(path), copy: path.startsWith(copies()), added: Math.max(statSync(path).mtimeMs, l?.at ?? 0, piece?.at ?? 0), category: put?.category ?? (piece && (n.places[piece.from]?.category ?? source?.category)) ?? at?.category ?? YOURS,
-      ...(set ? { set } : {}), ...(((d) => d && { dress: d })(dressFor(path, n))), ...(comes(path, n) ? { recoloured: true } : {}), ...(at?.copies ? { copies: at.copies } : {}), ...(at?.size ? { size: at.size, sizes: at.sizes } : {}), ...(at?.section ? { section: at.section } : {}), ...(at?.nth !== undefined ? { nth: at.nth } : {}), ...(at?.tips ? { tips: at.tips } : {}), ...(at?.guide ? { guide: at.guide } : {}), ...(l ? { last: { seconds: l.job.seconds, quote: l.job.cost.quote, printer: l.job.printer } } : {}) };
+      ...(set ? { set } : {}), ...(((d) => d && { dress: d })(dressFor(path, n))), ...(comes(path, n) ? { recoloured: true } : {}), ...(at?.copies ? { copies: at.copies } : {}), ...(at?.size ? { size: at.size, sizes: at.sizes } : {}), ...(at?.section ? { section: at.section } : {}), ...(at?.nth !== undefined ? { nth: at.nth } : {}), ...(at?.tips ? { tips: at.tips } : {}), ...(at?.guide ? { guide: at.guide } : {}), ...(l ? { last: { seconds: l.job.seconds, quote: l.job.quote, printer: l.job.printer } } : {}) };
   }).filter((a) => !(n.deleted[a.path] >= a.added)).sort((a, b) => b.added - a.added);
 }
 

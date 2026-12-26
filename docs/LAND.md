@@ -26,7 +26,7 @@ By calculation the clip bends 1.4 percent when a block goes on and 1.6 to 1.9 pe
 
 ## Finding the fit
 
-Print the **Land lock test** first: two strips, a key, a stud and a small block, about 2 hours and 37 g. Each lock is there three times, marked with pits.
+Print the **lock test** first, the first section of Land plates on Home: two strips, a key, a stud and a small block, about 2 hours and 37 g. Each lock is there three times, marked with pits.
 
 | Pits | Room on each side | What to do |
 |---|---|---|

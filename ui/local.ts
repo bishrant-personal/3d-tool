@@ -29,4 +29,4 @@ if (start.setup) {
 }
 const blind = no3D();
 if (!start.html || blind) wait.say(blind ?? start.content[0].text);
-else await showPanel(start, (p) => ask("/call", p)).then(wait.stop, (e) => wait.say((e as Error).message));
+else await showPanel(start, (p) => ask("/call", p), () => wait.note("Still opening. This computer is busy.")).then(wait.stop, (e) => wait.say((e as Error).message));
