@@ -1,0 +1,30 @@
+{
+  "category": "Toys",
+  "name": "Gyro Bloom",
+  "about": "Rings inside rings that turn in every direction. Laid flat, their grooves make one flower.",
+  "parts": [
+    {
+      "file": "gyro-bloom.stl",
+      "name": "Gyro",
+      "copies": 1
+    }
+  ],
+  "supports": false,
+  "material": "PLA",
+  "settings": {
+    "layer_height": "0.2",
+    "wall_loops": "3",
+    "sparse_infill_density": "15%",
+    "brim_type": "no_brim"
+  },
+  "needs": [],
+  "assembly": [
+    "Print it flat, as it lies, with no supports and no brim.",
+    "When it is cool, push the middle gently with a thumb, then ring after ring, until each one turns."
+  ],
+  "limits": "For ages 3 and up. The gaps are 0.42 mm. If the first layer is pressed too wide, cut the rings free from below with a thin knife. Calculated and sliced only, not printed or tried yet. The print is not a certified toy.",
+  "sources": [
+    "https://www.printables.com/model/1101574-fidgetring-print-in-place",
+    "https://makerworld.com/models/3240371"
+  ]
+}

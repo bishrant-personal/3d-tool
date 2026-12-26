@@ -1,0 +1,44 @@
+{
+  "category": "Photo & Video",
+  "name": "Wireless Mic Hand Grip",
+  "about": "Turns a small wireless transmitter into a reporter's hand microphone.",
+  "parts": [
+    {
+      "file": "mic-grip-handle.stl",
+      "name": "Handle",
+      "copies": 1
+    },
+    {
+      "file": "mic-grip-mic2.stl",
+      "name": "Cup, DJI Mic 2 (orange)",
+      "copies": 1,
+      "size": "DJI Mic 2"
+    },
+    {
+      "file": "mic-grip-mini.stl",
+      "name": "Cup, DJI Mic Mini (orange)",
+      "copies": 1,
+      "size": "DJI Mic Mini"
+    }
+  ],
+  "sizes": "Your microphone",
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "3",
+    "sparse_infill_density": "15%"
+  },
+  "supports": false,
+  "assembly": [
+    "Print both parts standing, the way the files lie.",
+    "Push the cup into the handle. A drop of glue makes it last.",
+    "Open the clip of the transmitter, set it down into the cup and let the clip close on the tongue behind.",
+    "The buttons stay free on both sides, and the microphone is at the top. Record a test and listen before you film."
+  ],
+  "limits": "Only for the DJI Mic 2 and the DJI Mic Mini, with their own clip on the back. The clip holds the transmitter, so check that it bites before you walk off with it. Outside sizes are the maker's: 46.1 x 31.0 x 21.8 mm for the Mic 2 and 26.6 x 26.1 x 16.0 mm for the Mic Mini. The thickness of the body and the places of the buttons were scaled off the drawings in the manuals, to about half a millimetre. It was not tried on real ones, nor how much you hear of the hand. Hold it by the handle only. Sliced and calculated only, not load tested.",
+  "sources": [
+    "https://www.dji.com/mic-2/specs",
+    "https://www.dji.com/mic-mini/specs",
+    "https://dl.djicdn.com/downloads/DJI_Mic_Mini/20251230/DJI_Mic_Mini_User_Manual_EN.pdf",
+    "https://www.adorama.com/col/productManuals/DJIMIC21TX.pdf"
+  ]
+}

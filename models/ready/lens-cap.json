@@ -1,0 +1,244 @@
+{
+  "category": "Photo & Video",
+  "name": "Lens Cap",
+  "about": "A cap you pinch in the middle, so it also comes off with a hood on the lens. The spring can be replaced.",
+  "parts": [
+    {
+      "file": "lens-cap-49-body.stl",
+      "name": "Body, 49 mm",
+      "copies": 1,
+      "size": "49 mm thread"
+    },
+    {
+      "file": "lens-cap-49-jaw.stl",
+      "name": "Jaw, 49 mm",
+      "copies": 2,
+      "size": "49 mm thread"
+    },
+    {
+      "file": "lens-cap-49-spring.stl",
+      "name": "Spring, 49 mm",
+      "copies": 1,
+      "size": "49 mm thread"
+    },
+    {
+      "file": "lens-cap-49-back.stl",
+      "name": "Back, 49 mm",
+      "copies": 1,
+      "size": "49 mm thread"
+    },
+    {
+      "file": "lens-cap-52-body.stl",
+      "name": "Body, 52 mm",
+      "copies": 1,
+      "size": "52 mm thread"
+    },
+    {
+      "file": "lens-cap-52-jaw.stl",
+      "name": "Jaw, 52 mm",
+      "copies": 2,
+      "size": "52 mm thread"
+    },
+    {
+      "file": "lens-cap-52-spring.stl",
+      "name": "Spring, 52 mm",
+      "copies": 1,
+      "size": "52 mm thread"
+    },
+    {
+      "file": "lens-cap-52-back.stl",
+      "name": "Back, 52 mm",
+      "copies": 1,
+      "size": "52 mm thread"
+    },
+    {
+      "file": "lens-cap-55-body.stl",
+      "name": "Body, 55 mm",
+      "copies": 1,
+      "size": "55 mm thread"
+    },
+    {
+      "file": "lens-cap-55-jaw.stl",
+      "name": "Jaw, 55 mm",
+      "copies": 2,
+      "size": "55 mm thread"
+    },
+    {
+      "file": "lens-cap-55-spring.stl",
+      "name": "Spring, 55 mm",
+      "copies": 1,
+      "size": "55 mm thread"
+    },
+    {
+      "file": "lens-cap-55-back.stl",
+      "name": "Back, 55 mm",
+      "copies": 1,
+      "size": "55 mm thread"
+    },
+    {
+      "file": "lens-cap-58-body.stl",
+      "name": "Body, 58 mm",
+      "copies": 1,
+      "size": "58 mm thread"
+    },
+    {
+      "file": "lens-cap-58-jaw.stl",
+      "name": "Jaw, 58 mm",
+      "copies": 2,
+      "size": "58 mm thread"
+    },
+    {
+      "file": "lens-cap-58-spring.stl",
+      "name": "Spring, 58 mm",
+      "copies": 1,
+      "size": "58 mm thread"
+    },
+    {
+      "file": "lens-cap-58-back.stl",
+      "name": "Back, 58 mm",
+      "copies": 1,
+      "size": "58 mm thread"
+    },
+    {
+      "file": "lens-cap-62-body.stl",
+      "name": "Body, 62 mm",
+      "copies": 1,
+      "size": "62 mm thread"
+    },
+    {
+      "file": "lens-cap-62-jaw.stl",
+      "name": "Jaw, 62 mm",
+      "copies": 2,
+      "size": "62 mm thread"
+    },
+    {
+      "file": "lens-cap-62-spring.stl",
+      "name": "Spring, 62 mm",
+      "copies": 1,
+      "size": "62 mm thread"
+    },
+    {
+      "file": "lens-cap-62-back.stl",
+      "name": "Back, 62 mm",
+      "copies": 1,
+      "size": "62 mm thread"
+    },
+    {
+      "file": "lens-cap-67-body.stl",
+      "name": "Body, 67 mm",
+      "copies": 1,
+      "size": "67 mm thread"
+    },
+    {
+      "file": "lens-cap-67-jaw.stl",
+      "name": "Jaw, 67 mm",
+      "copies": 2,
+      "size": "67 mm thread"
+    },
+    {
+      "file": "lens-cap-67-spring.stl",
+      "name": "Spring, 67 mm",
+      "copies": 1,
+      "size": "67 mm thread"
+    },
+    {
+      "file": "lens-cap-67-back.stl",
+      "name": "Back, 67 mm",
+      "copies": 1,
+      "size": "67 mm thread"
+    },
+    {
+      "file": "lens-cap-72-body.stl",
+      "name": "Body, 72 mm",
+      "copies": 1,
+      "size": "72 mm thread"
+    },
+    {
+      "file": "lens-cap-72-jaw.stl",
+      "name": "Jaw, 72 mm",
+      "copies": 2,
+      "size": "72 mm thread"
+    },
+    {
+      "file": "lens-cap-72-spring.stl",
+      "name": "Spring, 72 mm",
+      "copies": 1,
+      "size": "72 mm thread"
+    },
+    {
+      "file": "lens-cap-72-back.stl",
+      "name": "Back, 72 mm",
+      "copies": 1,
+      "size": "72 mm thread"
+    },
+    {
+      "file": "lens-cap-77-body.stl",
+      "name": "Body, 77 mm",
+      "copies": 1,
+      "size": "77 mm thread"
+    },
+    {
+      "file": "lens-cap-77-jaw.stl",
+      "name": "Jaw, 77 mm",
+      "copies": 2,
+      "size": "77 mm thread"
+    },
+    {
+      "file": "lens-cap-77-spring.stl",
+      "name": "Spring, 77 mm",
+      "copies": 1,
+      "size": "77 mm thread"
+    },
+    {
+      "file": "lens-cap-77-back.stl",
+      "name": "Back, 77 mm",
+      "copies": 1,
+      "size": "77 mm thread"
+    },
+    {
+      "file": "lens-cap-82-body.stl",
+      "name": "Body, 82 mm",
+      "copies": 1,
+      "size": "82 mm thread"
+    },
+    {
+      "file": "lens-cap-82-jaw.stl",
+      "name": "Jaw, 82 mm",
+      "copies": 2,
+      "size": "82 mm thread"
+    },
+    {
+      "file": "lens-cap-82-spring.stl",
+      "name": "Spring, 82 mm",
+      "copies": 1,
+      "size": "82 mm thread"
+    },
+    {
+      "file": "lens-cap-82-back.stl",
+      "name": "Back, 82 mm",
+      "copies": 1,
+      "size": "82 mm thread"
+    }
+  ],
+  "sizes": "Filter thread",
+  "material": "PETG",
+  "settings": {
+    "layer_height": "0.16",
+    "wall_loops": "3",
+    "sparse_infill_density": "30%"
+  },
+  "supports": false,
+  "assembly": [
+    "Look for the filter size on the front of your lens. It follows the sign ⌀, for example ⌀67.",
+    "Let the parts cool before you move them. Take off all loose strings.",
+    "Lay the body on its face. Drop both jaws into the windows, with their thread to the outside.",
+    "Lay the spring in. Press it a little narrower between the jaws so it drops into its place.",
+    "Lay the back on and press on both ends until it clicks.",
+    "Pinch it a few times off the lens. Then try it on a filter before you put it on a lens."
+  ],
+  "limits": "The spring is a round ring that bends 0.7 percent at rest and 1.3 percent while you pinch, inside what PETG takes. PLA springs in other caps broke in a week or stayed pressed in, so never use PLA. To pinch it takes 1.6 to 5.5 N, depending on the size. If the spring gets weak, print only the spring again. The cap reaches 2.1 mm behind the rim. Very slim filters are only 2.9 mm thick with their glass, so look from the side first: if anything touches the glass, do not use it. For threads of 0.75 mm. Not waterproof. Sliced and calculated only, not test printed.",
+  "sources": [
+    "https://en.wikipedia.org/wiki/Photographic_filter#Filter_sizes_and_mountings",
+    "https://schneiderkreuznach.com/en/photo-optics/mounts"
+  ]
+}

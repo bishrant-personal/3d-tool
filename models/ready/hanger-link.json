@@ -1,0 +1,29 @@
+{
+  "category": "Essentials",
+  "name": "Hanger Link",
+  "about": "Hangs one clothes hanger under another, so a rail holds twice as much.",
+  "parts": [
+    {
+      "file": "hanger-link.stl",
+      "name": "Link",
+      "copies": 4
+    }
+  ],
+  "supports": false,
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "5",
+    "sparse_infill_density": "40%"
+  },
+  "needs": [],
+  "assembly": [
+    "Print them flat, as they lie.",
+    "Pass the hook of a hanger through the wide eye and let the link slide down until the wire rests in the notch.",
+    "Hang the next hanger in the round eye below."
+  ],
+  "limits": "Up to 5 kg on each link, all the hangers below it counted. For hooks of round wire up to 5 mm thick. Calculated and sliced only, not printed or tried yet.",
+  "sources": [
+    "https://makerworld.com/models/2463860",
+    "https://makerworld.com/models/2618500"
+  ]
+}

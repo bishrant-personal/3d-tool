@@ -1,0 +1,22 @@
+{
+  "category": "Photo & Video",
+  "name": "Hot Shoe Cover",
+  "about": "Keeps dust and rain off the contacts of an empty hot shoe.",
+  "parts": [
+    { "file": "shoe-cover-100.stl", "name": "Cover, standard width", "copies": 1, "size": "Standard, try this first" },
+    { "file": "shoe-cover-102.stl", "name": "Cover, 2% wider", "copies": 1, "size": "2% wider, if it is loose" },
+    { "file": "shoe-cover-104.stl", "name": "Cover, 3.5% wider", "copies": 1, "size": "3.5% wider, if it is still loose" }
+  ],
+  "sizes": "Fit",
+  "material": "PETG",
+  "settings": { "layer_height": "0.12", "wall_loops": "4", "sparse_infill_density": "100%", "brim_type": "outer_only", "brim_width": "4" },
+  "supports": false,
+  "assembly": [
+    "Print it standing on its end, the way the file lies. That makes the thin foot strong.",
+    "Wipe off loose strings, so none of them get into the camera.",
+    "Slide it into the shoe from the back, with the three grooves towards you.",
+    "If it falls out when you shake the camera, print the next width. Never push a tight one."
+  ],
+  "limits": "For the standard shoe of 18.6 mm. Owners of printed covers needed 2 to 3.5% more width on some cameras, so three widths come with it. A thin spring on each side presses with about 0.5 to 1 N. The middle of the foot is hollow and stays off the contacts. It keeps off drops and dust but does not seal the camera. Take it off before you put on a flash. Do not leave PLA in a hot car. Sliced and calculated only, not test printed.",
+  "sources": ["https://cdn.standards.iteh.ai/samples/36330/0f7a221b5b7647cc972f7403f522191a/ISO-518-2006.pdf"]
+}

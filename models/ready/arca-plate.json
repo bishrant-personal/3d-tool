@@ -1,18 +1,41 @@
 {
-  "category": "Camera",
+  "category": "Photo & Video",
   "name": "Dovetail Camera Plate",
-  "about": "A 38 mm quick release plate for tripod heads with an Arca-Swiss style clamp.",
-  "parts": [{ "file": "arca-plate.stl", "name": "Plate", "copies": 1 }],
+  "about": "A 38 mm quick release plate for tripod heads with an Arca-Swiss style clamp, with two stop screws.",
+  "parts": [
+    {
+      "file": "arca-plate.stl",
+      "name": "Plate",
+      "copies": 1
+    }
+  ],
   "material": "PETG",
-  "settings": { "wall_loops": "6", "sparse_infill_density": "50%", "brim_type": "outer_only", "brim_width": "5" },
+  "settings": {
+    "wall_loops": "6",
+    "sparse_infill_density": "50%",
+    "brim_type": "outer_only",
+    "brim_width": "5"
+  },
   "supports": false,
-  "needs": ["1 low camera screw 1/4-20 with a 10 mm shaft, head up to 15 mm wide and 5 mm high (for example Kupo KG019812 or SmallRig 838, check the shaft length)"],
+  "needs": [
+    "1 low camera screw 1/4-20 with a 10 mm shaft, head up to 15 mm wide and 5 mm high (for example Kupo KG019812 or SmallRig 838, check the shaft length)",
+    "2 pan head screws M3 x 8, as stops",
+    "Optional: 160 mm of rubber cord, 2 mm thick, against twisting"
+  ],
   "assembly": [
-    "Print it standing on its end, the way the file lies. That puts the layers across the dovetail lips, which is the strong way.",
-    "Put the screw in from below and check that 4 to 5 mm of thread stands out on top.",
+    "Print it standing on its end, the way the file lies. That puts the layers across the dovetail lips, which is the strong way for the lips.",
+    "Turn an M3 screw into the small hole near each end, from below. They cut their own thread. The heads stay outside the clamp and stop the plate from sliding out.",
+    "Press the rubber cord into the two deep grooves on top and cut it flush. A drop of glue at the ends keeps it there.",
+    "Put the camera screw in from below and check that 4.5 mm of thread stands out on top (4.3 to 4.7 mm).",
     "Slide the screw to the middle of the lens line and tighten it with a coin.",
     "Close the clamp on the plate and pull on the camera before you let go."
   ],
-  "limits": "Safe load 1.5 kg, camera and lens together. Calculated for three times that weight sitting 60 mm off the clamp: about 7 MPa across the layers against 18 MPa for PETG. Clamps from different makers differ a little, so try the fit with no camera first. Lever clamps that cannot be adjusted may hold too loosely or too tightly. There are no safety stops: the plate can slide out if the clamp opens. Do not use it for a camera you carry on a strap. Sliced and calculated only, not load tested.",
-  "sources": ["https://kb.reallyrightstuff.com/knowledge/what-is-the-rrs-dovetail-standard-1", "https://blog.kasson.com/?p=24422", "https://www.adorama.com/kupo-1-4-d-ring-camera-mounting-screw/p/kukg019812", "https://cdn.standards.iteh.ai/samples/55918/c73a7958dcef45ada49bf2fdcc959786/ISO-1222-2010.pdf"]
+  "limits": "Safe load 1.5 kg, camera and lens together. Calculated for three times that weight sitting 60 mm off the clamp: 7 MPa, pulling the layers apart, against 23 MPa for PETG. The stops need a clamp shorter than 59 mm with room under the plate for a screw head 2 mm high; take them out if yours has none. The dovetail follows the drawing of Really Right Stuff: 36.7 to 36.9 mm across the slanted faces, 2.5 mm up. Use it in a clamp with a screw. A lever clamp takes only a small range of widths, so it may hold too loosely. Try the fit with no camera first. Do not use it for a camera you carry on a strap. Do not leave it in a hot car: PLA goes soft there and even PETG gives under load. Sliced and calculated only, not load tested.",
+  "sources": [
+    "https://kb.reallyrightstuff.com/knowledge/what-is-the-rrs-dovetail-standard-1",
+    "https://kb.reallyrightstuff.com/hubfs/dovetail_standard-png.png",
+    "https://blog.kasson.com/?p=24422",
+    "https://www.adorama.com/kupo-1-4-d-ring-camera-mounting-screw/p/kukg019812",
+    "https://cdn.standards.iteh.ai/samples/55918/c73a7958dcef45ada49bf2fdcc959786/ISO-1222-2010.pdf"
+  ]
 }

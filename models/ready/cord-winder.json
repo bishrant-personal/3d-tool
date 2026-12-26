@@ -1,0 +1,35 @@
+{
+  "category": "Photo & Video",
+  "name": "Cable Winder",
+  "about": "A round winder for thin HDMI and USB cables, with a bowl in the middle for the plugs.",
+  "parts": [
+    {
+      "file": "cord-winder-small.stl",
+      "name": "Winder, small",
+      "copies": 1,
+      "size": "Up to 3 m"
+    },
+    {
+      "file": "cord-winder-large.stl",
+      "name": "Winder, large",
+      "copies": 1,
+      "size": "Up to 5 m"
+    }
+  ],
+  "sizes": "Length of cable",
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "3",
+    "sparse_infill_density": "20%"
+  },
+  "supports": false,
+  "assembly": [
+    "Lay one plug in the bowl and lead its cable out through one of the three slanted slots.",
+    "Wind the cable loosely round the drum, in the direction the slot points. Don't pull, or the wires inside get damaged.",
+    "Press the end into the nearest small slot in the rim and lay the second plug in the bowl."
+  ],
+  "limits": "For cables 3.2 to 4 mm thick. The drum is 69 mm wide, so a 3.6 mm cable bends no tighter than a radius of 36 mm. That is what makers of thin HDMI cables ask: 25 to 36 mm. Flat winders bend the cable round their thin edge, which is why this one is round. Not for XLR, SDI or power cables: they are too thick and are better coiled over and under. Lengths are calculated for a 3.6 mm cable wound by hand. Not test printed.",
+  "sources": [
+    "https://tripplite.eaton.com/slim-high-speed-hdmi-cable-ethernet-digital-video-audio-uhd-4k-2k-male-male~P569006SLIM"
+  ]
+}

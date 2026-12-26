@@ -25,6 +25,7 @@ import { JOINTS, jointName, type Connector } from "./joints.ts";
 import type { Cut } from "./split.ts";
 import { news, first, product, withHighFlow, type Preset } from "./profiles.ts";
 import { rupeeRate } from "./rate.ts";
+import { bars, keepBar } from "./bars.ts";
 import { coloursOf, makers, roughly } from "./colours.ts";
 import { abrasive, bedMax, clogs, drying, hasHighFlow, highFlowTwin, shipped, twoNozzles, type Material } from "./nozzles.ts";
 import { looks } from "./looks.ts";
@@ -100,7 +101,7 @@ async function panelState(q: { printer?: string; process?: string; filament?: st
   // The resin list writes FlashForge and QIDI.
   const sameBrand = (b: { name: string }, x: { name: string }) => b.name.toLowerCase().startsWith(x.name.toLowerCase());
   const brands = [...pr.brands().map((b) => ({ ...b, resin: resin.find((x) => sameBrand(b, x))?.printers ?? [] })), ...resin.filter((x) => !pr.brands().some((b) => sameBrand(b, x))).map((x) => ({ name: x.name, start: x.printers[0], printers: [], resin: x.printers }))];
-  const shared = { brandNews: news(pr), hosted: HOSTED, engine: await orcaVersion(), brands, costs, printers: printers.map(publicPrinter), resinReady: !!resinTools().slicer && !!resinTools().converter };
+  const shared = { brandNews: news(pr), hosted: HOSTED, engine: await orcaVersion(), brands, costs, bars: bars(), printers: printers.map(publicPrinter), resinReady: !!resinTools().slicer && !!resinTools().converter };
   if (isResin(printer)) return { ...shared, ...resinState({ printer, process: q.process, filaments: q.filaments ?? (q.filament ? [q.filament] : []) }), ways: HOSTED ? [] : await waysOf(printer) };
   const same = pr.printers().filter((p) => sameButNozzle(p.name, printer));
   const d = pr.defaults(printer), vendor = pr.vendorOf(printer);
@@ -255,7 +256,7 @@ export function createServer(panelHtml: string): McpServer {
   });
 
   server.registerTool("make_land", {
-    title: "Make land blocks", description: "Make square blocks of real landscape that lock onto plates and join without end: a Formula One circuit by name, or any stretch of the earth such as a mountain range by its middle and width. Heights are real. Choose the square to suit the printer; all squares share a 50 mm lock grid, so sizes and sets mix. Writes one file per block, the road pieces, and the plates and locks. If it says it is still working, call it again with the same values.",
+    title: "Make land blocks", description: "Make square blocks of real landscape that lock onto plates and join without end: a Formula One circuit by name, or any stretch of the earth such as a mountain range by its middle and width. Heights are real. Choose the square to suit the printer; all squares share a 50 mm lock grid, so sizes and sets mix. Writes one file per block, the road pieces, and the plates and locks. Without a circuit or land it writes only plates and locks, for a fit other than the usual one. If it says it is still working, call it again with the same values.",
     inputSchema: z.strictObject({
       circuit: z.string().max(80).optional().describe("Name, place or id of a circuit, such as Spa, Monaco or jp-1962"),
       land: z.strictObject({ lat: z.number().min(-84).max(84), lon: z.number().min(-180).max(180), km: z.number().min(0.5).max(2000).describe("Width of the whole set from west to east, km") }).optional().describe("The middle of a stretch of land, instead of a circuit"),
@@ -263,7 +264,7 @@ export function createServer(panelHtml: string): McpServer {
       squares: z.array(z.number().int().min(1).max(12)).length(2).optional().describe("Squares from west to east and from south to north. Default 2 by 2, or one more along a long circuit."),
       steeper: z.number().min(0.2).max(20).optional().describe("How many times steeper than real life. Left out, it is chosen."),
       meets: z.boolean().optional().describe("Let the outer edges come down to the common height so other sets join. Default true."),
-      fit: z.number().min(0).max(0.5).optional().describe("Room on each side of a lock, mm. Default 0.08. More if the locks are tight."),
+      fit: z.number().min(0).max(0.5).optional().describe("Room on each side of a lock, mm. Default 0.15. The Land lock test in the library tells which one a printer needs: 0.1, 0.15 or 0.22."),
       plates: z.boolean().optional().describe("Write the plate, key, stud and edge cap too. Default true."), name: z.string().max(60).optional().describe("What to call the set"),
     }), annotations: { readOnlyHint: false, destructiveHint: false },
   }, async (a) => {
@@ -275,7 +276,7 @@ export function createServer(panelHtml: string): McpServer {
     title: "Add models to the home page", description: "Put model files you made for the person on the home page, in the category they belong in. Call it for every finished model you generate, with a plain name for each file; parts of one model go in one folder. New models is only for files the person adds themselves.",
     inputSchema: z.strictObject({
       files: z.array(z.strictObject({ path: z.string(), name: z.string().min(1).max(80).describe("What to call it, such as Roof 5 with the pinnacle") })).min(1).max(100),
-      category: z.string().min(1).max(40).describe("Camera, Cases, Clocks, Desk, Drones, Essentials, Home, Lamps, Land blocks, Music, Organisers, Toys, or a new one if none fits"),
+      category: z.string().min(1).max(40).describe("Cases, Clocks, Desk, Drones, Essentials, Home, Lamps, Land blocks, Music, Organisers, Phone stands, Photo & Video, Toys, or a new one if none fits"),
       folder: z.string().max(60).optional().describe("The model the files are parts of, such as Nyatapola temple. Leave out for a single file"),
     }), annotations: { readOnlyHint: false, destructiveHint: false },
   }, async ({ files, category, folder }) => {
@@ -464,7 +465,7 @@ export function createServer(panelHtml: string): McpServer {
     if (preview && existsSync(kept)) try { return JSON.parse(readFileSync(kept, "utf8")); } catch { /* made again below */ }
     const m = await getMesh(model), dress = from ? undefined : dressFor(findModel(model)), made = madeFor(findModel(model)), lie = from || preview ? undefined : made ? flatFor(findModel(model)) : lying(m), v = preview ? viewOf({ ...m }, 60_000) : viewOf(m);
     const answer = { min: m.min, size: m.size, volume: m.volume, watertight: m.watertight, triangles: m.triangles, counts: v.counts, simplified: v.simplified, ...packView(v, from, preview ? 60_000 : 8000 * ROOM) };
-    if (preview) try { mkdirSync(dir, { recursive: true }); writeFileSync(`${kept}.${process.pid}`, JSON.stringify(answer)); renameSync(`${kept}.${process.pid}`, kept); keepNewest(dir, 200); } catch { /* only a saving */ }
+    if (preview) try { mkdirSync(dir, { recursive: true }); writeFileSync(`${kept}.${process.pid}`, JSON.stringify(answer)); renameSync(`${kept}.${process.pid}`, kept); keepNewest(dir, 800); } catch { /* only a saving */ }
     return { ...answer, ...(dress ? { dress } : {}), ...(lie ? { lie: { rotate: lie, ...(made ? { but: made } : {}) } } : {}) };
   });
   appTool("panel_cut", cutShape, async (a) => ({ id: startCut(a) }));
@@ -506,6 +507,7 @@ export function createServer(panelHtml: string): McpServer {
     keepNewest(dir, 0, /\.part$/); // uploads that broke off; models stay until the person deletes them
     return { path };
   });
+  appTool("panel_bar", { filament: z.string().min(1).max(200), type: z.string().max(40), resin: z.boolean(), kg: z.number().nullable() }, async (a) => ({ bars: keepBar(a) }));
   appTool("panel_costs", { ...costShape, ...viewShape }, async (a) => ({ costs: await setCosts(a) }));
   appTool("panel_rate", {}, async () => ({ rate: await rupeeRate() }));
   appTool("panel_save_printer", {

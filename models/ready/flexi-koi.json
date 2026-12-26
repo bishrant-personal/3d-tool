@@ -1,0 +1,31 @@
+{
+  "category": "Toys",
+  "name": "Flexi Koi",
+  "about": "A koi of eight links that swims in your hand. It comes off the plate already jointed.",
+  "parts": [
+    {
+      "file": "flexi-koi.stl",
+      "name": "Koi",
+      "copies": 1
+    }
+  ],
+  "supports": false,
+  "material": "PLA",
+  "settings": {
+    "layer_height": "0.2",
+    "wall_loops": "3",
+    "sparse_infill_density": "15%",
+    "brim_type": "no_brim"
+  },
+  "needs": [],
+  "assembly": [
+    "Print it flat, as it lies, with no supports and no brim.",
+    "Let the plate cool, then peel it off from the head.",
+    "Hold two links and bend gently, one joint after the other, until each one lets go."
+  ],
+  "limits": "For ages 3 and up. Each of the 7 joints turns 17 degrees to each side; it does not bend up and down. The gaps are 0.42 mm, so a printer that pushes out too much plastic can weld a joint. Check it for loose or broken pieces before a child gets it. Calculated and sliced only, not printed or tried yet. The print is not a certified toy.",
+  "sources": [
+    "https://jlc3dp.com/blog/best-3d-printed-fidget-toys",
+    "https://www.creality.com/blog/best-toys-to-3d-print-for-kids-and-adults"
+  ]
+}

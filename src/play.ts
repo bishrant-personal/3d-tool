@@ -11,9 +11,9 @@ export type Inside = { wall: number; skin: number; top?: number; fill: number };
 const TINY = 15;
 export const GRAVITY = 9.81;
 
-const dot = (a: ArrayLike<number>, b: ArrayLike<number>) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: ArrayLike<number>, b: ArrayLike<number>): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = (a: ArrayLike<number>): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+export const dot = (a: ArrayLike<number>, b: ArrayLike<number>) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const cross = (a: ArrayLike<number>, b: ArrayLike<number>): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const unit = (a: ArrayLike<number>): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 /** Runs a long job to its end at once. */
 export function finish<T>(w: Work<T>): T { for (;;) { const r = w.next(); if (r.done) return r.value; } }
 
@@ -52,7 +52,7 @@ export const STANDS: { name: string; turn: M3 }[] = [
 /** One solid made of small cubes, each as stiff and heavy as what the slicer puts there. */
 export type Body = {
   /** the cubes: their place in the grid */ cells: Int32Array; /** eight corners for each cube */ nodes: Int32Array; /** corners in mm */ at: Float32Array;
-  /** 0 to 1 */ stiff: Float32Array; /** the same with two more walls and 40% infill */ more: Float32Array; /** kg in each cube */ mass: Float32Array;
+  /** 0 to 1 */ stiff: Float32Array; /** the same with two more walls and 40% infill */ more: Float32Array; /** kg in each cube */ mass: Float32Array; /** and with those walls */ moreMass: Float32Array;
 };
 export type Blocks = { size: number; low: V3; n: V3; bodies: Body[]; /** the solid each shell of the file ended up in */ of: number[]; /** walls thinner than a cube, where bending is rough */ thin: boolean };
 
@@ -123,6 +123,29 @@ export function volumesOf(points: Float32Array, counts: number[]) {
   return { volumes: out, area };
 }
 
+/** The same surface in triangles with no side longer than `most` mm, unless that takes too many, so that colours and bending show inside a large flat face. Both sides of an edge are split alike, so no gaps open. */
+export function finer(points: Float32Array, counts: number[], most: number, cap = 120_000): { points: Float32Array; counts: number[] } {
+  const top = Math.max(cap, 1.5 * points.length / 9);
+  for (; ; most *= 1.4) {
+    const out: number[] = [], made: number[] = [], long = most * most, stack: number[] = []; let i = 0, n = 0;
+    for (const count of counts) {
+      const before = n;
+      for (const end = i + count * 9; i < end && n <= top; i += 9) {
+        for (let k = 0; k < 9; k++) stack.push(points[i + k]);
+        while (stack.length && n <= top) {
+          const [ax, ay, az, bx, by, bz, cx, cy, cz] = stack.splice(-9), ab = (ax - bx) ** 2 + (ay - by) ** 2 + (az - bz) ** 2, bc = (bx - cx) ** 2 + (by - cy) ** 2 + (bz - cz) ** 2, ca = (cx - ax) ** 2 + (cy - ay) ** 2 + (cz - az) ** 2, far = Math.max(ab, bc, ca);
+          if (far <= long) { out.push(ax, ay, az, bx, by, bz, cx, cy, cz); n++; }
+          else if (far === ab) { const x = (ax + bx) / 2, y = (ay + by) / 2, z = (az + bz) / 2; stack.push(ax, ay, az, x, y, z, cx, cy, cz, x, y, z, bx, by, bz, cx, cy, cz); }
+          else if (far === bc) { const x = (bx + cx) / 2, y = (by + cy) / 2, z = (bz + cz) / 2; stack.push(ax, ay, az, bx, by, bz, x, y, z, ax, ay, az, x, y, z, cx, cy, cz); }
+          else { const x = (cx + ax) / 2, y = (cy + ay) / 2, z = (cz + az) / 2; stack.push(ax, ay, az, bx, by, bz, x, y, z, x, y, z, bx, by, bz, cx, cy, cz); }
+        }
+      }
+      made.push(n - before);
+    }
+    if (n <= top) return { points: Float32Array.from(out), counts: made };
+  }
+}
+
 /** How many cubes to use. More is closer, and slower. */
 const CUBES = 7000, FINE = 26e6;
 /** Fills the part with cubes. Each is sampled in finer steps, so walls thinner than a cube still count for what they are. */
@@ -138,7 +161,7 @@ export function* blocks(points: Float32Array, counts: number[], inner: Inside, d
   const label = new Uint8Array(fx * fy * fz), solids = Math.max(...of) + 1;
   yield* scaled(inside(l, counts.length, (c, from, to, a) => { for (let z = Math.max(0, Math.ceil((from - start[2]) / f - 0.5)), end = Math.min(fz - 1, Math.floor((to - start[2]) / f - 0.5)); z <= end; z++) label[z * fx * fy + c] = 1 + Math.min(254, of[a]); }), 0.45, 0.6);
   // How deep each point lies: sideways for the walls, and up or down for the top and bottom.
-  const flat = fx * fy, solid = inner.fill >= 0.995, side = new Float32Array(solid ? 0 : flat), total = n[0] * n[1] * n[2], sum = Array.from({ length: solids }, () => new Map<number, [number, number, number]>()), share = 1 / part ** 3;
+  const flat = fx * fy, solid = inner.fill >= 0.995, side = new Float32Array(solid ? 0 : flat), total = n[0] * n[1] * n[2], sum = Array.from({ length: solids }, () => new Map<number, [number, number, number, number]>()), share = 1 / part ** 3;
   const more: Inside = { wall: inner.wall + 0.9, skin: inner.skin + 0.4, top: (inner.top ?? inner.skin) + 0.4, fill: Math.max(inner.fill, 0.4) }, loose = (x: number) => x ** 1.5; // see docs/PLAY.md
   const spot = new Uint8Array(solid ? 0 : flat), queue = new Int32Array(solid ? 0 : flat), tiny = Math.ceil(TINY / f / f);
   const up = new Int32Array(solid ? 0 : flat), down = new Int32Array(solid ? 0 : flat);
@@ -173,17 +196,17 @@ export function* blocks(points: Float32Array, counts: number[], inner: Inside, d
         w = held(inner); w2 = held(more);
       }
       let s = sum[me - 1].get(cell);
-      if (!s) sum[me - 1].set(cell, s = [0, 0, 0]);
-      s[0] += (w + (1 - w) * loose(inner.fill)) * share; s[1] += (w2 + (1 - w2) * loose(more.fill)) * share; s[2] += (w + (1 - w) * inner.fill) * share;
+      if (!s) sum[me - 1].set(cell, s = [0, 0, 0, 0]);
+      s[0] += (w + (1 - w) * loose(inner.fill)) * share; s[1] += (w2 + (1 - w2) * loose(more.fill)) * share; s[2] += (w + (1 - w) * inner.fill) * share; s[3] += (w2 + (1 - w2) * more.fill) * share;
     }
   }
   const [nx, ny] = n, wide = nx + 1, deep = ny + 1, seen = new Int32Array((nx + 1) * (ny + 1) * (n[2] + 1)).fill(-1);
   let slim = 0, all = 0;
   const bodies = sum.map((cells): Body => {
-    const list = [...cells].filter(([, s]) => s[2] > 0.03).sort((a, b) => a[0] - b[0]), m = list.length, b: Body = { cells: new Int32Array(m), nodes: new Int32Array(8 * m), at: new Float32Array(0), stiff: new Float32Array(m), more: new Float32Array(m), mass: new Float32Array(m) }, at: number[] = [], used: number[] = [];
+    const list = [...cells].filter(([, s]) => s[2] > 0.03).sort((a, b) => a[0] - b[0]), m = list.length, b: Body = { cells: new Int32Array(m), nodes: new Int32Array(8 * m), at: new Float32Array(0), stiff: new Float32Array(m), more: new Float32Array(m), mass: new Float32Array(m), moreMass: new Float32Array(m) }, at: number[] = [], used: number[] = [];
     list.forEach(([cell, s], e) => {
       const x = cell % nx, y = Math.floor(cell / nx) % ny, z = Math.floor(cell / nx / ny);
-      b.cells[e] = cell; b.stiff[e] = Math.max(0.01, s[0]); b.more[e] = Math.max(0.01, s[1]); b.mass[e] = s[2] * h ** 3 * density * 1e-6;
+      b.cells[e] = cell; b.stiff[e] = Math.max(0.01, s[0]); b.more[e] = Math.max(0.01, s[1]); b.mass[e] = s[2] * h ** 3 * density * 1e-6; b.moreMass[e] = s[3] * h ** 3 * density * 1e-6;
       all++; if (s[0] < 0.6 && s[1] < 0.75) slim++;
       for (let c = 0; c < 8; c++) {
         const i = x + (c & 1), j = y + (c >> 1 & 1), k = z + (c >> 2), id = (k * deep + j) * wide + i;
@@ -219,7 +242,7 @@ function depth(label: Uint8Array, at: number, w: number, d: number, out: Float32
 
 /** A cube of side 1 with extra bending shapes inside (Wilson's incompatible modes), so that a wall one cube thick still bends as it should. */
 export type Element = { /** 24 × 24 */ k: Float64Array; /** stress at each corner from the corners' movement: 8 × 6 × 24 */ stress: Float64Array };
-const BEND = 0.35; // Poisson's ratio, usual for these plastics
+export const BEND = 0.35; // Poisson's ratio, usual for these plastics
 const known = new Map<number, Element>();
 /** `ratio` is the stiffness between layers against that along them. */
 export function element(ratio: number): Element {
@@ -357,11 +380,62 @@ export function pull(s: ArrayLike<number>, o = 0): { most: number; along: V3 } {
   const rows: V3[] = [[a - most, d, f], [d, b - most, e], [f, e, c - most]], tries = [cross(rows[0], rows[1]), cross(rows[1], rows[2]), cross(rows[2], rows[0])].sort((x, y) => Math.hypot(...y) - Math.hypot(...x));
   return { most, along: Math.hypot(...tries[0]) > 1e-12 ? unit(tries[0]) : [0, 0, 1] };
 }
-/** How much of its strength a place uses, 1 being all of it: torn along the layers, pulled or slid apart between them, or crushed. `up` is the axis the layers are stacked along. */
-export function used(s: ArrayLike<number>, o: number, m: Matter, up = 2): { most: number; between: boolean } {
+/**
+ * How even the pull is through the plastic at every corner: 1 where all of the wall is pulled alike, 0 where one face is pulled as much as the other is pressed.
+ * Bent plastic takes more at its skin than pulled plastic does, which is why data sheets have two strengths. `along` is for the strongest pull, `across` for the pull along one axis.
+ */
+export type Even = { along: Float32Array; across: Float32Array; /** mm of plastic behind each corner, at its thinnest */ thick: Float32Array };
+export function evenness(b: Body, blocks: Pick<Blocks, "size" | "n" | "low">, { stress, weight }: { stress: Float32Array; weight: Float32Array }, stiff: Float32Array = b.stiff, up = 2): Even {
+  const { n, size, low } = blocks, wide = n[0] + 1, flat = wide * (n[1] + 1), jump = [1, wide, flat], count = weight.length, place = new Int32Array(3 * count), node = new Int32Array(flat * (n[2] + 1)).fill(-1), solid = Array.from({ length: 3 }, () => new Float32Array(count));
+  for (let i = 0; i < count; i++) { for (let k = 0; k < 3; k++) place[i * 3 + k] = Math.round((b.at[i * 3 + k] - low[k]) / size); node[place[i * 3 + 2] * flat + place[i * 3 + 1] * wide + place[i * 3]] = i; }
+  // How solid the plastic is around each edge of the cubes, kept with the edge's lower corner.
+  for (let e = 0; e < stiff.length; e++) for (let c = 0; c < 8; c++) for (let k = 0; k < 3; k++) if (!(c >> k & 1)) { const i = b.nodes[8 * e + c]; solid[k][i] = Math.max(solid[k][i], stiff[e]); }
+  const thick = new Float32Array(count).fill(Infinity), even = (i: number, way: ArrayLike<number>) => {
+    const pulled = (q: number) => { const o = q * 6; return way[0] ** 2 * stress[o] + way[1] ** 2 * stress[o + 1] + way[2] ** 2 * stress[o + 2] + 2 * (way[0] * way[1] * stress[o + 3] + way[1] * way[2] * stress[o + 4] + way[2] * way[0] * stress[o + 5]); }, here = pulled(i), spot = place[i * 3 + 2] * flat + place[i * 3 + 1] * wide + place[i * 3];
+    if (here <= 0) return 1;
+    let least = 1;
+    for (let k = 0; k < 3; k++) {
+      if (Math.abs(way[k]) > 0.7) continue;
+      const before = place[i * 3 + k] ? node[spot - jump[k]] : -1, base = Math.max(solid[k][i], before >= 0 ? solid[k][before] : 0); let sum = 0, long = 0;
+      // Both ways, for as long as it is as solid as here. The walls count, and the infill behind them doesn't.
+      for (const turn of [1, -1]) for (let q = i, at = place[i * 3 + k] + turn, id = spot + turn * jump[k], was = here; at >= 0 && at <= n[k]; at += turn, id += turn * jump[k]) { const o = node[id]; if (o < 0) break; const s = solid[k][turn > 0 ? q : o]; if (s < 0.6 * base || !s) break; const v = pulled(o); sum += (was + v) / 2; long++; was = v; q = o; }
+      if (long) thick[i] = Math.min(thick[i], long * size);
+      if (long) least = Math.min(least, Math.max(0, sum / long / here));
+    }
+    return least;
+  };
+  const along = new Float32Array(count).fill(1), across = new Float32Array(count).fill(1), axis = [0, 1, 2].map((k) => k === up ? 1 : 0);
+  for (let i = 0; i < count; i++) if (weight[i]) { const p = pull(stress, i * 6); if (p.most > 0) along[i] = even(i, p.along); across[i] = even(i, axis); }
+  return { along, across, thick };
+}
+/**
+ * Plastic doesn't break at one point but over a length of its own, in mm. Measured on notched, printed PLA by Ahmed and Susmel; docs/PLAY.md has the paper. The other plastics borrow it.
+ * It also keeps the answer from hanging on the size of the cubes, because the stress at a sharp corner has no end.
+ */
+export const LENGTH = 4.6;
+/** What every corner uses, averaged along the skin over that length, the nearest counting most. Corners that are left out stay out of it. */
+export function evened(b: Body, { size, n, low }: Pick<Blocks, "size" | "n" | "low">, most: Float32Array, thick: Float32Array, stiff: Float32Array, out: (i: number) => boolean): Float32Array {
+  const wide = n[0] + 1, flat = wide * (n[1] + 1), count = most.length, id = new Int32Array(count), node = new Int32Array(flat * (n[2] + 1)).fill(-1), full = new Uint8Array(count), result = most.slice(), left = Uint8Array.from(most, (_, i) => out(i) ? 1 : 0);
+  for (let e = 0; e < stiff.length; e++) if (stiff[e]) for (let c = 0; c < 8; c++) full[b.nodes[8 * e + c]]++;
+  for (let i = 0; i < count; i++) { const [x, y, z] = [0, 1, 2].map((k) => Math.round((b.at[i * 3 + k] - low[k]) / size)); id[i] = z * flat + y * wide + x; node[id[i]] = i; }
+  // The steps to every neighbour within reach, and what each counts for. Far ones are taken a few apart.
+  const lists = new Map<number, number[]>(), nearby = (reach: number) => { let l = lists.get(reach); if (!l) { lists.set(reach, l = []); const skip = Math.ceil(reach / 4), far = Math.floor(reach / skip) * skip; for (let c = -far; c <= far; c += skip) for (let d = -far; d <= far; d += skip) for (let e = -far; e <= far; e += skip) { const w = 1 - Math.hypot(c, d, e) / reach; if (w > 0) l.push(e, d, c, w); } } return l; };
+  for (let i = 0; i < count; i++) {
+    const reach = Math.min(LENGTH, thick[i]) / size; if (left[i] || reach <= 1) continue;
+    const x = id[i] % wide, y = Math.floor(id[i] / wide) % (n[1] + 1), z = Math.floor(id[i] / flat), skin = full[i] < 8, by = nearby(Math.round(reach * 4) / 4); let sum = 0, all = 0;
+    for (let q = 0; q < by.length; q += 4) {
+      const e = x + by[q], d = y + by[q + 1], c = z + by[q + 2]; if (e < 0 || e >= wide || d < 0 || d > n[1] || c < 0 || c > n[2]) continue;
+      const o = node[c * flat + d * wide + e]; if (o < 0 || left[o] || !full[o] || full[o] < 8 !== skin) continue; sum += by[q + 3] * most[o]; all += by[q + 3];
+    }
+    if (all) result[i] = sum / all;
+  }
+  return result;
+}
+/** How much of its strength a place uses, 1 being all of it: torn along the layers, pulled or slid apart between them, or crushed. `up` is the axis the layers are stacked along, and the two after it say how even the pull is. What lands on a floor is dented where it is crushed but doesn't come apart there, so `torn` leaves crushing out. */
+export function used(s: ArrayLike<number>, o: number, m: Matter, up = 2, along1 = 1, across1 = 1, torn = false): { most: number; between: boolean } {
   const a = s[o], b = s[o + 1], c = s[o + 2], d = s[o + 3], e = s[o + 4], f = s[o + 5], q = (a + b + c) / 3, j = ((a - b) ** 2 + (b - c) ** 2 + (c - a) ** 2) / 2 + 3 * (d * d + e * e + f * f);
-  const p = Math.sqrt(j) / 3, A = a - q, B = b - q, C = c - q, det = p > 1e-12 ? (A * (B * C - e * e) - d * (d * C - e * f) + f * (d * e - B * f)) / (2 * p ** 3) : 0, along = (q + 2 * p * Math.cos(Math.acos(Math.max(-1, Math.min(1, det))) / 3)) / m.pull[0];
-  const [n, t1, t2] = up === 2 ? [c, e, f] : up === 1 ? [b, d, e] : [a, d, f], slide = Math.hypot(t1, t2) * Math.sqrt(3), across = Math.hypot(Math.max(0, n), slide) / m.pull[1], crush = Math.sqrt(j) / m.bend[0];
+  const p = Math.sqrt(j) / 3, A = a - q, B = b - q, C = c - q, det = p > 1e-12 ? (A * (B * C - e * e) - d * (d * C - e * f) + f * (d * e - B * f)) / (2 * p ** 3) : 0, along = (q + 2 * p * Math.cos(Math.acos(Math.max(-1, Math.min(1, det))) / 3)) * (along1 / m.pull[0] + (1 - along1) / m.bend[0]);
+  const [n, t1, t2] = up === 2 ? [c, e, f] : up === 1 ? [b, d, e] : [a, d, f], slide = Math.hypot(t1, t2) * Math.sqrt(3), across = Math.hypot(Math.max(0, n) * (across1 / m.pull[1] + (1 - across1) / m.bend[1]), slide / m.pull[1]), crush = torn ? 0 : Math.sqrt(j) / m.bend[0];
   return { most: Math.max(along, across, crush), between: across >= along && across >= crush };
 }
 
@@ -377,25 +451,38 @@ export function heft(parts: { at: ArrayLike<number>; mass: ArrayLike<number> }[]
   return { mass, middle, inertia: I };
 }
 /** The outermost points in many directions, which are all that can touch a floor. */
-export function outline(points: ArrayLike<number>, many = 160): V3[] {
+export function outline(points: ArrayLike<number>, many = 500): V3[] {
   const dirs: V3[] = Array.from({ length: many }, (_, i) => { const z = 1 - (2 * i + 1) / many, r = Math.sqrt(1 - z * z), a = i * 2.399963; return [r * Math.cos(a), r * Math.sin(a), z]; });
   for (const z of [-1, 1]) for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12; dirs.push([Math.cos(a) * 0.02, Math.sin(a) * 0.02, z]); dirs.push([z * 0.9998, Math.cos(a) * 0.02, Math.sin(a) * 0.02], [Math.cos(a) * 0.02, z * 0.9998, Math.sin(a) * 0.02]); }
-  const best = dirs.map(() => -Infinity), at = dirs.map(() => 0), n = points.length / 3, skip = Math.max(1, Math.floor(n / 60_000));
+  const best = dirs.map(() => -Infinity), at = dirs.map(() => 0), n = points.length / 3, skip = Math.max(1, Math.floor(n / 200_000));
   for (let i = 0; i < n; i += skip) { const x = points[i * 3], y = points[i * 3 + 1], z = points[i * 3 + 2]; for (let d = 0; d < dirs.length; d++) { const v = dirs[d][0] * x + dirs[d][1] * y + dirs[d][2] * z; if (v > best[d]) { best[d] = v; at[d] = i; } } }
   return [...new Set(at)].map((i) => [points[i * 3], points[i * 3 + 1], points[i * 3 + 2]]);
 }
 
 /** One stiff thing above a floor at height 0. Lengths in mm, time in s. */
+/** Friction of plastic on a table: how hard it can be pushed sideways for its weight. Usual, not measured. */
+export const GRIP = 0.4;
 export class Rigid {
-  readonly heft: Heft; private readonly corners: V3[]; private readonly inverse: M3;
+  readonly heft: Heft; private readonly corners: V3[]; private readonly skin?: Float32Array; readonly inverse: M3;
   turn: M3; middle: V3; speed: V3 = [0, 0, 0]; spin: V3 = [0, 0, 0];
   still = 0; hits = 0;
   /** How much of its speed it keeps when it bounces, and how well it grips. Usual for hard plastic on a hard floor, not measured. */
-  bounce = 0.35; grip = 0.4;
+  bounce = 0.35; grip = GRIP;
   /** The first time it touches: which point of it, and how fast it came down there. */
   struck?: { at: V3; speed: number };
-  constructor(heft: Heft, corners: V3[], turn: M3, middle: V3) { this.heft = heft; this.inverse = invert(heft.inertia); this.corners = corners.map((c) => [c[0] - heft.middle[0], c[1] - heft.middle[1], c[2] - heft.middle[2]]); this.turn = turn; this.middle = middle; }
-  lowest() { let low = Infinity; for (const c of this.corners) low = Math.min(low, this.turn[6] * c[0] + this.turn[7] * c[1] + this.turn[8] * c[2]); return this.middle[2] + low; }
+  /** `skin` is every corner of its surface, for one that must not go into the floor anywhere. */
+  constructor(heft: Heft, corners: V3[], turn: M3, middle: V3, skin?: Float32Array) { this.heft = heft; this.skin = skin; this.inverse = invert(heft.inertia); this.corners = corners.map((c) => [c[0] - heft.middle[0], c[1] - heft.middle[1], c[2] - heft.middle[2]]); this.turn = turn; this.middle = middle; }
+  /** The very lowest corner, seen from the middle. */
+  private bottom(): V3 | undefined { const p = this.skin; if (!p) return; const [a, b, c] = this.turn.slice(6), m = this.heft.middle; let low = Infinity, at = 0; for (let i = 0; i < p.length; i += 3) { const z = a * p[i] + b * p[i + 1] + c * p[i + 2]; if (z < low) { low = z; at = i; } } return mul(this.turn, [p[at] - m[0], p[at + 1] - m[1], p[at + 2] - m[2]]); }
+  /** The outermost of its corners this close to the floor, eight ways, and the lowest. It lies on all of them, not on the lowest alone. */
+  private under(gap: number): V3[] {
+    const p = this.skin; if (!p) return []; const t = this.turn, [a, b, c] = t.slice(6), m = this.heft.middle, base = this.middle[2] - (a * m[0] + b * m[1] + c * m[2]), far = new Float64Array(9).fill(-Infinity), at = new Int32Array(9).fill(-1);
+    for (let i = 0; i < p.length; i += 3) { const z = base + a * p[i] + b * p[i + 1] + c * p[i + 2]; if (z >= gap) continue; const x = t[0] * p[i] + t[1] * p[i + 1] + t[2] * p[i + 2], y = t[3] * p[i] + t[4] * p[i + 1] + t[5] * p[i + 2], s = (x + y) * 0.7071, d = (x - y) * 0.7071; for (const [k, v] of [x, -x, y, -y, s, -s, d, -d, -z].entries()) if (v > far[k]) { far[k] = v; at[k] = i; } }
+    return [...new Set(at)].filter((i) => i >= 0).map((i) => mul(t, [p[i] - m[0], p[i + 1] - m[1], p[i + 2] - m[2]]));
+  }
+  lowest() { const b = this.bottom(); if (b) return this.middle[2] + b[2]; let low = Infinity; for (const c of this.corners) low = Math.min(low, this.turn[6] * c[0] + this.turn[7] * c[1] + this.turn[8] * c[2]); return this.middle[2] + low; }
+  /** Turning inertia as it lies now, upside down unless `heavy`. */
+  easy(heavy = false): M3 { return times(times(this.turn, heavy ? this.heft.inertia : this.inverse), flip(this.turn)); }
   step(dt: number) {
     if (this.still > 0.35) return;
     const { speed: v, spin: w } = this, back = flip(this.turn), world = times(times(this.turn, this.inverse), back), m = this.heft.mass;
@@ -404,9 +491,12 @@ export class Rigid {
     for (let k = 0; k < 3; k++) this.middle[k] += v[k] * dt;
     const fast = Math.hypot(...w); if (fast > 1e-9) this.turn = square(times(around(w, fast * dt), this.turn));
     v[2] -= GRAVITY * 500 * dt;
-    const touching: V3[] = []; let deep = 0;
-    for (const c of this.corners) { const r = mul(this.turn, c), z = this.middle[2] + r[2]; if (z < 0.02) { touching.push(r); deep = Math.min(deep, z); } }
+    const touching: V3[] = []; let deep = 0, gap = Infinity;
+    for (const c of this.corners) { const r = mul(this.turn, c), z = this.middle[2] + r[2]; gap = Math.min(gap, z); if (z < 0.06) { touching.push(r); deep = Math.min(deep, z); } }
+    if (gap < 2) for (const r of this.under(0.06)) { touching.push(r); deep = Math.min(deep, this.middle[2] + r[2]); }
     if (!touching.length) { this.still = 0; return; }
+    // It went on falling for a part of this step after it touched. That part is taken back, with the speed it gave, so nothing is ever inside the floor and no energy is made. One that lies there keeps its push on the floor, or nothing would grip.
+    if (deep < 0) { this.middle[2] -= deep; if (v[2] < -60) v[2] = -Math.sqrt(Math.max(0, v[2] * v[2] + 2 * GRAVITY * 1000 * deep)); }
     const fall = touching.map((r) => v[2] + cross(w, r)[2]), worst = fall.indexOf(Math.min(...fall));
     if (!this.struck && fall[worst] < -1) { const near = touching.filter((r) => r[2] < touching[worst][2] + 0.6), at = [0, 1, 2].map((k) => near.reduce((s, r) => s + r[k], 0) / near.length) as V3; this.struck = { at: mul(back, at).map((x, k) => x + this.heft.middle[k]) as V3, speed: -fall[worst] }; }
     const aim = fall.map((f) => f < -60 ? -this.bounce * f : 0), push = touching.map(() => 0), rub = touching.map((): V3 => [0, 0, 0]);
@@ -420,7 +510,6 @@ export class Rigid {
       if (big > top) { next[0] *= top / (big || 1); next[1] *= top / (big || 1); }
       kick(r, [next[0] - was[0], next[1] - was[1], 0]); rub[i] = next;
     });
-    if (deep < -0.01) this.middle[2] -= deep * 0.4;
     const slow = 1 - 1.2 * dt; for (let k = 0; k < 3; k++) w[k] *= slow;
     // What is left of its movement, against the little that gravity feeds it on every step.
     this.still = Math.hypot(...v) < 14 && Math.hypot(...w) < 0.6 ? this.still + dt : 0;
@@ -428,6 +517,7 @@ export class Rigid {
 }
 const square = (m: M3): M3 => { const x = unit(m.slice(0, 3)), y0 = m.slice(3, 6), d = dot(x, y0), y = unit([y0[0] - d * x[0], y0[1] - d * x[1], y0[2] - d * x[2]]); return [...x, ...y, ...cross(x, y)]; };
 export const STEP = 1 / 480;
+
 
 // ---- Standing ----
 
@@ -437,8 +527,18 @@ export function hull(p: number[][]): number[][] {
   return s.length < 3 ? s : [...half(s), ...half([...s].reverse())];
 }
 export type Stance = { /** what touches the floor, seen from above */ foot: number[][]; /** height of the middle of the weight */ high: number; /** degrees it can lean before it falls, and towards where */ angle: number; way: V3; /** the edge it turns over */ over: V3; stands: boolean; /** the width it stands on at its narrowest */ narrow: number };
-/** `points` and `middle` as the part stands, in mm. */
-export function stance(points: ArrayLike<number>, middle: V3): Stance {
+/** How far it can lean one way before it falls, in degrees. What reaches out past the foot may touch the floor on the way and hold it up, so the height of the middle is followed until it starts to come down. */
+function leaning(corners: V3[], middle: V3, way: ArrayLike<number>): number {
+  const out = corners.map((c) => (c[0] - middle[0]) * way[0] + (c[1] - middle[1]) * way[1]), up = corners.map((c) => c[2] - middle[2]);
+  /** Whether it still rises when it leans on from here, on the place that touches. */
+  const rises = (angle: number) => { const c = Math.cos(angle), s = Math.sin(angle); let low = Infinity, on = 0; for (let i = 0; i < out.length; i++) { const z = up[i] * c - out[i] * s; if (z < low - 1e-9) { low = z; on = i; } } return up[on] * s + out[on] * c > 0; };
+  const FINE = Math.PI / 360; let a = 1e-6; if (!rises(a)) return 0;
+  while (a < Math.PI / 2 && rises(a + FINE)) a += FINE;
+  for (let by = FINE / 2; by > 1e-5; by /= 2) if (rises(a + by)) a += by;
+  return Math.min(90, a * 180 / Math.PI);
+}
+/** `points` and `middle` as the part stands, in mm. `corners` are the outermost of them, if they are known. */
+export function stance(points: ArrayLike<number>, middle: V3, corners = outline(points)): Stance {
   let low = Infinity, tall = -Infinity; for (let i = 2; i < points.length; i += 3) { low = Math.min(low, points[i]); tall = Math.max(tall, points[i]); }
   const near: number[][] = [], keep = new Set<string>(), slack = Math.max(0.15, (tall - low) * 0.002);
   for (let i = 0; i < points.length; i += 3) if (points[i + 2] < low + slack) { const key = `${Math.round(points[i] * 10)},${Math.round(points[i + 1] * 10)}`; if (!keep.has(key)) { keep.add(key); near.push([points[i], points[i + 1]]); } }
@@ -451,7 +551,13 @@ export function stance(points: ArrayLike<number>, middle: V3): Stance {
     if (d < least) { least = d; way = [n[0], n[1], 0]; over = [middle[0] + n[0] * d, middle[1] + n[1] * d, low]; }
   });
   if (foot.length < 3) { narrow = 0; const a = foot[0], b = foot[1] ?? a, l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > 1e-6) { const n = [(b[1] - a[1]) / l, (a[0] - b[0]) / l], d = n[0] * (a[0] - middle[0]) + n[1] * (a[1] - middle[1]); least = -Math.abs(d); way = [-n[0] * Math.sign(d || 1), -n[1] * Math.sign(d || 1), 0]; } else least = 0; }
-  return { foot, high, angle: Math.atan2(least, high) * 180 / Math.PI, way, over, stands: least > 0.05 && foot.length > 2, narrow };
+  const stands = least > 0.05 && foot.length > 2; let angle = Math.atan2(least, high) * 180 / Math.PI;
+  if (stands) {
+    const ways = Array.from({ length: 48 }, (_, i): V3 => [Math.cos(i * Math.PI / 24), Math.sin(i * Math.PI / 24), 0]); foot.forEach((a, i) => { const b = foot[(i + 1) % foot.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > 0.5) ways.push([(b[1] - a[1]) / l, (a[0] - b[0]) / l, 0]); });
+    angle = Infinity; for (const w of ways) { const x = leaning(corners, middle, w); if (x < angle - 1e-6) { angle = x; way = w; } }
+    const far = Math.max(...foot.map((p) => p[0] * way[0] + p[1] * way[1])) - middle[0] * way[0] - middle[1] * way[1]; over = [middle[0] + way[0] * far, middle[1] + way[1] * far, low];
+  }
+  return { foot, high, angle, way, over, stands, narrow };
 }
 
 export { MATTER };

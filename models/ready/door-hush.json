@@ -1,0 +1,44 @@
+{
+  "category": "Essentials",
+  "name": "Door Hush",
+  "about": "A soft clip on the edge of a door. Its cushion stops the door before it slams.",
+  "sizes": "Door",
+  "parts": [
+    {
+      "file": "door-hush-35.stl",
+      "name": "Clip for a 35 mm door",
+      "copies": 1,
+      "size": "35 mm"
+    },
+    {
+      "file": "door-hush-40.stl",
+      "name": "Clip for a 40 mm door",
+      "copies": 1,
+      "size": "40 mm"
+    },
+    {
+      "file": "door-hush-45.stl",
+      "name": "Clip for a 45 mm door",
+      "copies": 1,
+      "size": "45 mm"
+    }
+  ],
+  "supports": false,
+  "material": "TPU",
+  "settings": {
+    "wall_loops": "3",
+    "sparse_infill_density": "12%"
+  },
+  "needs": [
+    "TPU 95A"
+  ],
+  "assembly": [
+    "Measure the thickness of your door and print the closest size, flat as it lies.",
+    "Push it over the free edge of the door, high up, with the cushion on the side that closes."
+  ],
+  "limits": "Holds the door about 34 mm open. Place it above the reach of children. It softens a slam but is not a tested child safety product, and the hinge side stays open. Never use it on a fire door. Calculated and sliced only, not printed or tried yet.",
+  "sources": [
+    "https://www.printables.com/model/935913-prevent-door-closing",
+    "https://makerworld.com/models/895559"
+  ]
+}

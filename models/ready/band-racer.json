@@ -1,0 +1,68 @@
+{
+  "category": "Toys",
+  "name": "Band Racer",
+  "about": "A small racing car with a rubber band for a motor.",
+  "parts": [
+    {
+      "file": "band-racer-body.stl",
+      "name": "Body",
+      "copies": 1
+    },
+    {
+      "file": "band-racer-rear-axle.stl",
+      "name": "Rear axle",
+      "copies": 1
+    },
+    {
+      "file": "band-racer-front-axle.stl",
+      "name": "Front axle",
+      "copies": 1
+    },
+    {
+      "file": "band-racer-rear-wheel.stl",
+      "name": "Rear wheel",
+      "copies": 2
+    },
+    {
+      "file": "band-racer-front-wheel.stl",
+      "name": "Front wheel",
+      "copies": 2
+    },
+    {
+      "file": "band-racer-tyre.stl",
+      "name": "Tyre",
+      "copies": 2,
+      "material": "TPU",
+      "settings": {
+        "layer_height": "0.2",
+        "wall_loops": "3",
+        "sparse_infill_density": "30%"
+      }
+    }
+  ],
+  "supports": false,
+  "material": "PLA",
+  "settings": {
+    "layer_height": "0.2",
+    "wall_loops": "3",
+    "sparse_infill_density": "15%"
+  },
+  "needs": [
+    "A rubber band about 80 mm long lying flat and only 1 to 2 mm wide",
+    "A drop of super glue",
+    "A little dry lubricant or candle wax"
+  ],
+  "assembly": [
+    "Stretch the tyres over the rear wheels so that the notches sit on the ribs.",
+    "Loop the rubber band round the bar under the bonnet and pull it through itself.",
+    "Click both axles into the legs from below, the one with the horn at the back.",
+    "Press the wheels on, with a drop of glue in each. Wax the axles where they turn.",
+    "Hook the band over the horn, turn the back wheels backwards about four times, set the car down and let go."
+  ],
+  "limits": "For ages 8 and up: small wheels and a rubber band. Print the tyres in TPU; without them the wheels spin. A strong band only makes the tyres slip. One turn of the wheels is 151 mm. How far it goes was not tested. Calculated and sliced only, not printed or tried yet. The print is not a certified toy.",
+  "sources": [
+    "https://hackaday.com/2024/10/24/3d-printed-tires-by-the-numbers",
+    "https://makerworld.com/models/601152",
+    "https://makerworld.com/models/694394"
+  ]
+}

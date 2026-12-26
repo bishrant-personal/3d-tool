@@ -1,0 +1,82 @@
+{
+  "category": "Photo & Video",
+  "name": "Battery and Card Tray",
+  "about": "A desk tray for camera batteries and memory cards. Slide a flag to see which battery is full.",
+  "parts": [
+    {
+      "file": "battery-tray-fz100-ring.stl",
+      "name": "Test ring, Sony NP-FZ100",
+      "copies": 1,
+      "size": "Sony NP-FZ100"
+    },
+    {
+      "file": "battery-tray-fz100.stl",
+      "name": "Tray, Sony NP-FZ100",
+      "copies": 1,
+      "size": "Sony NP-FZ100"
+    },
+    {
+      "file": "battery-tray-lpe6-ring.stl",
+      "name": "Test ring, Canon LP-E6 family",
+      "copies": 1,
+      "size": "Canon LP-E6 family"
+    },
+    {
+      "file": "battery-tray-lpe6.stl",
+      "name": "Tray, Canon LP-E6 family",
+      "copies": 1,
+      "size": "Canon LP-E6 family"
+    },
+    {
+      "file": "battery-tray-enel15-ring.stl",
+      "name": "Test ring, Nikon EN-EL15 family",
+      "copies": 1,
+      "size": "Nikon EN-EL15 family"
+    },
+    {
+      "file": "battery-tray-enel15.stl",
+      "name": "Tray, Nikon EN-EL15 family",
+      "copies": 1,
+      "size": "Nikon EN-EL15 family"
+    },
+    {
+      "file": "battery-tray-npf-ring.stl",
+      "name": "Test ring, Sony L-series, NP-F",
+      "copies": 1,
+      "size": "Sony L-series, NP-F"
+    },
+    {
+      "file": "battery-tray-npf.stl",
+      "name": "Tray, Sony L-series, NP-F",
+      "copies": 1,
+      "size": "Sony L-series, NP-F"
+    },
+    {
+      "file": "battery-tray-flag.stl",
+      "name": "Flag (orange)",
+      "copies": 4
+    }
+  ],
+  "sizes": "Your battery",
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "3",
+    "sparse_infill_density": "8%"
+  },
+  "supports": false,
+  "assembly": [
+    "Print the test ring for your battery first. It should drop over the battery with a little play.",
+    "Print the tray and four flags. Wipe the slots clean.",
+    "Slide the flags into the rail from both ends, two from each side.",
+    "Stand the batteries in with their contacts down, so nothing can touch the contacts.",
+    "Push a flag to the right and the full battery sign shows. Push it to the left and the empty one shows."
+  ],
+  "limits": "Four pockets for NP-FZ100, LP-E6 or EN-EL15 batteries, or one long bay 40 mm wide for NP-F packs of any thickness. The pockets are 1 mm larger than the maker's sizes, because other brands are often a little thicker. Slots for six SD cards, three CFexpress Type B and three CFexpress Type A. Only for the desk: turned over, everything falls out. No keys or coins in it, and never charge batteries in it. Do not use swollen batteries. Sizes were checked on the computer, not with real batteries.",
+  "sources": [
+    "https://www.cliftoncameras.co.uk/Sony-NPFZ100-Battery",
+    "https://www.bhphotovideo.com/c/product/1740939-REG/smallrig_4071_lp_e6nh_camera_battery.html",
+    "https://onlinemanual.nikonimglib.com/z5IIc/en/specifications_battery_422.html",
+    "https://www.nitecore.com/product/np-f750",
+    "https://en.wikipedia.org/wiki/CFexpress"
+  ]
+}

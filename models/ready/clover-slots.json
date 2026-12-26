@@ -1,0 +1,35 @@
+{
+  "category": "Toys",
+  "name": "Clover Slots",
+  "about": "Flat flowers and leaves that push into each other and build towers, animals and domes.",
+  "parts": [
+    {
+      "file": "clover-slots-flower.stl",
+      "name": "Flower",
+      "copies": 8
+    },
+    {
+      "file": "clover-slots-leaf.stl",
+      "name": "Leaf",
+      "copies": 8
+    }
+  ],
+  "supports": false,
+  "material": "PLA",
+  "settings": {
+    "layer_height": "0.2",
+    "wall_loops": "3",
+    "sparse_infill_density": "20%"
+  },
+  "needs": [],
+  "assembly": [
+    "Print one flower and one leaf first and try how they hold. If they are loose, print at 100.5% scale only in height; if they are tight, at 99.5%.",
+    "Print as many as you like, in several colours.",
+    "Push two slits into each other at a right angle."
+  ],
+  "limits": "For ages 3 and up. Every piece is wider than the 31.7 mm test cylinder for small parts. Throw broken pieces away. Calculated and sliced only, not printed or tried yet. The print is not a certified toy.",
+  "sources": [
+    "https://www.cpsc.gov/Business--Manufacturing/Business-Education/Business-Guidance/Small-Parts-For-Toys-And-Childrens-Products",
+    "https://all3dp.com/3d-printed-toys/"
+  ]
+}

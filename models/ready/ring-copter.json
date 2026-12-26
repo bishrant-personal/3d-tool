@@ -1,0 +1,39 @@
+{
+  "category": "Toys",
+  "name": "Ring Copter",
+  "about": "Spin the stick between your palms and let go: three blades in a round ring lift off.",
+  "parts": [
+    {
+      "file": "ring-copter-rotor.stl",
+      "name": "Rotor",
+      "copies": 1
+    },
+    {
+      "file": "ring-copter-stick.stl",
+      "name": "Stick",
+      "copies": 1
+    }
+  ],
+  "supports": false,
+  "material": "PLA",
+  "settings": {
+    "layer_height": "0.16",
+    "wall_loops": "2",
+    "sparse_infill_density": "15%",
+    "brim_type": "outer_only",
+    "brim_width": "4"
+  },
+  "needs": [
+    "A drop of super glue"
+  ],
+  "assembly": [
+    "Print the rotor and the stick lying, as they are. Cut off the brim and smooth the edge of the ring.",
+    "Glue the square end of the stick into the hub from below.",
+    "Hold the stick between flat palms, push the right hand forward and let go."
+  ],
+  "limits": "For ages 8 and up, outdoors or in a high room, never towards faces, and with glasses on for close play. The ring reaches about 20 m/s. Look for cracks before each flight and throw a cracked rotor away. Left-handed throws push it down, not up. How high it flies was not tested. Calculated and sliced only, not printed or tried yet. The print is not a certified toy.",
+  "sources": [
+    "https://www.printables.com/model/402319-handcopter",
+    "https://www.printables.com/model/227852-strong-flying-propeller-pull-copter-no-supports"
+  ]
+}

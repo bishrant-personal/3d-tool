@@ -1,0 +1,69 @@
+{
+  "name": "Halo Drone",
+  "about": "A 3 inch camera quadcopter with a round guard for each propeller and a shelf for a thumb size action camera. About 237 g ready to fly with the small battery.",
+  "category": "Drones",
+  "parts": [
+    { "file": "halo-drone-frame.stl", "name": "Frame", "copies": 1 },
+    { "file": "halo-drone-guard.stl", "name": "Propeller guard", "copies": 4 },
+    { "file": "halo-drone-spine.stl", "name": "Battery deck", "copies": 1 },
+    { "file": "halo-drone-nose.stl", "name": "Camera nose", "copies": 1 }
+  ],
+  "material": "PETG",
+  "settings": { "layer_height": "0.2", "wall_loops": "4", "sparse_infill_density": "100%" },
+  "supports": false,
+  "needs": [
+    "4 motors, size 1404, about 2900KV for 4S: 17.9 mm wide, 16.6 mm tall with shaft, 9.34 g each, four M2 holes on a circle of 9 to 12.7 mm",
+    "4 propellers, 3 inch, 3028, 3 blades, 76.2 mm: 2 clockwise and 2 counter-clockwise, plus spares. No wider, the gap to the guard is 1.5 mm",
+    "1 all-in-one flight controller for 4S, 20 A or more for each motor, board up to 33 x 33 mm and 8 mm tall, holes 25.5 x 25.5 mm for M2, with rubbers, XT30 lead and capacitor",
+    "1 battery, 4S LiPo with XT30: 450 mAh, 62 x 27 x 17 mm, 49 g, or 650 mAh, 61 x 31 x 25 mm, 82 g, and a balance charger",
+    "1 micro camera, 19 mm wide, M2 side holes, to fly by",
+    "1 action camera up to 27 mm wide and 55 mm long, about 17 g, such as the RunCam Thumb Pro, 55 x 26 x 21 mm. That one has no battery and needs 5 V from the board",
+    "1 analog video sender, 28 x 28 mm, M3 holes 20 x 20 mm, no taller than 5.5 mm",
+    "1 ELRS receiver, and a radio and 5.8 GHz video goggles",
+    "16 screws M2 x 6 for the motors",
+    "4 screws M2 x 12 for the flight controller, self-tapping",
+    "4 screws M2 x 8 for the battery deck and 4 screws M2 x 6 for the nose, self-tapping",
+    "4 screws M3 x 10 with low heads, 5.7 mm wide and 1.65 mm high, and 4 nuts for the video sender",
+    "2 screws M2 x 5 for the camera",
+    "1 battery strap, 12 mm wide, 1 thin strap up to 11 mm wide for the action camera, 2 mm soft foam for below it"
+  ],
+  "assembly": [
+    "Print one or two spare guards. Turn each self-tapping screw in and out once by hand, without force.",
+    "Set a guard over each arm, the arch over the arm, and a motor on top with its wires along the arm. Fix both with four M2 x 6 screws from below. A screw must not touch the windings, and the motor must turn freely.",
+    "Tape the wires flat to the arm. No wire may reach a propeller.",
+    "Put the rubbers in the flight controller. Set it on the four posts, USB plug to the front or back, and fix it with M2 x 12 screws until the rubbers are just held.",
+    "Solder the motors, the XT30 lead with its capacitor, the receiver, and a 5 V lead for the action camera.",
+    "Fix the video sender below the battery deck with the four M3 screws, heads flush in the pockets. Fit its antenna before you give power, or it can burn out.",
+    "Pass the battery strap through the two slots. Set the deck on the frame, receiver and antenna in the tail, and fix its two legs with four M2 x 8 screws from below.",
+    "Fix the small camera between the cheeks of the nose with two M2 x 5 screws, tilted 10 to 20 degrees to start.",
+    "Slide the nose over the front of the deck and fix it with two M2 x 6 screws on each side.",
+    "Put 2 mm foam on the shelf and strap the action camera on it, lens to the front, as far forward as clears the battery. It fits lengthwise or crosswise. The foam keeps shaking out of the picture.",
+    "Betaflight, propellers off: save the maker's settings first. Check that the model on the screen moves as the drone moves, then test each motor and its direction. Use DShot300 with two way DShot and the RPM filter on. Set arm, angle mode and failsafe to drop.",
+    "Strap the battery on. Slide it until the drone hangs level with the action camera on.",
+    "Only after all tests, fit the propellers and spin each by hand: it must not touch its guard. First hover outdoors, with nobody near."
+  ],
+  "limits": "Calculated and sliced only. It was not printed and not flown. Weight about 237 g with the 450 mAh battery and 270 g with the 650, action camera included: 80 g is printed, from the slicer, the rest from shop data, with leads, screws, straps and antenna estimated. Weigh yours: 250 g is a limit in many rules. The motor maker measured 295 g thrust each with this size of propeller in open air, so full thrust is 5 times the weight with the small battery and 4.4 times with the big one. Hover comes out at 6.5 and 7.6 minutes on paper. Builders of drones like it report 3 to 4 minutes, so expect about that. The guards can change the thrust, and that was not calculated. The centre of gravity is within 1 mm of the middle with the action camera on. Without it the drone is tail heavy by about 3 mm, so slide the battery. The arm's own vibration is near 295 a second, between hover (about 250) and full throttle (522), so the RPM filter is needed. A fall from 1 m onto two arms, stopped within 15 mm, leaves a safety of 1.3. The guards are thin on purpose and will crack in a hard hit: they are the part to replace. They keep walls and furniture from the propellers, but fingers still fit in from above and below, so they do not make it safe to touch. The motor page gives no hole circle, so the seat has slots: check your motor before you buy. Safety: propellers off on the bench, always. Never charge, store or carry a LiPo unwatched, swollen or damaged, and use a fireproof bag. Never fly over people, guards or not. Check your local drone and radio rules. In Nepal every drone must be registered with CAAN, also below 250 g, and needs a flight permit. This is a hobby drone for flying and filming, and it carries nothing but its camera.",
+  "sources": [
+    "https://www.ligpower.com/product/f1404-fpv-motor.html",
+    "https://www.getfpv.com/gemfan-windancer-3028-propeller-set-of-4.html",
+    "https://oscarliang.com/speedybee-f405-aio-fc/",
+    "https://pyrodrone.com/collections/new-products/products/tunerc-poly-f405-20a-2s-4s-aio-v1-2-flight-controller-25-5x25-5mm",
+    "https://genstattu.com/tattu-450mah-4s-95c-15-2v-hv-lipo-battery-pack-with-xt30-plug-long-size",
+    "https://oscarliang.com/speedybee-tx800/",
+    "https://oscarliang.com/runcam-thumb-pro-camera",
+    "https://rotorbuilds.com/build/28225",
+    "https://rotorbuilds.com/build/31355",
+    "https://rotorbuilds.com/build/25148",
+    "https://caanepal.gov.np/storage/app/media/drone/UAS%20Requirement%20final.pdf",
+    "https://faa.gov/uas/recreational_flyers"
+  ],
+  "dimensions": [
+    { "part": "Motor 1404", "mm": "17.9 wide, 16.6 tall with shaft, 9.34 g with wires", "source": "https://www.ligpower.com/product/f1404-fpv-motor.html" },
+    { "part": "Motor thrust", "mm": "295 g at 6.4 A, 3028 propeller, 16.8 V", "source": "https://www.ligpower.com/product/f1404-fpv-motor.html" },
+    { "part": "Flight controller", "mm": "33 x 33 x 8, holes 25.5 x 25.5 M2", "source": "https://oscarliang.com/speedybee-f405-aio-fc/" },
+    { "part": "Video sender", "mm": "28 x 28, holes 20 x 20 M3, 5.6 g", "source": "https://oscarliang.com/speedybee-tx800/" },
+    { "part": "Propeller 3028", "mm": "76.2 wide, hub 5.5, 1.49 g", "source": "https://www.getfpv.com/gemfan-windancer-3028-propeller-set-of-4.html" },
+    { "part": "Battery 450", "mm": "62.3 x 26.7 x 17, 49 g", "source": "https://genstattu.com/tattu-450mah-4s-95c-15-2v-hv-lipo-battery-pack-with-xt30-plug-long-size" },
+    { "part": "Action camera", "mm": "55 x 26 x 21, 16.5 g, 5 V", "source": "https://oscarliang.com/runcam-thumb-pro-camera" }
+  ]
+}

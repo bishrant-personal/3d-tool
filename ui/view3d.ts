@@ -199,7 +199,23 @@ export class View3D {
     const visible = this.model?.visible ?? true, was = this.held;
     View3D.drop(this.model);
     const all = this.model = new THREE.Group();
-    this.things = items.flatMap((x, item) => {
+    this.things = this.build(items, all);
+    all.visible = visible;
+    this.scene.add(all);
+    for (const t of this.things) this.put(t);
+    this.held = undefined;
+    this.hold(was?.item, was?.spot);
+    this.opened();
+    this.spread();
+  }
+  /** Objects like those on the plate, but on their own, for showing them on the move. */
+  likeness(items: Item[]): THREE.Group[] { const things = this.build(items, new THREE.Group()); for (const t of things) this.put(t); return things.map((t) => t.group); }
+  forget(group: THREE.Group) { View3D.drop(group); }
+  /** Whether this is what is shown in place of the plate. */
+  visited(guest: THREE.Object3D) { return this.guest === guest; }
+  get middle() { return this.centre.clone(); }
+  private build(items: Item[], all: THREE.Group): Thing[] {
+    return items.flatMap((x, item) => {
       const looks = x.solids.map((s) => {
         const look = (color: string, planes: THREE.Plane[] = []) => this.sliceable(new THREE.MeshStandardMaterial({ color, roughness: 0.65, side: THREE.DoubleSide, clippingPlanes: planes })), g = this.shapes.get(s.path)!;
         if (!s.bands.length) return [g.groups.map((_, i) => look(s.colors[i] ?? s.colors[0]))];
@@ -214,13 +230,6 @@ export class View3D {
         return { item, spot, group, now: s, size: [0, 0, 0] };
       });
     });
-    all.visible = visible;
-    this.scene.add(all);
-    for (const t of this.things) this.put(t);
-    this.held = undefined;
-    this.hold(was?.item, was?.spot);
-    this.opened();
-    this.spread();
   }
   /** Stands an object on the plate, at its place. */
   private put(t: Thing) {

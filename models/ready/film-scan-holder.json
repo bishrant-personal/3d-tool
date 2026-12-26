@@ -1,0 +1,40 @@
+{
+  "category": "Photo & Video",
+  "name": "35 mm Film Scanning Holder",
+  "about": "Keeps a strip of 35 mm negatives flat over a light panel, so you can copy it with a camera.",
+  "parts": [
+    {
+      "file": "film-scan-holder-base.stl",
+      "name": "Base",
+      "copies": 1
+    },
+    {
+      "file": "film-scan-holder-lid.stl",
+      "name": "Lid",
+      "copies": 1
+    }
+  ],
+  "material": "PETG, matt black",
+  "settings": {
+    "layer_height": "0.12",
+    "wall_loops": "3",
+    "sparse_infill_density": "20%"
+  },
+  "supports": false,
+  "needs": [
+    "8 round magnets, 6 mm wide and 3 mm thick",
+    "Superglue",
+    "An even white light panel, larger than 60 x 50 mm"
+  ],
+  "assembly": [
+    "Glue four magnets into the base, level with the surface.",
+    "Let a second magnet jump onto each one, mark its outer side, and glue it into the lid with that side down.",
+    "Run a finger and then a strip of plain paper through the path. Sand off anything you feel: it would scratch the film.",
+    "Try a strip you don't need first. Then lay the film in with its dull side up, close the lid and push it on frame by frame.",
+    "Lay the holder over an even white light panel, with the camera above it and level."
+  ],
+  "limits": "For cut strips of 35 mm film of four frames or more; shorter ones may curl. Not for slides in frames or for 120 film. The film is touched only at its edges with the holes, and the window is 37 x 25 mm, so the edge of the picture shows. The path dips on both sides of the window to take out the curl; other holders do this too, but nobody has published a before and after. Print it in matt black. The film can move up and down by 0.2 mm, so focus on the grain and use about f/8. Keep the film off a lamp that gets hot. Sliced and calculated only, not load tested.",
+  "sources": [
+    "https://cdn.standards.iteh.ai/samples/5471/7a0511be7f66486ea22ffd527fa3c945/ISO-1007-1979.pdf"
+  ]
+}

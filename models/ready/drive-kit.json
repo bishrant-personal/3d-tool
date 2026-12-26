@@ -1,0 +1,37 @@
+{
+  "category": "Photo & Video",
+  "name": "Drive and Cable Case",
+  "about": "A flat case for two portable drives and their cables, shut by magnets. A strip of label tape fits on the lid.",
+  "parts": [
+    {
+      "file": "drive-kit-base.stl",
+      "name": "Base",
+      "copies": 1
+    },
+    {
+      "file": "drive-kit-lid.stl",
+      "name": "Lid (orange)",
+      "copies": 1
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "3",
+    "sparse_infill_density": "15%"
+  },
+  "supports": false,
+  "needs": [
+    "8 round magnets, 6 mm wide and 3 mm thick",
+    "Superglue"
+  ],
+  "assembly": [
+    "Glue four magnets into the base, level with the surface.",
+    "Let a second magnet jump onto each one, mark its outer side, and glue it into the lid with that side down.",
+    "When the glue is dry, lay a T7 in the shallow pocket, a T7 Shield in the deep one and the cables in front.",
+    "Stick a strip of 12 mm label tape on the lid."
+  ],
+  "limits": "For one Samsung T7 or T7 Touch (85 x 57 x 8 mm) and one T7 Shield (88 x 59 x 13 mm), with 1.2 mm of play, and cables with plugs up to 13 mm thick. Do not use a drive while it is shut in: it gets warm. Not waterproof, and it does not soften a fall. Magnets are dangerous if swallowed, so glue them well, and keep them away from bank cards and hard disks with spinning plates. The lid prints on its face, so the label recess has a slightly rough floor; the label covers it. Do not leave it in a hot car. Sliced and calculated only, not test printed.",
+  "sources": [
+    "https://download.semiconductor.samsung.com/resources/brochure/Samsung_Portable_SSD_Brochure.pdf"
+  ]
+}

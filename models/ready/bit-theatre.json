@@ -1,0 +1,24 @@
+{
+  "category": "Organisers",
+  "name": "Bit Theatre",
+  "about": "Seats for 44 screwdriver bits in rising rows, so every tip can be read.",
+  "parts": [
+    {
+      "file": "bit-theatre.stl",
+      "name": "Theatre",
+      "copies": 1
+    }
+  ],
+  "material": "PLA",
+  "settings": {
+    "sparse_infill_density": "8%"
+  },
+  "supports": false,
+  "assembly": [
+    "Set the bits in, tips up."
+  ],
+  "limits": "For bits with a 6.35 mm hexagon. The holes are 6.75 mm across and 11 mm deep: loose enough to lift out with two fingers. Worked out on the computer, not tried in real life.",
+  "sources": [
+    "https://www.printables.com/model/478299-hex-bit-drawer-organizer"
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "category": "Toys",
+  "name": "Balance Swift",
+  "about": "A swift that rests on its chin, high above the table. Touch a wing and it swings back.",
+  "parts": [
+    {
+      "file": "balance-swift-stand.stl",
+      "name": "Stand",
+      "copies": 1
+    },
+    {
+      "file": "balance-swift-bird.stl",
+      "name": "Swift",
+      "copies": 1
+    }
+  ],
+  "supports": false,
+  "material": "PLA",
+  "settings": {
+    "layer_height": "0.16",
+    "wall_loops": "4",
+    "sparse_infill_density": "100%"
+  },
+  "needs": [],
+  "assembly": [
+    "Print both as they lie. The bird has to be solid, because its balance is worked out for solid plastic.",
+    "Set the pit under the head on the round top of the stand and let go.",
+    "If it leans, sand a little off the heavy side below the wing tip."
+  ],
+  "limits": "For ages 8 and up, because the stand is thin and tall. The swift hangs level only if both wings print alike. Calculated and sliced only, not printed or tried yet. The print is not a certified toy.",
+  "sources": [
+    "https://makerworld.com/en/models/521610-balancing-bird",
+    "https://harktech.co.uk/m/thingiverse/1710099"
+  ]
+}

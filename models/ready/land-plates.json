@@ -75,22 +75,24 @@
   },
   "supports": false,
   "needs": [
-    "A bed at least 10 mm larger than the plate"
+    "A bed at least 10 mm larger than the plate. 250 mm does not fit a bed of 256 mm"
   ],
   "assembly": [
-    "Print one plate, a key and a stud first. The stud should click into the plate and the key should need a firm press. Then print the rest.",
+    "Print the Land lock test first. It shows whether these plates fit your printer, or which fit to ask for.",
     "Print the studs lying flat, the way the file lies, so their legs bend along the layers.",
-    "Push four studs up through each plate from below, in the corner places, until they click.",
+    "Push four studs up through each plate from below, in the corner places, until they stay by themselves.",
     "Put two plates side by side on a table and press two keys down into the places that meet, with the smooth edge first.",
     "Press a block down until it clicks. It covers the keys, so the plates can't come apart.",
     "To take a block off, lift it at one edge.",
     "To add more later, lift the blocks at the edge, put the next plate against it, press two keys in and set the blocks back.",
     "To part two plates, take the blocks off and lift the keys with a small screwdriver at the slot."
   ],
-  "limits": "All locks sit 50 mm apart and every side is the same, so blocks can be turned or can bridge two plates, and plates of different sizes join. Two plates of 100 mm are as long as one of 200 mm. If a lock is too tight, set the XY contour compensation of your printer. The clip bends about 1.4 percent when a block goes on and 1.6 percent when it goes into its plate, by calculation. PETG takes that many times, PLA fewer. One clip holds about 23 N in PETG by calculation, four hold a block. Fit was checked on the computer, not in real life, so print one plate, a key and a stud first. Lay the plates on something flat.",
+  "limits": "All locks sit 50 mm apart and every side is the same, so blocks can be turned or can bridge two plates, and plates of different sizes join. Two plates of 100 mm are as long as one of 200 mm. Print all plates of one landscape in the same filament: PLA and PETG shrink by different amounts, and 10 plates in a row can differ by 1 to 2 mm. Plates, keys and studs from files of 26 December 2026 or earlier do not fit these, blocks do. The clip bends about 1.4 percent when a block goes on and 1.6 to 1.9 percent when it goes into its plate, by calculation. PETG takes that many times, PLA fewer. One clip holds about 20 N in PETG by calculation, four hold a block. Nothing has been printed yet, so print the Land lock test first and use the fit it tells you. Lay the plates on something flat.",
   "sources": [
     "https://www.printables.com/model/417152-gridfinity-specification",
     "https://all3dp.com/2/dragonlock-3d-print-simply-explained/",
-    "https://www.printablescenery.com/2025/07/21/creating-magnetic-dungeon-tiles-with-openlock/"
+    "https://www.printablescenery.com/2025/07/21/creating-magnetic-dungeon-tiles-with-openlock/",
+    "https://fab.cba.mit.edu/classes/S62.12/people/vernelle.noel/Plastic_Snap_fit_design.pdf",
+    "https://terrapinworks.umd.edu/sites/terrapinworks.umd.edu/files/P1P%20vs%20MK3%20Report%202023.pdf"
   ]
 }

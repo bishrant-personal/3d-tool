@@ -1,0 +1,19 @@
+{
+  "category": "Photo & Video",
+  "name": "Shoe to Tripod Stud",
+  "about": "Puts a steel 1/4-20 stud on a cold shoe, for a small microphone, light or receiver.",
+  "parts": [{ "file": "shoe-stud.stl", "name": "Adapter", "copies": 1 }],
+  "material": "PETG",
+  "settings": { "wall_loops": "6", "sparse_infill_density": "100%", "brim_type": "outer_only", "brim_width": "4" },
+  "supports": false,
+  "needs": ["1 steel hex bolt 1/4-20 x 1/2 inch (12.7 mm), head 11.1 mm across the flats and up to 4.2 mm high"],
+  "assembly": [
+    "Print it standing, the way the file lies, and leave it at 100% infill. Printed shoe adapters with 20 and 40% infill have snapped.",
+    "Slide the bolt in from the back until its head clicks past the two bumps.",
+    "Check that 4.5 mm of thread stands out (4.3 to 4.7). Bolts sold as 12.7 mm can be up to 0.8 mm shorter, so choose one that fits. More can damage what you screw on.",
+    "Screw your light or microphone on by hand. That pulls the bolt head tight.",
+    "Slide the foot into the shoe. The two fine ridges are meant to be pressed flat the first time."
+  ],
+  "limits": "Safe load 150 g, with its middle no more than 45 mm above the shoe. Calculated for a shake of five times that weight: 6.3 MPa in the lips of the foot against 34 MPa for PETG. Only friction holds it in the shoe, so keep the shoe the right way up and tie heavier or costly things on. No monitors, no long arms, and nothing above people. Always use a steel bolt: printed screws break off inside the gear. Do not leave it in a hot car. Sliced and calculated only, not load tested.",
+  "sources": ["https://cdn.standards.iteh.ai/samples/36330/0f7a221b5b7647cc972f7403f522191a/ISO-518-2006.pdf", "https://cdn.standards.iteh.ai/samples/55918/c73a7958dcef45ada49bf2fdcc959786/ISO-1222-2010.pdf"]
+}

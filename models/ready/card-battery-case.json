@@ -1,5 +1,5 @@
 {
-  "category": "Camera",
+  "category": "Photo & Video",
   "name": "Card and Battery Case",
   "about": "Two camera batteries and eight memory cards in one flat case for the bag.",
   "parts": [
@@ -7,6 +7,11 @@
       "file": "card-battery-case-base.stl",
       "name": "Base",
       "copies": 1
+    },
+    {
+      "file": "card-battery-case-spacer.stl",
+      "name": "Spacer for NP-FZ100 batteries",
+      "copies": 2
     },
     {
       "file": "card-battery-case-lid.stl",
@@ -21,12 +26,12 @@
   },
   "supports": false,
   "assembly": [
-    "Lay the batteries flat in the two large pockets.",
-    "Stand SD or CFexpress Type A cards in the six slots and lay two CFexpress Type B cards in the flat pocket.",
+    "Lay the batteries flat in the two large pockets. For the shorter Sony NP-FZ100, stand a spacer behind each one.",
+    "Stand SD cards in the four narrow slots and CFexpress Type A cards in the two wider ones. Lay two CFexpress Type B cards in the flat pocket.",
     "Put the lid on with the thumb notch on the battery side and press until it clicks. It only closes that way round.",
     "Put empty cards in upside down, so you can tell them from full ones."
   ],
-  "limits": "88.8 x 98 x 29 mm closed. Battery pockets are 39.6 x 57.8 x 24.8 mm: Sony NP-FZ100 (51.7 mm long, so it has 6 mm of play) and Canon LP-E6, LP-E6N, LP-E6NH and LP-E6P sizes. Slots take SD cards of 32 x 24 x 2.1 mm and CFexpress Type A of 28 x 20 x 2.8 mm. Not waterproof. Batteries in the cabin only when you fly, and keep keys and coins out of the case. If the click is too tight, sand the four small ridges. Sizes were checked on the computer, not with real cards.",
+  "limits": "88.8 x 98 x 29 mm closed. Battery pockets are 39.6 x 57.8 x 24.8 mm: Sony NP-FZ100 (51.7 mm long, with the spacer) and Canon LP-E6, LP-E6N, LP-E6NH and LP-E6P sizes. Slots take SD cards of 32 x 24 x 2.1 mm and CFexpress Type A of 28 x 20 x 2.8 mm. Not waterproof. Batteries in the cabin only when you fly, and keep keys and coins out of the case. If the click is too tight, sand the four small ridges. Sizes were checked on the computer, not with real cards.",
   "sources": [
     "https://www.cliftoncameras.co.uk/Sony-NPFZ100-Battery",
     "https://www.bhphotovideo.com/c/product/1740939-REG/smallrig_4071_lp_e6nh_camera_battery.html",

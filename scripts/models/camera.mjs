@@ -1,5 +1,5 @@
 // Shared shapes and standard sizes for the camera parts: soft-edged plates, metal nuts and screws, ISO tripod and shoe sizes. Millimetres.
-import { Manifold, CrossSection } from "./kit.mjs";
+import { Manifold, CrossSection, loft } from "./kit.mjs";
 export { Manifold, CrossSection };
 
 /** Across flats, thickness and hole. Tripod thread: ISO 1222, the screw stands out 4.5 mm and the camera takes at least 5.5 mm. */
@@ -43,3 +43,46 @@ export function centre(m) {
 export const hits = (a, b) => +a.intersect(b).volume().toFixed(3);
 /** A flat shape from its corners, in either direction. */
 export const poly = (p) => new CrossSection([p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) > 0 ? p : [...p].reverse()]);
+
+// What the parts share, drawn once so that they all fit each other.
+
+/** The shoe itself, for checks: y = 0 on top of its lips, open towards +z. */
+export const shoe = ({ w = 18.6, h = 2, gap = 12.5, lip = 1.5, long = 20 } = {}) => box(-w / 2 - 1.5, w / 2 + 1.5, -lip - h - 1, 0, 0, long).subtract(box(-w / 2, w / 2, -lip - h, -lip, -1, long + 1)).subtract(box(-gap / 2, gap / 2, -lip - 1, 1, -1, long + 1));
+/** Foot for an ISO 518 shoe, seen from behind: what it carries starts at y = 0. It prints standing, from z = 0 up, so the lips are made of whole layers. Two ridges on each side, a hair wider than the shoe, are pressed flat when it goes in and hold it. */
+export function shoeFoot(deep, { w = FOOT.w, t = FOOT.t, gap = 1.7, ridge = 0.25, into = 1.5 } = {}) {
+  const n = FOOT.neck / 2, y = -gap, cs = smooth(poly([[-w / 2, y - t], [w / 2, y - t], [w / 2, y], [n, y], [n, into], [-n, into], [-n, y], [-w / 2, y]]), 0.3, 0.45);
+  const bump = ridge ? [-1, 1].map((s) => Manifold.hull([[2.5, -0.2], [4.5, ridge], [deep - 4, ridge], [deep - 2, -0.2]].flatMap(([z, out]) => [-0.5, 0.5].flatMap((d) => [[s * (w / 2 - 0.5), y - t / 2 + d * 1.6, z], [s * (w / 2 + out), y - t / 2 + d * 0.5, z]])))) : [];
+  return Manifold.union([soft(cs, deep, { top: 0.4, bottom: 0.35, round: false }), ...bump]);
+}
+/** Room for a steel nut 1/4-20 that goes in from the side, with its hole. y = 0 is the face of the nut nearer the outside; the nut slides in along z from `open`. */
+export const nutSlot = (open, { af = NUT.quarter.af, t = NUT.quarter.t, hole = NUT.quarter.hole, fit = 0.25, through = 30 } = {}) => hex(af + fit, t + 0.35).rotate([0, 0, 30]).rotate([-90, 0, 0]).add(box(-(af + fit) / 2, (af + fit) / 2, 0, t + 0.35, 0, open)).add(cyl(hole / 2, through, 48).rotate([-90, 0, 0]).translate([0, -through / 2, 0]));
+/** The pad all stand parts share: two M4 holes 20 mm apart. */
+export const PAD = { apart: 20, hole: 4.5, w: 34, h: 16 };
+export const padHoles = (h) => Manifold.union([-1, 1].map((s) => cyl(PAD.hole / 2, h, 48).translate([s * PAD.apart / 2, 0, 0])));
+/** Round holes that lie down get a roof with a point, so they print without support. The point is towards +y. */
+export const drop = (r) => disc(r, 96).add(poly([[-r * Math.SQRT1_2, r * Math.SQRT1_2], [r * Math.SQRT1_2, r * Math.SQRT1_2], [0, r * Math.SQRT2]]));
+/** Filter thread M D x 0.75, as on the front of a lens. Male for the outside of a part, or the shape to cut out of a ring. `play` is per side, for printed threads. z = 0 is its foot. */
+export const PITCH = 0.75;
+export function filterThread(d, len, { male = true, play = 0.15, n = 180 } = {}) {
+  const deep = 0.54 * PITCH, crest = male ? d / 2 - play : d / 2 + play, rows = [], step = PITCH / 10, top = Math.round(len / step);
+  for (let i = 0; i <= top; i++) { const z = i * step; rows.push(Array.from({ length: n }, (_, j) => {
+    const a = j / n * 2 * Math.PI; let p = z / PITCH - j / n; p -= Math.floor(p); const u = Math.abs(p - 0.5) * 2; // 1 in the middle of a groove, 0 on a crest
+    let r = crest - deep * Math.min(1, Math.max(0, (u - 0.125) / 0.625)); // crest an eighth wide, 60 degrees between the flanks
+    // Both ends run out, so the first turn finds its way.
+    const end = Math.min(z, len - z); if (male) r = Math.min(r, crest - deep + end * 0.9); else if (len - z < 0.6) r = Math.max(r, crest - (len - z) * 0.9 + 0.1);
+    return [r * Math.cos(a), r * Math.sin(a), z]; })); }
+  return loft(rows);
+}
+/** Hexagon head bolts the knob is made for: across the flats and height of the head, hole. */
+export const BOLT = { quarter: { af: 11.11, t: 4.2, hole: 6.7, d: 6.35 }, m6: { af: 10, t: 4, hole: 6.4, d: 6 }, m5: { af: 8, t: 3.5, hole: 5.4, d: 5 }, m4: { af: 7, t: 2.8, hole: 4.4, d: 4 } };
+/** Star knob, 32 mm across, with the bolt head locked in under a cap. z = 0 is the side the bolt comes out of. */
+export const STAR = { h: 12, floor: 4.6, cap: 2.4 };
+export function star(b) {
+  const lobes = CrossSection.union([disc(10.5), ...Array.from({ length: 5 }, (_, i) => disc(5, 96).translate([11, 0]).rotate(i * 72 + 90))]), seat = b.af / Math.sqrt(3) + 1.6;
+  return soft(smooth(lobes, 4.5, 0.3), STAR.h, { top: 2.2, bottom: 1 }).subtract(cyl(b.hole / 2, 30).translate([0, 0, -1])).subtract(hex(b.af + 0.25, 20).translate([0, 0, STAR.floor])).subtract(cyl(seat, 9, 128).translate([0, 0, STAR.h - STAR.cap]));
+}
+/** The cap over the bolt head, in its place in the knob. A plug under it presses on the head. */
+export function starCap(b) {
+  const seat = b.af / Math.sqrt(3) + 1.6, plug = STAR.h - STAR.cap - STAR.floor - b.t - 0.05;
+  return soft(disc(seat - 0.08, 128), STAR.cap, { top: 0.7, bottom: 0 }).translate([0, 0, STAR.h - STAR.cap]).add(hex(b.af - 0.35, plug + 0.1).translate([0, 0, STAR.h - STAR.cap - plug]));
+}

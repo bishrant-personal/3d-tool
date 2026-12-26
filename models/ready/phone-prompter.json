@@ -1,0 +1,52 @@
+{
+  "category": "Photo & Video",
+  "name": "Phone Teleprompter",
+  "about": "Shows the text of a phone on a sheet of glass, right in front of the camera.",
+  "parts": [
+    {
+      "file": "phone-prompter-floor.stl",
+      "name": "Floor",
+      "copies": 1
+    },
+    {
+      "file": "phone-prompter-left.stl",
+      "name": "Left side",
+      "copies": 1
+    },
+    {
+      "file": "phone-prompter-right.stl",
+      "name": "Right side",
+      "copies": 1
+    },
+    {
+      "file": "phone-prompter-lid.stl",
+      "name": "Lid",
+      "copies": 1
+    }
+  ],
+  "material": "PETG, matt black",
+  "settings": {
+    "wall_loops": "3",
+    "sparse_infill_density": "15%"
+  },
+  "supports": false,
+  "needs": [
+    "1 sheet of picture frame glass, 2 mm thick, from a 13 x 18 cm or a 5 x 7 inch frame",
+    "8 screws M3 x 12, or 3 x 12 mm for plastic",
+    "1 steel nut 1/4-20 (11.1 mm across the flats, 5.6 mm thick)",
+    "A piece of black cloth, about 60 x 60 cm"
+  ],
+  "assembly": [
+    "Cover the edges of the glass with thin tape, so nobody gets cut.",
+    "Glue the 1/4-20 nut into the six-sided hole in the floor.",
+    "Screw both sides on the floor from below. The slots for the glass start at the back, low, and end at the front, high.",
+    "Slide the glass down into the slots and screw the lid on. Now the glass can't come out.",
+    "Lay the phone on the floor with its screen up and its long side against the low rim in front.",
+    "Put the camera right behind the box, the middle of its lens 60 mm above the underside of the box, and hang a black cloth over the camera and the back of the box.",
+    "Use a teleprompter app that mirrors the text, and turn the brightness up."
+  ],
+  "limits": "For phones up to 170 x 80 x 12 mm. The camera looks through a window of 172 x 92 mm. In 16:9 that is calculated to suit lenses from about 35 mm on full frame or 24 mm on APS-C, close behind the box; wider lenses see the sides. The slots take glass 177 to 180.5 mm long and up to 2.5 mm thick with its tape. Plain glass shows a faint second image; that is normal and only the speaker sees it. Print it in matt black, or the camera sees the sides. The box goes on its own tripod or on a table, never on the lens. Keep it out of the sun: glass and phone get hot. Calculated for 0.9 kg with glass and phone, shaken three times over. Sliced and calculated only, not test printed.",
+  "sources": [
+    "https://cdn.standards.iteh.ai/samples/55918/c73a7958dcef45ada49bf2fdcc959786/ISO-1222-2010.pdf"
+  ]
+}

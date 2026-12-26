@@ -1,14 +1,29 @@
 {
-  "category": "Camera",
+  "category": "Photo & Video",
   "name": "Tabletop Tripod",
   "about": "A low tripod for a small camera that comes apart flat, held together by one screw.",
   "parts": [
-    { "file": "tabletop-tripod-leg.stl", "name": "Leg", "copies": 3 },
-    { "file": "tabletop-tripod-hub.stl", "name": "Hub", "copies": 1 },
-    { "file": "tabletop-tripod-cap.stl", "name": "Cap (orange)", "copies": 1 }
+    {
+      "file": "tabletop-tripod-leg.stl",
+      "name": "Leg",
+      "copies": 3
+    },
+    {
+      "file": "tabletop-tripod-hub.stl",
+      "name": "Hub",
+      "copies": 1
+    },
+    {
+      "file": "tabletop-tripod-cap.stl",
+      "name": "Cap (orange)",
+      "copies": 1
+    }
   ],
   "material": "PETG",
-  "settings": { "wall_loops": "5", "sparse_infill_density": "35%" },
+  "settings": {
+    "wall_loops": "5",
+    "sparse_infill_density": "35%"
+  },
   "supports": false,
   "needs": [
     "1 steel hex bolt 1/4-20 x 1 1/2 inch (38 mm), fully threaded",
@@ -21,9 +36,14 @@
     "Hook a leg into each slot of the hub from below.",
     "Put the cap on from below so that all three hooks drop into its slots.",
     "Turn the bolt up through the cap and the nut and tighten it with a 7/16 inch or 11 mm spanner.",
-    "Check that 4 to 5 mm of thread stands out on top. If it is more, put a washer under the bolt head. More than 5 mm can damage a camera.",
-    "Stick a rubber foot under each leg and screw the camera on by hand."
+    "Check that 4.5 mm of thread stands out on top (4.3 to 4.7 mm). If it is more, put a washer under the bolt head. More than 5 mm can damage a camera.",
+    "Stick a rubber foot under each leg and screw the camera on by hand.",
+    "Tighten the bolt again after a day. Plastic gives a little at first."
   ],
-  "limits": "Safe load 1 kg: a compact or mirrorless camera with a small lens, a light or a microphone. Stands 86 mm high on feet 104 mm from the middle. It tips when the weight sits more than 49 mm from the middle between two legs, so point one leg under the lens. Calculated with 1.5 kg on a single leg: 2 MPa in the leg and about 6 MPa in its hook, against about 45 MPa for PETG along the layers. Not for a long lens or a gimbal. Sliced and calculated only, not load tested.",
-  "sources": ["https://cdn.standards.iteh.ai/samples/55918/c73a7958dcef45ada49bf2fdcc959786/ISO-1222-2010.pdf", "https://www.mcmaster.com/products/uncoated-6061-aluminum-hex-nuts/", "https://www.3m.com/3M/en_XW/p/d/v101668000/"]
+  "limits": "Safe load 1 kg: a compact or mirrorless camera with a small lens, a light or a microphone. Stands 86 mm high on feet 104 mm from the middle. It tips when the weight sits more than 49 mm from the middle between two legs, so point one leg under the lens. Calculated with three times that weight on a single leg: 5 MPa in the leg and 12 MPa in its hook, against 34 MPa for PETG. Not for a long lens or a gimbal. Do not leave it in a hot car: PLA goes soft there and even PETG gives under load. Sliced and calculated only, not load tested.",
+  "sources": [
+    "https://cdn.standards.iteh.ai/samples/55918/c73a7958dcef45ada49bf2fdcc959786/ISO-1222-2010.pdf",
+    "https://www.mcmaster.com/products/uncoated-6061-aluminum-hex-nuts/",
+    "https://www.3m.com/3M/en_XW/p/d/v101668000/"
+  ]
 }

@@ -1,0 +1,31 @@
+{
+  "category": "Organisers",
+  "name": "Coin Cell Tin",
+  "about": "Nine flat batteries lie apart from each other. The lid is held by a screw.",
+  "parts": [
+    {
+      "file": "coin-cell-tin-tin.stl",
+      "name": "Tin",
+      "copies": 1
+    },
+    {
+      "file": "coin-cell-tin-lid.stl",
+      "name": "Lid",
+      "copies": 1
+    }
+  ],
+  "material": "PETG",
+  "settings": {},
+  "supports": false,
+  "needs": [
+    "1 countersunk screw M3 x 16 mm"
+  ],
+  "assembly": [
+    "Lay the batteries in, one in each place.",
+    "Put the lid on and turn the screw in from above until the lid is tight."
+  ],
+  "limits": "For CR2032, CR2025 and CR2016. They lie 3.7 mm apart, so they cannot touch and run down. Danger: a swallowed coin battery can kill a child within hours. The screw makes it harder to open, but this is not a tested child-proof box. Keep it out of reach, and go to hospital at once if a battery may have been swallowed. Worked out on the computer, not tried in real life.",
+  "sources": [
+    "https://www.murata.com/products/productdata/8808561147934/CR2032-DATASHEET.pdf"
+  ]
+}

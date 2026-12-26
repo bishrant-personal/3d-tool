@@ -1,0 +1,29 @@
+{
+  "category": "Photo & Video",
+  "name": "Tape Hanger",
+  "about": "A drum for one roll of gaffer tape on a light stand, or on a wall.",
+  "parts": [
+    {
+      "file": "tape-hanger.stl",
+      "name": "Hanger",
+      "copies": 1
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "4",
+    "sparse_infill_density": "25%"
+  },
+  "supports": false,
+  "needs": [
+    "2 of our stand clips for your tube",
+    "4 screws M4 x 12 with washers"
+  ],
+  "assembly": [
+    "Print it standing on its flange.",
+    "Put two stand clips on the tube, one above the other, with 42 mm between their screws.",
+    "Screw the flange to both clips with four M4 x 12 screws and washers, from inside the drum. The lip points up.",
+    "Lift the roll over the lip and let it hang."
+  ],
+  "limits": "For one roll with a 76 mm core, up to 50.8 mm (2 inch) wide and up to 1 kg. Common rolls of 50 m weigh 0.5 to 0.9 kg. It needs both clips: one clip alone is only for 300 g. Calculated for good: less than a tenth of what the clips hold. On a wall use four screws with washers. Not above people, and nothing else on it. A roll with a 38 mm core doesn't fit. Do not leave it in a hot car. Sliced and calculated only, not load tested."
+}

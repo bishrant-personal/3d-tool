@@ -1,8 +1,8 @@
 // The models a person has: the ones they opened, the ones they sliced, and the ones that come with the tool.
 import { sectionOf } from "./sections.ts";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, extname, join, sep } from "node:path";
+import { basename, dirname, extname, join, sep } from "node:path";
 import { dataDir, replaceFile } from "./config.ts";
 import { MODEL_TYPES, plainName } from "./model.ts";
 import { getJob, type SliceResult } from "./orca.ts";
@@ -17,8 +17,17 @@ const list = (dir: string, deep = false) => existsSync(dir) ? readdirSync(dir, {
 
 type Notes = { names: Record<string, string>; deleted: Record<string, number>; /** where the person put a model */ places: Record<string, { category?: string; folder?: string }>; /** the colour the person gave a model */ colours: Record<string, Look> };
 const file = () => join(dataDir(), "library.json"), copies = () => join(dataDir(), "models") + sep;
+/** Where a model of ours is now. Paths that were written down before the tool's folder was moved, or through a link to it, still lead to the same model. */
+export function whereNow(path: string): string {
+  const own = join(import.meta.dirname, "..", "models"), was = path.replace(/\\/g, "/");
+  if (path.startsWith(own + sep)) return path;
+  const at = was.lastIndexOf("/models/"), here = at < 0 ? "" : join(own, was.slice(at + 8));
+  if (!here || !existsSync(here)) return path;
+  try { return realpathSync(path) === realpathSync(here) ? here : path; } catch { return here; } // gone from its old place
+}
 function notes(): Notes {
-  try { const n = JSON.parse(readFileSync(file(), "utf8")); return { names: n.names ?? {}, deleted: n.deleted ?? {}, places: n.places ?? {}, colours: n.colours ?? {} }; }
+  const moved = <T>(o: Record<string, T> = {}) => Object.fromEntries(Object.entries(o).map(([k, v]) => [whereNow(k), v]));
+  try { const n = JSON.parse(readFileSync(file(), "utf8")); return { names: moved(n.names), deleted: moved(n.deleted), places: moved(n.places), colours: moved(n.colours) }; }
   catch { return { names: {}, deleted: {}, places: {}, colours: {} }; }
 }
 function keep(n: Notes) { mkdirSync(dataDir(), { recursive: true }); replaceFile(file(), JSON.stringify(n)); }
@@ -42,6 +51,8 @@ export function namedColour(name: string): Look | undefined {
 export function dressFor(path: string, n = notes()): Dress | undefined {
   const picked = n.colours[path], dir = join(import.meta.dirname, "..", "models") + sep;
   if (picked) return { looks: [picked] };
+  // A piece of a cut has the colour of the model it was cut from.
+  if (basename(dirname(dirname(path))) === "cuts") try { const from = whereNow(JSON.parse(readFileSync(join(dirname(path), "cut.json"), "utf8")).model as string), d = from === path ? undefined : dressFor(from, n); return d && { looks: [d.looks[0]] }; } catch { return; }
   const own = path.startsWith(dir) ? dressOf(path) : undefined, said = own ? undefined : namedColour(n.names[path] ?? ours(path, dir)?.name ?? "");
   return own ?? (said && { looks: [said] });
 }
@@ -100,12 +111,12 @@ function clear(n: Notes) {
 /** Where a file the person added goes. */
 const YOURS = "New models";
 /** The models that come with the tool, by the start of their file names. */
-const KINDS: Record<string, string> = {
-  "desk-edge-shelf": "Desk", "phone-stand": "Desk", "ribbon-book-stand": "Desk", "fox-lamp": "Lamps", "ribbed-mushroom-lamp": "Lamps",
-  "folded-planter": "Home", "twist-vase": "Home", "ribbon-cat": "Home", bottle: "Home", "flexi-gecko": "Toys", "gear-bearing": "Toys", "feather-drone": "Drones",
+export const KINDS: Record<string, string> = {
+  "desk-edge-shelf": "Desk", "phone-stand": "Phone stands", "ribbon-book-stand": "Desk", "fox-lamp": "Lamps", "ribbed-mushroom-lamp": "Lamps",
+  "folded-planter": "Home", "twist-vase": "Home", "ribbon-cat": "Home", bottle: "Home", "flexi-gecko": "Toys", "gear-bearing": "Toys", "feather-drone": "Drones", "swift-drone": "Drones", "halo-drone": "Drones",
 };
 const spoken = (id: string) => { const t = id.replace(/[-_]+/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
-type Leaflet = { name: string; /** the tab it is under */ category?: string; about?: string; parts?: { file: string; name: string; copies?: number; /** only one size is printed */ size?: string }[]; /** what the sizes are of: "Tube" */ sizes?: string; material?: string; settings?: Record<string, string>; needs?: string[]; assembly?: string[]; kind?: "resin" };
+type Leaflet = { name: string; /** the tab it is under */ category?: string; about?: string; parts?: { file: string; name: string; copies?: number; /** only one size is printed */ size?: string; /** where a part is of another material than the rest */ material?: string; settings?: Record<string, string> }[]; /** what the sizes are of: "Tube" */ sizes?: string; material?: string; settings?: Record<string, string>; needs?: string[]; assembly?: string[]; kind?: "resin" };
 type Place = Pick<Asset, "nth" | "section" | "category" | "set" | "copies" | "tips" | "guide" | "size" | "sizes"> & { name?: string };
 const guide = (l: Leaflet, id: string, dir: string): Guide => { const whole = join(dir, "whole", `${id}.stl`); return { about: l.about, needs: l.needs, assembly: l.assembly, ...(existsSync(whole) ? { whole } : {}) }; };
 const CASES: Record<string, string> = { body: "lower case", lower: "lower case", lid: "lid", upper: "lid", ring: "test ring", "fit-ring": "test ring" };
@@ -137,13 +148,14 @@ function ours(path: string, dir: string): Place | undefined {
   const part = l.parts?.find((p) => p.file === file), alone = l.parts ? l.parts.length === 1 : file === `${id}.stl` && !bottle, short = part?.name ?? spoken(file.replace(extname(file), "").replace(id, "").replace(/^-/, "") || id);
   const section = alone ? undefined : sectionOf(id, short);
   return { category: l.category ?? KINDS[id] ?? "Home", ...(section ? { section } : {}), name: alone ? l.name : short, ...(alone ? l.needs || l.assembly ? { guide: { whole: path, ...guide(l, id, dir) } } : {} : { set: { id: `ours:${id}`, name: l.name, ...guide(l, id, dir) } }), ...(part?.size && l.sizes ? { size: part.size, sizes: l.sizes } : {}), ...(part ? { nth: l.parts!.indexOf(part) } : {}), ...((part?.copies ?? 1) > 1 ? { copies: part!.copies } : {}),
-    ...(l.settings || l.material ? { tips: { kind: l.kind === "resin" ? "resin" : "filament", material: l.material, settings: l.settings ?? {} } } : {}) };
+    ...(l.settings || l.material ? { tips: { kind: l.kind === "resin" ? "resin" : "filament", material: part?.material ?? l.material, settings: part?.settings ?? l.settings ?? {} } } : {}) };
 }
 /** Pieces of the models that were cut, each cut a folder of its own. */
 function cutPieces(): Map<string, { from: string; at: number; place: Place }> {
   const dir = join(dataDir(), "cuts"), out = new Map<string, { from: string; at: number; place: Place }>();
   for (const id of existsSync(dir) ? readdirSync(dir) : []) try {
     const f = join(dir, id, "cut.json"), c = JSON.parse(readFileSync(f, "utf8")) as { model: string; printer: string; pieces: { id: number; file: string }[]; dowels: { file: string; diameter: number; count: number }[]; extras?: { name: string; file?: string; count: number }[] };
+    c.model = whereNow(c.model);
     const add = (file: string | undefined, name: string, copies = 1) => { if (file && existsSync(file) && !out.has(file)) out.set(file, { from: c.model, at: statSync(f).mtimeMs, place: { category: YOURS, name, ...(copies > 1 ? { copies } : {}), set: { id: `cut:${id}`, name: "", about: `Cut into ${c.pieces.length} pieces for ${c.printer}.`, ...(existsSync(c.model) ? { whole: c.model } : {}) } } }); };
     for (const p of c.pieces) add(p.file, `Piece ${p.id}`);
     for (const x of c.extras ?? []) add(x.file, x.name, x.count);
@@ -161,7 +173,8 @@ export function library(): Asset[] {
     const f = join(jobs, id, "slicebridge.json");
     if (!existsSync(f)) continue;
     const job = getJob(id), at = statSync(f).mtimeMs;
-    if (at > (last.get(job.model)?.at ?? 0)) last.set(job.model, { at, job });
+    const model = whereNow(job.model);
+    if (at > (last.get(model)?.at ?? 0)) last.set(model, { at, job });
   }
   // Sliced from the computer's temporary folder: something being tried out, not a model of the person's. Unless all of our data is there.
   const temp = tmpdir() + sep, tried = (p: string) => !dataDir().startsWith(temp) && p.toLowerCase().startsWith(temp.toLowerCase()) && !n.places[p];

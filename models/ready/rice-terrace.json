@@ -1,0 +1,24 @@
+{
+  "category": "Organisers",
+  "name": "Rice Terrace",
+  "about": "A tray for keys, coins and rings, in steps like a rice field on a hill.",
+  "parts": [
+    {
+      "file": "rice-terrace.stl",
+      "name": "Tray",
+      "copies": 1
+    }
+  ],
+  "material": "PLA",
+  "settings": {
+    "sparse_infill_density": "8%"
+  },
+  "supports": false,
+  "assembly": [
+    "For several colours, change at 5, 10, 15 and 20 mm."
+  ],
+  "limits": "208 x 148 mm, 24 mm high. Not a plate for food. Worked out on the computer, not tried in real life.",
+  "sources": [
+    "https://makerworld.com/en/models/1281287"
+  ]
+}

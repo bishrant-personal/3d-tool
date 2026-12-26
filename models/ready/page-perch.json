@@ -1,0 +1,49 @@
+{
+  "category": "Essentials",
+  "name": "Page Perch",
+  "about": "A little gull for the thumb that holds a book open with one hand.",
+  "sizes": "Ring",
+  "parts": [
+    {
+      "file": "page-perch-19.stl",
+      "name": "Perch, 19 mm",
+      "copies": 1,
+      "size": "19 mm"
+    },
+    {
+      "file": "page-perch-21.stl",
+      "name": "Perch, 21 mm",
+      "copies": 1,
+      "size": "21 mm"
+    },
+    {
+      "file": "page-perch-23.stl",
+      "name": "Perch, 23 mm",
+      "copies": 1,
+      "size": "23 mm"
+    },
+    {
+      "file": "page-perch-25.stl",
+      "name": "Perch, 25 mm",
+      "copies": 1,
+      "size": "25 mm"
+    }
+  ],
+  "supports": false,
+  "material": "PLA",
+  "settings": {
+    "wall_loops": "4",
+    "sparse_infill_density": "25%",
+    "layer_height": "0.16"
+  },
+  "needs": [],
+  "assembly": [
+    "Measure your thumb just above the joint and take the next larger size.",
+    "Put it on your thumb and lay the wings on the two pages."
+  ],
+  "limits": "For paperbacks and other books you hold in one hand. Calculated and sliced only, not printed or tried yet.",
+  "sources": [
+    "https://www.instructables.com/Book-Reading-Ring",
+    "https://www.printables.com/model/1381829-book-page-holder-v3"
+  ]
+}

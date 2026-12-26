@@ -1,0 +1,42 @@
+{
+  "category": "Essentials",
+  "name": "Towel Bloom",
+  "about": "Push the corner of a towel into the soft flower and it stays. No loop needed.",
+  "parts": [
+    {
+      "file": "towel-bloom-cup.stl",
+      "name": "Cup",
+      "copies": 1
+    },
+    {
+      "file": "towel-bloom-flower.stl",
+      "name": "Flower",
+      "copies": 1,
+      "material": "TPU",
+      "settings": {
+        "wall_loops": "3",
+        "sparse_infill_density": "100%"
+      }
+    }
+  ],
+  "supports": false,
+  "material": "PETG cup, TPU 95A flower",
+  "settings": {
+    "wall_loops": "4",
+    "sparse_infill_density": "20%"
+  },
+  "needs": [
+    "TPU 95A for the flower",
+    "Round double-sided foam tape, 50 to 60 mm"
+  ],
+  "assembly": [
+    "Press the flower into the cup until it clicks under the edge all round.",
+    "Clean the door or tile with alcohol, stick the cup on with the tape and wait a day.",
+    "Push a corner of the towel into the middle with one finger."
+  ],
+  "limits": "For kitchen and hand towels up to about 1 kg, also when damp. The flower has to be TPU: PETG petals would snap. Calculated and sliced only, not printed or tried yet.",
+  "sources": [
+    "https://3dgo.app/models/printables/441771",
+    "https://makerworld.com/en/models/1626049-towel-holder"
+  ]
+}

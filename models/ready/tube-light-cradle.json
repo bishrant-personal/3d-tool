@@ -1,0 +1,40 @@
+{
+  "category": "Photo & Video",
+  "name": "Tube Light Cradle",
+  "about": "Holds a round LED tube on a table or a low shelf. Print two for each light.",
+  "parts": [
+    {
+      "file": "tube-light-cradle-38.stl",
+      "name": "Cradle, 38 mm",
+      "copies": 2,
+      "size": "38 to 39 mm tube"
+    },
+    {
+      "file": "tube-light-cradle-42.stl",
+      "name": "Cradle, 42 mm",
+      "copies": 2,
+      "size": "42 mm tube"
+    }
+  ],
+  "sizes": "Your light",
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "5",
+    "sparse_infill_density": "30%"
+  },
+  "supports": false,
+  "needs": [
+    "2 hook-and-loop straps, 20 mm wide and about 200 mm long"
+  ],
+  "assembly": [
+    "Measure across your light and choose the size.",
+    "Pull a hook-and-loop strap through the slot, under where the light lies.",
+    "Lay the light in both cradles, near its ends, and close the straps over it.",
+    "To keep it there, put screws through the two holes, 68 mm apart."
+  ],
+  "limits": "For LED tubes up to 1.2 kg on two cradles, such as 38 mm (PavoTube II 6C, 0.27 kg) or 42 mm (Amaran T2c, 0.5 kg, or 1.14 kg with its battery grip). Put the cradles under the round tube, not under the battery grip, which is 44 mm square. Tubes of 48 mm (PavoTube II 15C and 30C) don't fit. On a table or a shelf only, never above people and not on a stand. Keep vents, buttons and the charging port free. If the light gets too hot to hold, take it off: PETG softens at about 70 °C. If it can fall, tie it to something solid with a cord as well. Sliced and calculated only, not load tested.",
+  "sources": [
+    "https://www.newsshooter.com/2020/04/20/nanlite-pavotube-ii-6c/",
+    "https://www.mediatec.de/media/e4/92/c8/1699617991/amaran-T2c-Datasheet.pdf.pdf"
+  ]
+}

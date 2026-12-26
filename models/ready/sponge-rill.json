@@ -1,0 +1,29 @@
+{
+  "category": "Essentials",
+  "name": "Sponge Rill",
+  "about": "A sloped tray for sponge and brush that lets the water run back into the sink.",
+  "parts": [
+    {
+      "file": "sponge-rill.stl",
+      "name": "Tray",
+      "copies": 1
+    }
+  ],
+  "supports": false,
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "4",
+    "sparse_infill_density": "15%",
+    "top_shell_layers": "6"
+  },
+  "needs": [],
+  "assembly": [
+    "Print it as it lies.",
+    "Put it at the edge of the sink with the lip over the inside."
+  ],
+  "limits": "Needs a sink with an edge no wider than 12 mm between the tray and the bowl. Wash it now and then, in warm water by hand. Calculated and sliced only, not printed or tried yet.",
+  "sources": [
+    "https://makerworld.com/models/2448205",
+    "https://makerworld.com/models/25358"
+  ]
+}

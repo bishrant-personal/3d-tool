@@ -1,0 +1,43 @@
+{
+  "category": "Photo & Video",
+  "name": "Speedlight Honeycomb Grid",
+  "about": "Turns a small battery flash into a spot, so the light stays off the background.",
+  "parts": [
+    {
+      "file": "flash-grid-68.stl",
+      "name": "Grid for heads up to 68 mm wide",
+      "copies": 1,
+      "size": "Head 62 to 68 mm wide"
+    },
+    {
+      "file": "flash-grid-74.stl",
+      "name": "Grid for heads up to 74 mm wide",
+      "copies": 1,
+      "size": "Head 68 to 74 mm wide"
+    },
+    {
+      "file": "flash-grid-80.stl",
+      "name": "Grid for heads up to 80 mm wide",
+      "copies": 1,
+      "size": "Head 74 to 80 mm wide"
+    }
+  ],
+  "sizes": "Your flash",
+  "material": "PETG, in black",
+  "settings": {
+    "wall_loops": "2",
+    "sparse_infill_density": "15%"
+  },
+  "supports": false,
+  "needs": [
+    "1 hook-and-loop strap, 20 mm wide and about 300 mm long"
+  ],
+  "assembly": [
+    "Measure across the front of the flash head, the long way, and choose the size. Most large flashes are 70 to 80 mm wide.",
+    "Print it with the honeycomb on the plate, the way the file lies.",
+    "Push the grid over the head until its front rests on the rim.",
+    "Lay the strap round the head and both wings, between the ribs, and pull it snug.",
+    "Fire once at low power and look at the spot on a wall."
+  ],
+  "limits": "For heads up to 52 mm high. The cells are 5 mm wide and 15 mm deep, so light leaves at up to 18 degrees to each side. The webs take about a quarter of the light, and more goes at the edge, so open up by a stop or two. The head rests on the rim and on four small fingers, and its window stays 3 mm away from the honeycomb. Battery flash only: single shots, not fast repeated firing, no modelling lamp and no hot lamp. Stop if the grid feels warm. Never PLA. Sliced and calculated only, not test printed."
+}

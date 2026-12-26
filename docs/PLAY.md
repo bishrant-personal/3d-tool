@@ -7,55 +7,91 @@ The Play tab tests the selected object as it stands on the plate, with its scale
 | `src/matter.ts` | Numbers for each plastic |
 | `src/play.ts` | Mesh to cubes, the stress solver, weight and balance, falling |
 | `src/trials.ts` | Drop, load and tip, cracks, advice |
+| `src/shards.ts` | Cuts the real surface along a crack and closes both sides |
+| `src/pile.ts` | Pieces that fall on each other and on the floor |
+| `src/fall.ts` | The whole fall and the heap, worked out before the picture starts |
 | `src/moves.ts` | Gears, joints, screws, lids |
+| `src/bar.ts`, `src/bars.ts` | Your own test bar, and where its weights are kept |
 | `src/play-worker.ts`, `ui/bench.ts` | Runs a test in a worker, or in slices of 8 ms on the page where a worker isn't allowed |
 | `ui/stage.ts`, `ui/play.ts` | The picture and the tab |
 
-No package was added. [Rapier](https://rapier.rs) weighs about 2 MB as WebAssembly and does not break things. [Voxelyze](https://github.com/jonhiller/Voxelyze) has the right idea, a lattice of cubes, but is C++ under the LGPL. No small browser library was found, so the solver is our own.
+One package was added: [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) (MIT) keeps the triangles in a tree, so that pieces can meet on their real surface. [Rapier](https://rapier.rs) weighs about 2 MB as WebAssembly and does not break things. [Voxelyze](https://github.com/jonhiller/Voxelyze) has the right idea, a lattice of cubes, but is C++ under the LGPL. No small browser library was found, so the solver is our own.
 
 ## How it works
 
 **Cubes.** The part becomes about 7,000 cubes, sampled two or three times finer. Points closer to a side than the walls are solid, as are the top and bottom layers and spots of infill under 15 mm², which slicers fill. The rest has the infill's share of weight, and its stiffness is that share to the power 1.5, a middle value between 1 for walls in line with the load and 2 for open foams. Shells that overlap count as one solid, as in the slicer.
 
-**Load.** Finite elements with 8-node cubes and Wilson's extra bending shapes, so a wall one cube thick still bends as it should. Plastic is softer and weaker between layers than along them. The foot is held, 1 N is applied, and the answer is scaled, because everything is linear.
+**Load.** Finite elements with 8-node cubes and Wilson's extra bending shapes, so a wall one cube thick still bends as it should. Plastic is softer and weaker between layers than along them. The foot is held, 1 N is applied, and the answer is scaled, because everything is linear. Something slender bows out sideways first, and that load is looked for too (Euler).
 
-**Breaking.** A place breaks when one of these reaches its limit: the strongest pull against tensile strength, pull and sliding between layers against the strength between layers, or total (von Mises) stress against bending strength. Places where the test takes hold, and the held foot, are left out. The crack runs straight through the weakest place across the pull. The rest is solved again, up to nine cracks, until something comes off. If nothing does, the first crack is drawn through the whole part.
+**Breaking.** A place breaks when one of these reaches its limit: the strongest pull, pull and sliding between layers, or pressing that crushes. A data sheet has two strengths, and bent plastic takes more than pulled plastic. So the limit lies between them, by how evenly the pull is spread through the wall. Stress is averaged over 4.6 mm, the critical length [measured for printed PLA](https://eprints.whiterose.ac.uk/123322/1/3D%20Printed%20PLA_TCD.pdf), or a sharp corner would always break at once. The crack runs straight through the weakest place across the pull. The rest is solved again, up to nine cracks, until something comes off. The surface is then cut there and both sides are closed.
 
-**Drop.** The fall gives the speed and the point that hits. The part is then loaded there by the floor and everywhere by its own slowing down. All its energy goes into bending, which gives the force. The floor is perfectly hard, and the 2 cubes nearest the hit are left out.
+**Drop.** The fall gives the speed and the point that hits. That point dents as Hertz worked out, `F = 4/3 E* a d`, until the plastic is crushed at its own strength. The rest of the energy bends the part, which gives the force: `m g h = work of the dent + F²/2k`. The floor is perfectly hard. The answer is a range, because it still hangs on the size of the cubes.
 
-**Tip.** The middle of the weight against the outline of the foot. Shaking is the sideways push at which it starts to rock, `g × tan(angle)`.
+**Pieces.** They keep the mass and speed they had in the whole. They push on each other and the floor with impulses and friction, at 480 steps a second, and never move more than 1.5 mm in one. What is still inside another after a step is pushed out, and if it finds no way out it goes back to where it was. A piece that went back stays there for the rest of that step. Moving out never adds energy. All of it is worked out in the worker first, and the page only plays it back.
 
-**Moves.** Parts are tried, a little at a time, against a map of 0.18 mm steps. Teeth are counted and turned through a whole tooth. Joints turn around the best place found until parts touch. Others are pulled out in six directions, past a small lip, or along a thread. A cut model uses its pieces, and a part from a folder uses the finished thing.
+**Tip.** The middle of the weight against what touches the floor while it leans. On a slope it slides first if that angle is more than about 22°, for a friction of 0.4. Shaking is the sideways push at which it starts to rock, `g × tan(angle)`.
 
-## How far off it is
+**Moves.** Parts are tried, a little at a time, against a map of 0.18 mm steps. Teeth are counted and turned through a whole tooth. A joint turns around the axis that its own round faces share, found from which way they face ([slippage analysis](https://diglib.eg.org/handle/10.2312/SGP.SGP04.219-228)), and stops where its triangles meet, to about 0.02°. Others are pulled out in six directions, past a small lip, or along a thread. A cut model uses its pieces, and a part from a folder uses the finished thing.
 
-`node --test test/play.test.ts` checks these:
+## Why trust it
 
-| Check | Error |
-|---|---|
-| Held bar, deflection | -1.0% |
-| Held bar, stress half way | 0.0% |
-| Bar on two supports, deflection | +0.6% |
-| Bar on two supports, stress | 0.0% |
-| Weight of a printed cube, 1.2 mm walls, 15% infill | -0.2% |
-| Time to fall and speed at the floor | +0.2% |
-| Tipping angle | 0.0% |
-| Weight that breaks a bracket at its root | +6.4% |
+`node --test test/play.test.ts test/proof.test.ts` works each of these out again and stops if one is off by more than it may be. Expected numbers come from a formula or a data sheet, never from Play itself.
 
-Weight against what OrcaSlicer says for the same settings: a 40 mm cube -1%, gear bearing +1%, flexi gecko -5%, phone stand +6%.
+| Check | Expected | Got | Off |
+|---|---|---|---|
+| Volume of a cylinder by its triangles, mm³ | 9425 | 9424 | 0.0% |
+| Weight and inertia of box, cylinder, ball, hollow box and phone stand, cubes against triangles ([Mirtich](https://people.eecs.berkeley.edu/~jfc/mirtich/massProps.html)) | | | at most 1.6% |
+| Fall from 1 m, time in s, `√(2h/g)` | 0.4515 | 0.4521 | 0.1% |
+| Speed after 5 m in m/s, `√(2gh)` | 9.905 | 9.905 | 0.0% |
+| First bounce from 1 m in mm, `e²h` | 122.5 | 122.5 | 0.0% |
+| Ball that falls 5 and 10 mm, force in N (Hertz) | 73.5, 111.4 | 74.6, 107 | +1.5%, -3.9% |
+| Held bar, sag in mm | 3.226 | 3.191 | -1.1% |
+| Bar on two supports, stress in MPa | 5.00 | 5.00 | 0.0% |
+| Square plate on its edges, sag in mm (Timoshenko, Mindlin) | 0.343 | 0.357 | +4.2% |
+| Plate with a hole, stress against the pull (Kirsch, Peterson) | 3.27 | 3.18 | -2.7% |
+| Square bar twisted, degrees (Saint-Venant) | 1.76 | 1.74 | -1.0% |
+| Slender column, kg (Euler) | 33.5 | 33.5 | -0.1% |
+| Data sheet bars of PLA, PETG, ABS, PC, PPA-CF, force that breaks them | | | -0.9 to -1.5% |
+| Weight that breaks a bracket at its root, kg | 8.16 | 7.83 | -3.9% |
+| Box 20 × 40 × 60, falls past degrees, `atan(d/2 / h/2)` | 18.43 | 18.43 | 0.0% |
+| Mass and push before and after a break | | | 0.0% |
+| Drawn hinges, degrees to each side | 18.26, 28.26, 38.26 | 18.19, 28.00, 38.11 | at most 0.3° |
+| 13 joints of the flexi gecko, smallest range to one side, degrees | 16 | 15.94 | -0.4% |
+| 7 joints of the flexi koi, the same | 17 | 16.98 | -0.1% |
+| Your test bar in PLA, kg, cubes against the formula | 2.58 | 2.56 | -1.0% |
 
-Separately measured: a bar that lies at an angle to the cubes bends 2 to 4% too little and its stress can be 12% too low.
+The bar, beam, plate, hole, twist and column were worked out with 2,000, 7,000 and 16,000 cubes, and all stayed within 5%. The plate drifts from +3.9% to +4.7% with more cubes, because its edges are only held up and down here, which is a little softer than in the formula.
 
-These compare the sums with formulas and the slicer, not with broken prints. No strength here was checked against a real print or a real drop.
+**Nothing goes through anything.** 16 ready models were dropped, loaded from above or loaded from the side until they broke, 63 runs in all, at every other picture. The volume that two pieces share was measured by another library, [Manifold](https://github.com/elalish/manifold). It was never more than 0.035 mm³, in the gear bearing and the flexi koi, and 0 in the other 14. Pieces were at most 0.033 mm deep in the gear bearing. In two drops of the koi the film they share is up to 0.13 mm wide across its curve, over the 0.1 mm the proof allows elsewhere, but from skin to skin it is 0.022 mm. Nothing was more than 0.002 mm under the floor, and everything came to rest.
+
+**Joints through their whole range.** Every joint of the gecko and the koi was turned from end to end, alone and all at once, and the gear bearing through a whole turn. Manifold found no shared volume. Both ends of every joint are within 0.2° of where Manifold says the solids meet.
+
+**Weight against OrcaSlicer.** Same settings, without brim and purge. Play uses the density on the data sheet, 1.24 g/cm³. The OrcaSlicer preset uses 1.26.
+
+| Model | OrcaSlicer, g | Play, g | Off | Off at the same density |
+|---|---|---|---|---|
+| 40 mm cube | 20.28 | 20.09 | -0.9% | +0.7% |
+| Gear bearing | 25.66 | 25.53 | -0.5% | +1.1% |
+| Phone stand | 82.78 | 83.55 | +0.9% | +2.6% |
+| Rod clamp | 20.32 | 19.15 | -5.8% | -4.3% |
+| Flexi koi | 28.44 | 26.63 | -6.3% | -4.8% |
+| Flexi gecko | 27.70 | 25.61 | -7.5% | -6.0% |
+
+Rounded models come out lighter in Play because OrcaSlicer adds solid layers under slopes to keep the shell closed. With that setting off, the gecko weighs 24.83 g there.
+
+These compare the sums with formulas, data sheets and the slicer. No strength here was checked against a real print or a real drop.
+
+**Try it yourself.** Print a flat bar of 100 × 10 × 4 mm with 100% infill. Clamp 20 mm of it to a table and hang weight from the other end, a little at a time, until it snaps. Type that weight in Play, under Load or Drop, in "Test bar". Play then scales the strength of that filament by it and says so in the result. The stiffness stays as on the data sheet. It is kept for each filament, and Reset goes back to the data sheet. Weights under a quarter or over twice of what the data sheet gives are refused, because then something else went wrong.
 
 ## Limits
 
-- A print can be far weaker or stronger than its data sheet: wet filament, cooling, speed.
+- A print can be far weaker or stronger than its data sheet: wet filament, cooling, speed. Heat, wear and loads that come back again and again are not in it either.
 - Sharp inner corners are rounded off by the cubes, so real notches are worse.
-- Walls much thinner than a cube are averaged. The result says when a part is thin or hollow.
-- Bending is treated as small. The result says when it isn't. Creep, heat and repeated loads are left out.
-- Drops are the roughest: plastic gets stiffer and more brittle when hit fast, and real floors give. The bounce and grip of the floor are chosen, not measured.
-- Loose parts of one model don't press on each other. A load is carried only by the part it touches.
+- Walls much thinner than a cube are averaged. The result says when walls are too thin to work out exactly.
+- Bending is treated as small. The result says when it isn't. Creep is left out.
+- Drops are the roughest. The height hangs on the size of the cubes by up to three times, so it is a range. No published drop of a printed part gives a height and a shape to compare with. Plastic gets stiffer and more brittle when hit fast, and real floors give. The bounce and grip of the floor are chosen, not measured.
+- In a load test, loose parts of one model don't press on each other. A load is carried only by the part it touches.
+- A heap of many toothed pieces, like a broken gear bearing, takes 15 seconds or more to work out before it plays.
 - Joints are tried around X, Y and Z only. Ball joints show one of their ways to move.
 
 ## Numbers for the plastics

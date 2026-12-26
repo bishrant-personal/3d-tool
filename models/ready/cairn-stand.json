@@ -1,0 +1,27 @@
+{
+  "category": "Phone stands",
+  "name": "Cairn Stand",
+  "about": "A pile of river stones, as on a mountain path.",
+  "parts": [
+    {
+      "file": "cairn-stand.stl",
+      "name": "Stand",
+      "copies": 1
+    }
+  ],
+  "material": "PLA",
+  "settings": {
+    "sparse_infill_density": "8%"
+  },
+  "supports": false,
+  "assembly": [
+    "Pass the cable through the opening from below, plug it in and set the phone down.",
+    "Fits all 77 phones in our table, upright and sideways, bare or in a case up to 3 mm thick: iPhone 13 mini to iPhone 18 Pro Max, iPhone Air and iPhone Duo; Galaxy S23 to S26 Ultra, A17 to A57, Z Flip7 and Flip8 open, Z Fold7 and Fold8 closed; Pixel 7 to 11 Pro XL and the Pixel folds closed; Xiaomi 17 and Redmi Note 13 to 15 Pro; OnePlus 13 and 15; Nothing Phone (2a) to (4a)."
+  ],
+  "limits": "Screen angle 67 degrees. A straight plug up to 12.4 x 6.5 mm and 30 mm long fits upright, and the cable leaves below. Sideways the port is at the side and stays free. On the thickest closed folds in a case a straight plug touches the edge of the opening. Measured with every phone, bare and in a case: it has to lean 21 degrees or more before it falls, and a push of about 90 g at the very top edge tips the least steady one. Bare phones lie on their camera when they are sideways, so they can sit a little turned. Sizes and weights are in docs/PHONES.md, from the makers' pages. Worked out on the computer, not tried in real life. Not for a hot car: PLA softens.",
+  "sources": [
+    "https://support.apple.com/125091",
+    "https://support.google.com/pixelphone/answer/7158570?hl=en",
+    "https://www.samsung.com/uk/support/mobile-devices/what-are-the-differences-between-the-galaxy-s26-ultra-s26-plus-and-s26/"
+  ]
+}

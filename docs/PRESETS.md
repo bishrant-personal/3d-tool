@@ -255,6 +255,37 @@ Resin presets change layer height, supports, pad and hollowing. Exposure always 
 - <https://ameralabs.com/blog/light-off-delay-blooming/>
 - <https://ameralabs.com/blog/default-3d-printing-raft-settings>
 
+## How resin settings depend on each other
+
+The rules are in `fit()` and `needsOf()` in `src/resin-rules.ts`. The panel and the slicer both use them. Only values the person left alone are moved. Where two of their own clash, the panel says what would work and the slice is refused.
+
+| When | Then |
+|---|---|
+| A strength is picked | It sets tip, tip depth and post for the layer height (UVtools' own support profiles). A size of one's own ends the strength |
+| Supports are off | Their sizes do nothing and aren't sent. A pad only goes around the part. Red areas stay marked |
+| The tip is wider than the post | The post grows to it, or the tip shrinks |
+| The tip goes in deeper than it is long | The depth is cut to the length |
+| The foot is thinner than the post | The foot grows |
+| The part is raised less than tip + tip length + post - depth | It is raised to that, rounded up to 0.1 mm. PrusaSlicer refuses the exact sum |
+| The pad goes around the part | The part stays on the plate, and posts keep out of the gap |
+| The pad is thicker or more sloped | Its edge is at least thickness / tan(slope) |
+| The part is hollowed | Drain holes are made, unless they are turned off |
+| A second lift is set | It gets 3 times the first speed, up to 300 mm/min |
+| A slow return is set | It stays within the whole lift, at a third of the return speed |
+| The layer height changes | Strength sizes, exposure, bottom layers in mm and printing time follow |
+| The printer changes | Settings its file can't hold are taken off, and the panel says how many |
+
+What each file type keeps is the table `HOLDS` in the same file, found by slicing a part for 55 file types and reading it back with UVtools 7.2.3. Only what a file keeps is offered. Whether the printer then obeys it was not tested on a printer.
+
+Not offered, because PrusaSlicer 2.9.8 did the same with any value: `support_points_minimal_distance`, and for straight supports `support_max_weight_on_model`, `support_pillar_widening_factor` and `support_small_pillar_diameter_percent`. `slice_closing_radius` changed a few pixels but didn't close a 0.3 mm gap, even at 1 mm. A pad rim (`pad_wall_height`) is refused: without its window PrusaSlicer cuts off the floor of the pad.
+
+- <https://github.com/prusa3d/PrusaSlicer/tree/version_2.9.8/src/libslic3r>
+- <https://github.com/sn4k3/UVtools/tree/master/UVtools.Core/Operations>
+- <https://docs.chitubox.com/en-US/chitubox-basic/latest/ui-and-features/configure-print-parameters>
+- <https://wiki.anycubic.com/mono4/anycubic_photon_workshop-en-v0.2.0-a.pdf>
+- <https://support.mango3d.io/support/solutions/articles/79000151875>
+- <https://wiki.creality.com/en/halot-series/halot-sky-2025/FAQ>
+
 ## Resin costs
 
 Prices are typical December 2026 shop prices in US dollars.

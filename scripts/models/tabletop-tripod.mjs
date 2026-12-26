@@ -1,6 +1,8 @@
 // Tabletop tripod that packs flat: three curved legs hook into a hub, and one camera bolt through a cap locks everything. Heights are in the standing position.
 import { pathToFileURL } from "node:url";
 import { save } from "./kit.mjs";
+import { Y, Z, crossings, gap, part } from "./gauge.mjs";
+import { G, PETG, done, holds, within } from "./set.mjs";
 import { CrossSection, Manifold, NUT, STUD, box, box2, centre, cyl, disc, hex, hits, poly, smooth, soft } from "./camera.mjs";
 
 const N = NUT.quarter, BOLT = 38.1, HEAD = 4.2; // 1/4-20 x 1 1/2 in hex bolt: head 11.1 across flats, 4.2 high
@@ -24,8 +26,9 @@ const three = (m) => Manifold.union([0, 1, 2].map((i) => m.rotate([0, 0, i * 120
 export function hub() {
   let s = soft(disc(R, 256), HUB, { top: 0.6, round: false, bottom: 1 }).rotate([180, 0, 0]).translate([0, 0, TOP]);
   const slot = box(CORE - PLAY, 40, -T / 2 - PLAY, T / 2 + PLAY, TOP - HUB - 1, TOP - 8.5 + PLAY);
-  s = s.subtract(three(slot)).subtract(cyl(N.hole / 2, 60).translate([0, 0, TOP - 50])).subtract(hex(N.af + 0.2, 10).translate([0, 0, TOP - N.t - 0.3]));
-  return s;
+  s = s.subtract(three(slot)).subtract(cyl(N.hole / 2, 60).translate([0, 0, TOP - 50])).subtract(hex(N.af + 0.3, 10).translate([0, 0, TOP - N.t - 0.3]));
+  // The first layer spreads, so the mouth of the pocket is a little wider.
+  return s.subtract(cyl((N.af + 0.3) / Math.sqrt(3), 0.6, 6, (N.af + 1.3) / Math.sqrt(3)).translate([0, 0, TOP - 0.5]));
 }
 export function cap() {
   // The legs touch the cap before the hub does, so the bolt takes the play out of them. The groove catches the lug at the bottom of each leg, so a loaded leg cannot swing out.
@@ -40,6 +43,11 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   save("tabletop-tripod-leg", l.simplify(0.01)); save("tabletop-tripod-hub", h.rotate([180, 0, 0]).simplify(0.01)); save("tabletop-tripod-cap", c.rotate([180, 0, 0]).simplify(0.01));
   save("../whole/tabletop-tripod", Manifold.union([...legs, h, c]).simplify(0.02));
   const all = Manifold.union([h, c, ...legs]), g = 9.81;
-  console.log({ legHub: hits(legs[0], h), legCap: hits(legs[0], c), hubCap: hits(h, c), legLeg: hits(legs[0], legs[1]), bolt: hits(all, bolt), nut: hits(all, nut), cap_mm: capTop - headAt, underCap: headAt - HEAD, standsOut: headAt + BOLT - TOP, own: centre(all),
-    tipRadius_mm: (FOOT - 5) / 2, legStress_MPa: 1.5 * g * 60 / (T * 16 ** 2 / 6), lugForce_N: 1.5 * g * 95 / 16 });
+  console.log({ legHub: hits(legs[0], h), legCap: hits(legs[0], c), hubCap: hits(h, c), legLeg: hits(legs[0], legs[1]), bolt: hits(all, bolt), nut: hits(all, nut), cap_mm: capTop - headAt, underCap: headAt - HEAD, standsOut: headAt + BOLT - TOP, own: centre(all) });
+  // 1 kg shaken three times over, all of it on one leg. The leg is measured square to its outer curve, on the finished file.
+  const F = 3 * G, off = part("tabletop-tripod-leg").solid.boundingBox(), x0 = off.max[0] - FOOT, y0 = off.min[1]; let worst = 0, thin = 99;
+  for (let a = 25; a <= 80; a += 2.5) { const r = a * Math.PI / 180, rx = FOOT - 18, ry = TOP - 9, x = 18 + rx * Math.sin(r), y = ry * Math.cos(r), n = [-Math.sin(r) / rx, -Math.cos(r) / ry], l = Math.hypot(...n), c = crossings("tabletop-tripod-leg", [x + x0 - n[0] / l * 2, y + y0 - n[1] / l * 2, T / 2], [n[0] / l, n[1] / l, 0]).filter((v) => v > 0), t = c[1] - c[0]; thin = Math.min(thin, t); worst = Math.max(worst, F * (FOOT - 5 - x) / ((T - 1) * t ** 2 / 6)); }
+  console.log(`  thinnest place of the leg ${thin.toFixed(1)} mm`);
+  holds("leg, along the layers", worst, PETG.pull[0], "MPa", 3); const hook = F * 95 / 16; holds("hook of the leg, bent", hook * LUG / 2 / (T * 4.6 ** 2 / 6), PETG.pull[0], "MPa", 2);
+  within("file: nut pocket, 11.13 mm nut at most", gap("tabletop-tripod-hub", [0, 0, 3], Y), 11.35, 11.45); within("file: pocket, how deep for a nut of 5.38 to 5.74 mm", crossings("tabletop-tripod-hub", [4.5, 0, -9], Z)[0] - 9, 5.8, 6.2); within("tip angle, camera 45 mm above the hub", Math.atan((FOOT - 5) / 2 / (TOP + 45)) * 180 / Math.PI, 10, 60, "degrees"); done();
 }

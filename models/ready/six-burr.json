@@ -1,0 +1,55 @@
+{
+  "category": "Toys",
+  "name": "Six Burr",
+  "about": "Six notched sticks that lock into a star. There is only one way to put them together.",
+  "parts": [
+    {
+      "file": "six-burr-1.stl",
+      "name": "Key stick",
+      "copies": 1
+    },
+    {
+      "file": "six-burr-2.stl",
+      "name": "Stick 2",
+      "copies": 1
+    },
+    {
+      "file": "six-burr-3.stl",
+      "name": "Stick 3",
+      "copies": 1
+    },
+    {
+      "file": "six-burr-4.stl",
+      "name": "Stick 4",
+      "copies": 1
+    },
+    {
+      "file": "six-burr-5.stl",
+      "name": "Stick 5",
+      "copies": 1
+    },
+    {
+      "file": "six-burr-6.stl",
+      "name": "Stick 6",
+      "copies": 1
+    }
+  ],
+  "supports": false,
+  "material": "PLA",
+  "settings": {
+    "layer_height": "0.2",
+    "wall_loops": "3",
+    "sparse_infill_density": "15%"
+  },
+  "needs": [],
+  "assembly": [
+    "Print all six with the notches up, as they lie.",
+    "Hold stick 5, then add sticks 3, 2, 4 and 6 one after the other. Some have to go in at the side and slide along before they drop into place.",
+    "The smooth key stick goes in last and locks everything."
+  ],
+  "limits": "For ages 8 and up, as a puzzle. The gap between sticks is 0.32 mm. A first layer that is pressed too wide makes it tight: scrape that edge. Calculated and sliced only, not printed or tried yet. The print is not a certified toy.",
+  "sources": [
+    "https://www.myminifactory.com/es/object/3d-print-3d-printed-puzzle-clearance-test-302824",
+    "https://printables.com/model/171105-extensible-burr-set"
+  ]
+}

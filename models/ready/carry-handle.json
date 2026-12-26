@@ -1,0 +1,28 @@
+{
+  "category": "Essentials",
+  "name": "Carry Handle",
+  "about": "A round grip with a hook at each end, so heavy shopping bags don't cut into your fingers.",
+  "parts": [
+    {
+      "file": "carry-handle.stl",
+      "name": "Handle",
+      "copies": 1
+    }
+  ],
+  "supports": false,
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "5",
+    "sparse_infill_density": "25%"
+  },
+  "needs": [],
+  "assembly": [
+    "Print it flat, as it lies, so the layers run from hook to hook.",
+    "Hang the bags in the two hooks, about the same weight on each side."
+  ],
+  "limits": "Up to 12 kg together, 6 kg on each side. Calculated at 1.8 MPa in the hooks against the 8.5 MPa PETG takes for long. Not for lifting people, climbing or anything above heads. Calculated and sliced only, not printed or tried yet.",
+  "sources": [
+    "https://makerworld.com/models/718113",
+    "https://cults3d.com/:4677874"
+  ]
+}

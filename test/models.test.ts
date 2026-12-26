@@ -1,10 +1,10 @@
 // Reading model files: damaged STLs, 3MFs with several objects, painted 3MFs, and names in any script.
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { loadMesh, objectsOf, painted, parseStl, together } from "../src/mesh.ts";
+import { loadMesh, objectsOf, painted, parseStl, together, viewOf } from "../src/mesh.ts";
 import { plainName } from "../src/model.ts";
 import { cancelJob, inTurn, orcaPath, track, wait } from "../src/orca.ts";
 import { flatten, fromSolid, geometry, toStl, type Indexed } from "../src/solid.ts";
@@ -72,4 +72,18 @@ test("a waiting job can be cancelled, and the next one still runs", async () => 
   assert.equal(ran, false);
   assert.equal(cancelJob(third), false);
   assert.throws(() => cancelJob("aaaaaaaa"), /No sliced job/);
+});
+
+test("our own models all have a category and colours, and their pictures take the colours of real parts", async () => {
+  const dir2 = join(import.meta.dirname, "..", "models"), ready = join(dir2, "ready"), files = readdirSync(ready), wrong: string[] = [];
+  const { dressOf, partFile, partsOf } = await import("../src/palette.ts"), { KINDS, namedColour } = await import("../src/library.ts");
+  for (const f of files.filter((x) => x.endsWith(".json"))) { const l = JSON.parse(readFileSync(join(ready, f), "utf8")); const id = f.slice(0, -5), kind = l.category ?? KINDS[id] ?? (/-case-/.test(id) ? "Cases" : undefined); if (!kind || kind === "New models") wrong.push(`${f}: no category`); }
+  // A part may say its colour in its name: "Knob (orange)".
+  const said = new Set(files.filter((x) => x.endsWith(".json")).flatMap((f) => (JSON.parse(readFileSync(join(ready, f), "utf8")).parts ?? []).filter((q: { name: string }) => namedColour(q.name)).map((q: { file: string }) => q.file)));
+  for (const f of files.filter((x) => x.endsWith(".stl"))) if (!dressOf(f)?.looks.length && !said.has(f)) wrong.push(`${f}: no colour`);
+  for (const f of readdirSync(join(dir2, "whole")).filter((x) => x.endsWith(".stl"))) {
+    const m = await loadMesh(join(dir2, "whole", f)), v = viewOf({ ...m }, 60_000), at = v.positions.map((q, i) => q - m.min[i % 3]);
+    for (const n of partsOf(f, at, v.counts)?.names ?? []) if (!files.includes(`${partFile(f, n)}.stl`) && !files.some((x) => /-case\.stl$/.test(f) && x.startsWith(f.slice(0, -4)) && x.endsWith(`-${n}.stl`))) wrong.push(`${f}: its picture has a part "${n}", and there is no such file`);
+  }
+  assert.deepEqual(wrong, []);
 });

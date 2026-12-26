@@ -1,0 +1,32 @@
+{
+  "category": "Home",
+  "name": "Sunflower Stem Grid",
+  "about": "A lid with holes set like the seeds of a sunflower. It turns a drinking glass into a vase and holds every stem in place.",
+  "parts": [
+    {
+      "file": "sunflower-stem-grid.stl",
+      "name": "Grid",
+      "copies": 1
+    }
+  ],
+  "supports": false,
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "3",
+    "sparse_infill_density": "20%",
+    "layer_height": "0.16"
+  },
+  "needs": [
+    "A glass or jar 60 to 85 mm wide inside"
+  ],
+  "assembly": [
+    "Print it with the fins up, as it lies.",
+    "Turn it over and set it on the glass. The fins find the middle.",
+    "Put the flowers in one by one, the tallest in the middle."
+  ],
+  "limits": "The stems have to be thinner than 8 to 10 mm. In a narrow glass it stands up to 13 mm above the edge, on its fins. Use a heavy glass for long stems. Calculated and sliced only, not printed or tried yet.",
+  "sources": [
+    "https://thangs.com/m/1537404",
+    "https://blogs.lib.umich.edu/lab-notes/3d-printed-flower-frog"
+  ]
+}

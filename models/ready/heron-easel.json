@@ -1,0 +1,44 @@
+{
+  "category": "Phone stands",
+  "name": "Heron Easel",
+  "about": "Three thin legs and a head, like a bird in shallow water. The lightest stand here.",
+  "parts": [
+    {
+      "file": "heron-easel-head.stl",
+      "name": "Head",
+      "copies": 1
+    },
+    {
+      "file": "heron-easel-leg-left.stl",
+      "name": "Left leg",
+      "copies": 1
+    },
+    {
+      "file": "heron-easel-leg-right.stl",
+      "name": "Right leg",
+      "copies": 1
+    },
+    {
+      "file": "heron-easel-leg-back.stl",
+      "name": "Back leg",
+      "copies": 1
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "4"
+  },
+  "supports": false,
+  "assembly": [
+    "Push the three legs into the head. The two with hooks go in front, the plain one behind.",
+    "A drop of glue in each hole keeps them for good.",
+    "Set it on its legs and hang the phone on the two hooks.",
+    "Fits all 77 phones in our table, upright and sideways, bare or in a case up to 3 mm thick: iPhone 13 mini to iPhone 18 Pro Max, iPhone Air and iPhone Duo; Galaxy S23 to S26 Ultra, A17 to A57, Z Flip7 and Flip8 open, Z Fold7 and Fold8 closed; Pixel 7 to 11 Pro XL and the Pixel folds closed; Xiaomi 17 and Redmi Note 13 to 15 Pro; OnePlus 13 and 15; Nothing Phone (2a) to (4a)."
+  ],
+  "limits": "Screen angle 68 degrees. A straight plug up to 12.4 x 6.5 mm and 30 mm long fits upright, and the cable leaves below. Sideways the port is at the side and stays free. Measured with every phone, bare and in a case: it has to lean 14 degrees or more before it falls, and a push of about 120 g at the very top edge tips the least steady one. Bare phones lie on their camera when they are sideways, so they can sit a little turned. The port hangs free, so any plug fits. Sizes and weights are in docs/PHONES.md, from the makers' pages. Worked out on the computer, not tried in real life.",
+  "sources": [
+    "https://support.apple.com/125091",
+    "https://support.google.com/pixelphone/answer/7158570?hl=en",
+    "https://www.samsung.com/uk/support/mobile-devices/what-are-the-differences-between-the-galaxy-s26-ultra-s26-plus-and-s26/"
+  ]
+}

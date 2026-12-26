@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { abrasive, bedMax, cautions, clogs, drying, shipped } from "../src/nozzles.ts";
 import { test } from "node:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bambuConnectUrl } from "../src/bambu.ts";
@@ -202,6 +202,27 @@ test("a model made for the person goes in a category, and one only tried out isn
     assert.throws(() => addModels([{ path: tried, name: "a" }], "New models"), /Name a category/);
     assert.throws(() => addModels([{ path: join(temp, "none.stl"), name: "a" }], "Toys"), /There is no/);
   } finally { for (const k of ["SLICEBRIDGE_HOME", "TEMP", "TMP", "TMPDIR"]) if (keep[k] === undefined) delete process.env[k]; else process.env[k] = keep[k]; }
+});
+
+test("moving the tool's folder keeps its models in their folders, with their prices and colours", async () => {
+  const { colourAsset, library, whereNow } = await import("../src/library.ts"), was = process.env.SLICEBRIDGE_HOME, home = mkdtempSync(join(tmpdir(), "moved-")), own = join(import.meta.dirname, "..", "models", "ready");
+  process.env.SLICEBRIDGE_HOME = home;
+  try {
+    const old = join(home, "old", "models", "ready"), gone = join(old, "pebble-clock-cap.stl"), now = join(own, "pebble-clock-cap.stl");
+    mkdirSync(join(home, "jobs", "abcd1234"), { recursive: true });
+    writeFileSync(join(home, "jobs", "abcd1234", "slicebridge.json"), JSON.stringify({ model: gone, seconds: 60, cost: { quote: 2 }, printer: "P" }));
+    writeFileSync(join(home, "library.json"), JSON.stringify({ colours: { [gone]: { name: "Red", color: "#ff0000" } } }));
+    const caps = () => library().filter((a) => a.path.endsWith("pebble-clock-cap.stl"));
+    const right = () => { const all = caps(); assert.equal(all.length, 1); assert.deepEqual([all[0].path, all[0].category, all[0].set?.name, all[0].last?.quote, all[0].dress?.looks[0].name], [now, "Clocks", "Pebble Clock", 2, "Red"]); };
+    right();
+    // The old address may also still open, as a link to the new one.
+    mkdirSync(join(home, "old")); symlinkSync(join(own, ".."), join(home, "old", "models"), "junction");
+    right();
+    colourAsset([now], { name: "Blue", color: "#0000ff" }); assert.equal(caps()[0].dress?.looks[0].name, "Blue");
+    // Another file that only has the same name is the person's own.
+    const theirs = join(home, "theirs", "models", "ready"); mkdirSync(theirs, { recursive: true }); writeFileSync(join(theirs, "pebble-clock-cap.stl"), "x");
+    assert.equal(whereNow(join(theirs, "pebble-clock-cap.stl")), join(theirs, "pebble-clock-cap.stl"));
+  } finally { if (was === undefined) delete process.env.SLICEBRIDGE_HOME; else process.env.SLICEBRIDGE_HOME = was; }
 });
 
 test("parts of one model share a folder, and a model can be put in another", async () => {

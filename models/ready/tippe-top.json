@@ -1,0 +1,38 @@
+{
+  "category": "Toys",
+  "name": "Tippe Top",
+  "about": "Spin it by the stem and it turns over and goes on spinning on its head.",
+  "parts": [
+    {
+      "file": "tippe-top-body.stl",
+      "name": "Ball",
+      "copies": 1
+    },
+    {
+      "file": "tippe-top-stem.stl",
+      "name": "Stem",
+      "copies": 1
+    }
+  ],
+  "supports": false,
+  "material": "PLA",
+  "settings": {
+    "layer_height": "0.12",
+    "wall_loops": "4",
+    "sparse_infill_density": "100%"
+  },
+  "needs": [
+    "A drop of super glue"
+  ],
+  "assembly": [
+    "Print both at 100% infill, because the balance is worked out for solid plastic.",
+    "Smooth the round side of the ball lightly with fine sandpaper.",
+    "Glue the stem in with one small drop. It has to sit level all round.",
+    "Spin it hard on a smooth, firm table. It should turn over within a few seconds."
+  ],
+  "limits": "For ages 8 and up, because the stem is a small part. The sums say it turns over at more than 8 turns a second: the centre of gravity lies 2 mm below the middle, and the moments of inertia are in the ratio 1.01, where 0.89 to 1.11 works. Infill, glue and a rough ball change that. Calculated and sliced only, not printed or tried yet. The print is not a certified toy.",
+  "sources": [
+    "https://ar5iv.labs.arxiv.org/html/1306.2470",
+    "https://arxiv.org/abs/physics/0507198"
+  ]
+}

@@ -1,9 +1,11 @@
 // Holder for a Samsung T7 drive on a camera's accessory shoe. x across, y up, z from the back plate to the front; it prints on its back, so the shoe foot is made of whole layers.
 import { pathToFileURL } from "node:url";
 import { save } from "./kit.mjs";
-import { CrossSection, FOOT, Manifold, box, box2, cyl, disc, hits, poly, smooth, soft } from "./camera.mjs";
+import { X, Y, across, crossings, gap, part } from "./gauge.mjs";
+import { clear, done, holds, PETG, within } from "./set.mjs";
+import { CrossSection, FOOT, box, box2, cyl, disc, poly, shoe, shoeFoot, soft } from "./camera.mjs";
 
-export const SSD = { w: 57, h: 85, t: 8 }, BACK = 2.4, WALL = 2.6, GAP = 0.3, LIP = 2.2;
+export const SSD = { w: 57, h: 85, t: 8 }, BACK = 2.4, WALL = 2.6, GAP = 0.3, LIP = 2.2, NECK = 4; // NECK: from the lips of the shoe up to the case. ISO 518 lets a camera rise 2 mm above its shoe out to 25 mm each side; add lips of 1.5 mm and 0.35 mm of play
 const iw = SSD.w + 2 * GAP, W = iw + 2 * WALL, IN = SSD.t + 0.35, DEEP = BACK + IN + 2.4, TALL = 62, FLOOR = 3;
 const span = (w, y0, y1, r) => box2(w, y1 - y0, r).translate([0, (y0 + y1) / 2]);
 export function holder() {
@@ -26,16 +28,17 @@ export function holder() {
   const slots = CrossSection.union(free).extrude(BACK + 0.2).translate([0, 0, -0.1]);
   const vent = cyl(15, 20, 160).translate([-9, 36, -5]);
   s = s.subtract(slots).subtract(vent).add(tongue.intersect(box(-99, 99, TALL - 34, 99, -1, 9))).add(hook);
-  // Shoe foot, drawn from behind, as deep as the case.
-  const { w, t, neck } = FOOT, y = Y0 - 2.1, foot = smooth(poly([[-w / 2, y - t], [w / 2, y - t], [w / 2, y], [neck / 2, y], [neck / 2, Y0 + 1.5], [-neck / 2, Y0 + 1.5], [-neck / 2, y], [-w / 2, y]]), 0, 0.25);
-  const block = soft(foot, DEEP, { top: 0.8, bottom: 0.4, round: false });
-  return s.add(block);
+  // The shoe foot all our parts share, as deep as the case, with ridges that hold it in a loose shoe.
+  return s.add(shoeFoot(DEEP, { gap: NECK }).translate([0, Y0, 0]));
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const h = holder(); save("ssd-shoe-holder", h.simplify(0.01));
   const ssd = soft(span(SSD.w, 0.1, SSD.h + 0.1, 5), SSD.t, { top: 1, bottom: 1 }).translate([0, 0, BACK + 0.1]);
   save("../whole/ssd-shoe-holder", h.rotate([90, 0, 0]).simplify(0.01));
-  const Y = -FLOOR - 2.1, shoe = box(-10.5, 10.5, Y - 5, Y + 1.5, -0.1, 16).subtract(box(-9.3, 9.3, Y - 1.9, Y + 0.1, -1, 20)).subtract(box(-6.25, 6.25, Y - 1, Y + 5, -1, 20));
-  const g = 9.81, m = 0.072 * g * 5 * 48; // the drive shaken sideways at five times its weight
-  console.log({ drive: hits(h, ssd), shoe: hits(h, shoe), plugFree_mm: 19 - 6.5, latchLift_strain_percent: 100 * 1.5 * (BACK - 0.3) * 1.9 / 45 ** 2, footNeck_MPa: m / (DEEP * 12 ** 2 / 6), lipForce_N: m / 15, footDeep_mm: DEEP });
+  const g = 9.81, m = 0.072 * g * 5 * (FLOOR + NECK + 1.8 + SSD.h / 2), rail = shoe().translate([0, -FLOOR - NECK + 1.65, 0]); // the drive shaken sideways at five times its weight
+  clear("drive", h, ssd); within("foot in the narrowest shoe, only the ridges touch", h.intersect(rail).volume(), 0.01, 3, "mm3"); within("foot, how deep", DEEP, 10, 19); within("room for the plug beside the latch", 19 - 6.5, 12, 20);
+  { const f = "ssd-shoe-holder", y0 = part(f).solid.boundingBox().min[1], in0 = y0 + FOOT.t + NECK + FLOOR, foot = crossings(f, [8, -99, 8], Y).map((v) => v - 99 - y0);
+    within("file: foot, how thick (slot 2.0 to 2.15)", foot[1] - foot[0], 1.75, 1.85); within("file: foot, how wide without the ridges (slot 18.6 to 18.8)", across(f, [-99, y0 + 0.4, 8], X), 18.1, 18.3); within("file: neck (opening 12.5 to 12.9)", across(f, [-99, y0 + 3, 8], X), 11.9, 12.1);
+    within("file: under the case above the shoe, foot at its lowest", foot[2] - foot[1] - 1.5 - 0.35, 2, 3); within("file: pocket, how wide for 57 mm", gap(f, [0, in0 + 5, 6], X), 57.5, 57.8); }
+  holds("latch lifted over the edge", 100 * 1.5 * (BACK - 0.3) * 1.9 / 45 ** 2, 100 * PETG.bend, "%", 2); holds("neck of the foot", m / (DEEP * 12 ** 2 / 6), PETG.pull[0], "MPa", 3); holds("lips of the foot bent", (m / 15) * 3.1 / (DEEP * 0.5 * FOOT.t ** 2 / 6), PETG.pull[0], "MPa", 2); done();
 }

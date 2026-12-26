@@ -1,0 +1,37 @@
+{
+  "category": "Organisers",
+  "name": "Rain Cloud",
+  "about": "Toothbrushes and a tube stand in a cloud, on rods of rain. The drops land in a pond that you can rinse.",
+  "parts": [
+    {
+      "file": "rain-cloud-pond.stl",
+      "name": "Pond",
+      "copies": 1
+    },
+    {
+      "file": "rain-cloud-rod.stl",
+      "name": "Rain rod",
+      "copies": 6
+    },
+    {
+      "file": "rain-cloud-cloud.stl",
+      "name": "Cloud",
+      "copies": 1
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "4",
+    "sparse_infill_density": "8%"
+  },
+  "supports": false,
+  "assembly": [
+    "Push the six rods into the pond.",
+    "Press the cloud onto the rods.",
+    "Lift the cloud off once a week and rinse both."
+  ],
+  "limits": "Three holes of 21 mm for brushes and one of 44 x 30 mm for a tube. An electric toothbrush is too thick. The brush heads stay in the air above the cloud and touch nothing. Worked out on the computer, not tried in real life.",
+  "sources": [
+    "https://www.printables.com/model/1360940-toothbrush-holder"
+  ]
+}

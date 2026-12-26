@@ -73,7 +73,8 @@ test("refuses what would fail or do harm", { skip }, async () => {
   await no({ motion: { LiftHeight: Number.NaN } }, /must be a number/);
   await no({ settings: { support_critical_angle: 0 } }, /support_critical_angle must be from 1/); // PrusaSlicer fills the memory on 0
   await no({ settings: { support_head_front_diameter: 2 } }, /can't be wider than its post/);
-  await no({ settings: { support_object_elevation: 2 } }, /raised at least 4\.7 mm/);
+  await no({ settings: { support_object_elevation: 2 } }, /raised at least 4\.8 mm/);
+  await no({ settings: { pad_wall_height: 2 } }, /has to stay 0/);
   await no({ copies: 40 }, /don't fit/);
   await no({ scale: 3 }, /doesn't fit/);
   await no({ scale: 10, model: model("post.stl", box(0, 0, 0, 5, 5, 50)) }, /mm tall/);

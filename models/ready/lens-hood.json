@@ -1,0 +1,134 @@
+{
+  "category": "Photo & Video",
+  "name": "Lens Hood",
+  "about": "A light hood that screws into the filter thread, for lenses of 50 mm and longer.",
+  "parts": [
+    {
+      "file": "lens-hood-49-ring.stl",
+      "name": "Test ring, 49 mm thread",
+      "copies": 1,
+      "size": "49 mm thread"
+    },
+    {
+      "file": "lens-hood-49.stl",
+      "name": "Hood, 49 mm thread",
+      "copies": 1,
+      "size": "49 mm thread"
+    },
+    {
+      "file": "lens-hood-52-ring.stl",
+      "name": "Test ring, 52 mm thread",
+      "copies": 1,
+      "size": "52 mm thread"
+    },
+    {
+      "file": "lens-hood-52.stl",
+      "name": "Hood, 52 mm thread",
+      "copies": 1,
+      "size": "52 mm thread"
+    },
+    {
+      "file": "lens-hood-55-ring.stl",
+      "name": "Test ring, 55 mm thread",
+      "copies": 1,
+      "size": "55 mm thread"
+    },
+    {
+      "file": "lens-hood-55.stl",
+      "name": "Hood, 55 mm thread",
+      "copies": 1,
+      "size": "55 mm thread"
+    },
+    {
+      "file": "lens-hood-58-ring.stl",
+      "name": "Test ring, 58 mm thread",
+      "copies": 1,
+      "size": "58 mm thread"
+    },
+    {
+      "file": "lens-hood-58.stl",
+      "name": "Hood, 58 mm thread",
+      "copies": 1,
+      "size": "58 mm thread"
+    },
+    {
+      "file": "lens-hood-62-ring.stl",
+      "name": "Test ring, 62 mm thread",
+      "copies": 1,
+      "size": "62 mm thread"
+    },
+    {
+      "file": "lens-hood-62.stl",
+      "name": "Hood, 62 mm thread",
+      "copies": 1,
+      "size": "62 mm thread"
+    },
+    {
+      "file": "lens-hood-67-ring.stl",
+      "name": "Test ring, 67 mm thread",
+      "copies": 1,
+      "size": "67 mm thread"
+    },
+    {
+      "file": "lens-hood-67.stl",
+      "name": "Hood, 67 mm thread",
+      "copies": 1,
+      "size": "67 mm thread"
+    },
+    {
+      "file": "lens-hood-72-ring.stl",
+      "name": "Test ring, 72 mm thread",
+      "copies": 1,
+      "size": "72 mm thread"
+    },
+    {
+      "file": "lens-hood-72.stl",
+      "name": "Hood, 72 mm thread",
+      "copies": 1,
+      "size": "72 mm thread"
+    },
+    {
+      "file": "lens-hood-77-ring.stl",
+      "name": "Test ring, 77 mm thread",
+      "copies": 1,
+      "size": "77 mm thread"
+    },
+    {
+      "file": "lens-hood-77.stl",
+      "name": "Hood, 77 mm thread",
+      "copies": 1,
+      "size": "77 mm thread"
+    },
+    {
+      "file": "lens-hood-82-ring.stl",
+      "name": "Test ring, 82 mm thread",
+      "copies": 1,
+      "size": "82 mm thread"
+    },
+    {
+      "file": "lens-hood-82.stl",
+      "name": "Hood, 82 mm thread",
+      "copies": 1,
+      "size": "82 mm thread"
+    }
+  ],
+  "sizes": "Filter thread",
+  "material": "PETG, in matte black",
+  "settings": {
+    "layer_height": "0.12",
+    "wall_loops": "3",
+    "sparse_infill_density": "15%"
+  },
+  "supports": false,
+  "assembly": [
+    "Look for the filter size on the front of your lens. It follows the sign ⌀, for example ⌀67.",
+    "Print the test ring first. It has the same thread and takes a fraction of the time.",
+    "Turn the ring into the lens with two fingers. If it is tight, stop, clean the thread and scale the part down by half a percent. If it slips or wobbles, scale it up by half a percent.",
+    "Then print the hood with its wide end on the plate, and screw it on by hand.",
+    "Take a test picture at the widest setting and look at the corners."
+  ],
+  "limits": "The inside is a cone of 24 degrees with fine steps, so it stays out of the picture from 50 mm on full frame, 35 mm on APS-C and 25 mm on Micro Four Thirds. Wider lenses get dark corners, and so may a hood on top of a filter. It is 26 mm deep. The thread is 0.75 mm, which nearly all lenses of these sizes have, and goes 2.4 mm into the lens. PETG shrinks a little as it cools, so the largest sizes may need the half percent most. Do not lift the camera by it. PLA hoods have bent in hot cars: use PETG or ASA. Sliced and calculated only, not test printed.",
+  "sources": [
+    "https://en.wikipedia.org/wiki/Photographic_filter#Filter_sizes_and_mountings"
+  ]
+}

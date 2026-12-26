@@ -1,0 +1,25 @@
+{
+  "category": "Organisers",
+  "name": "Little Sofa",
+  "about": "A sofa for three remote controls. They sink in between the cushions, on purpose.",
+  "parts": [
+    {
+      "file": "little-sofa.stl",
+      "name": "Sofa",
+      "copies": 1
+    }
+  ],
+  "material": "PLA",
+  "settings": {
+    "sparse_infill_density": "5%"
+  },
+  "supports": false,
+  "assembly": [
+    "Print it standing, the way the file lies. It needs no supports."
+  ],
+  "limits": "Three places, each 56 mm wide and 29 mm from front to back. Full of remotes it has to lean 13 degrees before it falls. It fills most of the bed at 214 mm, so check yours. Worked out on the computer, not tried in real life.",
+  "sources": [
+    "https://makerworld.com/en/models/2467304",
+    "https://makerworld.com/en/models/3029250"
+  ]
+}

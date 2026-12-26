@@ -1,0 +1,46 @@
+{
+  "category": "Photo & Video",
+  "name": "35 mm Film Roll Case",
+  "about": "Carries three or five rolls of film, each in its own hollow so they don't rattle.",
+  "parts": [
+    {
+      "file": "film-roll-case-gauge.stl",
+      "name": "Roll gauge, print first",
+      "copies": 1
+    },
+    {
+      "file": "film-roll-case-3.stl",
+      "name": "Case for 3 rolls",
+      "copies": 1,
+      "size": "3 rolls"
+    },
+    {
+      "file": "film-roll-case-5.stl",
+      "name": "Case for 5 rolls",
+      "copies": 1,
+      "size": "5 rolls"
+    }
+  ],
+  "sizes": "How many rolls",
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "3",
+    "sparse_infill_density": "10%"
+  },
+  "supports": false,
+  "needs": [
+    "4 round magnets, 6 mm wide and 3 mm thick",
+    "A drop of superglue for each magnet"
+  ],
+  "assembly": [
+    "Print the gauge first. A roll with its lip in a square corner must pass through the hole, and it must be shorter than the plate.",
+    "Print the case open, the way the file lies. The hinge comes off the plate ready to turn.",
+    "Let it cool, then fold it slowly a few times until the hinge moves freely.",
+    "Glue two magnets into one half. Let the other two jump onto them, mark their outer side, and glue them into the other half with that side down.",
+    "Lay the rolls in with the lip of the film pointing up. The lid has square corners for it. Then close it."
+  ],
+  "limits": "Each hollow is 26.4 mm wide and high and 52 mm long. The standard allows a roll up to 25.4 mm with its lip and 48 mm long. Refillable cassettes can be larger, so use the gauge. Not waterproof and not light tight: keep the rolls in their cans in the rain. It does not protect film from airport scanners. Magnets are dangerous if swallowed, so glue them well and keep them away from bank cards. Do not leave it in a hot car, for the sake of the film too. Sliced and calculated only, not test printed.",
+  "sources": [
+    "https://cdn.standards.iteh.ai/samples/5471/7a0511be7f66486ea22ffd527fa3c945/ISO-1007-1979.pdf"
+  ]
+}

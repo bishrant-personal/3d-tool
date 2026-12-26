@@ -1,0 +1,33 @@
+{
+  "category": "Home",
+  "name": "Ripple Coasters",
+  "about": "Coasters with two sets of meeting ripples that keep the drops away from the glass, and a stand for four.",
+  "parts": [
+    {
+      "file": "ripple-coasters-stand.stl",
+      "name": "Stand",
+      "copies": 1
+    },
+    {
+      "file": "ripple-coasters-coaster.stl",
+      "name": "Coaster",
+      "copies": 4
+    }
+  ],
+  "supports": false,
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "3",
+    "sparse_infill_density": "15%"
+  },
+  "needs": [],
+  "assembly": [
+    "Print the coasters flat with the ripples up, and the stand upright.",
+    "Slide the coasters into the four grooves from above."
+  ],
+  "limits": "PETG for hot mugs, because PLA softens at about 60 °C. Not for pans or anything from the oven. Each coaster takes about 4 ml of drops before it is full. Calculated and sliced only, not printed or tried yet.",
+  "sources": [
+    "https://siraya.tech/blogs/news/3d-printed-coasters",
+    "https://makerworld.com/en/models/2975702-glass-coaster"
+  ]
+}

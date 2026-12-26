@@ -1,0 +1,40 @@
+{
+  "category": "Home",
+  "name": "Well Herb Pot",
+  "about": "A reeded pot with a water store below the earth. A foot of earth stands in the water and drinks for days.",
+  "parts": [
+    {
+      "file": "well-herb-pot-pot.stl",
+      "name": "Outer pot",
+      "copies": 1
+    },
+    {
+      "file": "well-herb-pot-insert.stl",
+      "name": "Insert",
+      "copies": 1
+    }
+  ],
+  "supports": false,
+  "material": "PETG",
+  "settings": {
+    "layer_height": "0.24",
+    "wall_loops": "3",
+    "sparse_infill_density": "15%",
+    "top_shell_layers": "5",
+    "bottom_shell_layers": "5"
+  },
+  "needs": [
+    "Potting earth, about 0.7 litres"
+  ],
+  "assembly": [
+    "Print the outer pot upright and the insert upside down, the way they lie.",
+    "Fill the outer pot with water once and leave it on paper for a day, to see that it is tight.",
+    "Press earth firmly into the foot of the insert, set it into the pot and fill it.",
+    "Water from above the first time. After that, pour through the gap at the front until the water stands about 30 mm high."
+  ],
+  "limits": "Stores about 0.25 litres. Printed walls can let water through. If yours does, put a coat of clear varnish inside the outer pot. Pour out standing water after rain or a long break. Calculated and sliced only, not printed or tried yet.",
+  "sources": [
+    "https://www.printables.com/model/1301158-self-watering-plant-pot",
+    "https://www.myminifactory.com/object/3d-print-self-watering-planter-3-37643"
+  ]
+}

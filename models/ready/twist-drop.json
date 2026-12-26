@@ -1,0 +1,35 @@
+{
+  "category": "Toys",
+  "name": "Twist Drop",
+  "about": "A twisted star that sinks through its sleeve on its own, turning as it goes. Turn it over and it comes back.",
+  "parts": [
+    {
+      "file": "twist-drop-sleeve.stl",
+      "name": "Sleeve",
+      "copies": 1
+    },
+    {
+      "file": "twist-drop-star.stl",
+      "name": "Star",
+      "copies": 1
+    }
+  ],
+  "supports": false,
+  "material": "PLA",
+  "settings": {
+    "layer_height": "0.2",
+    "wall_loops": "3",
+    "sparse_infill_density": "15%"
+  },
+  "needs": [],
+  "assembly": [
+    "Print both standing, as they lie.",
+    "Set the star on top of the sleeve, turn it until it finds its way, and let go.",
+    "If it sticks, work it up and down a few times, or wipe on a little silicone grease."
+  ],
+  "limits": "For ages 3 and up. The gap is 0.4 mm on each side. It sinks because the thread is steep, 58 degrees. Very rough layers can still stop it. Calculated and sliced only, not printed or tried yet. The print is not a certified toy.",
+  "sources": [
+    "https://jlc3dp.com/blog/best-3d-printed-fidget-toys",
+    "https://makerworld.com/models/3030509"
+  ]
+}

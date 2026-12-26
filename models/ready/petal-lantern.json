@@ -1,0 +1,36 @@
+{
+  "category": "Lamps",
+  "name": "Petal Lantern",
+  "about": "A pleated shade that turns as it rises, over a small LED tea light.",
+  "parts": [
+    {
+      "file": "petal-lantern-base.stl",
+      "name": "Dish",
+      "copies": 1
+    },
+    {
+      "file": "petal-lantern-shade.stl",
+      "name": "Shade",
+      "copies": 1
+    }
+  ],
+  "supports": false,
+  "material": "PLA",
+  "settings": {
+    "wall_loops": "2",
+    "sparse_infill_density": "10%",
+    "layer_height": "0.2"
+  },
+  "needs": [
+    "1 battery LED tea light, up to 39 mm wide"
+  ],
+  "assembly": [
+    "Print the shade in white or another light colour that lets light through, standing as it lies.",
+    "Put the LED light in the dish and set the shade over the step."
+  ],
+  "limits": "Only for LED lights with a battery. Never a real candle: the shade would melt and burn. Calculated and sliced only, not printed or tried yet.",
+  "sources": [
+    "https://makerworld.com/en/models/2698090-tealight-lantern",
+    "https://thangs.com/m/1303116"
+  ]
+}

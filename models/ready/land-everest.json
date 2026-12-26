@@ -40,7 +40,7 @@
     "Join the plates, then press the blocks on.",
     "To add more later, lift the blocks at the edge, put the next plate against it, press two keys in and set the blocks back."
   ],
-  "limits": "Scale 1 to 80,000, 24 km across, heights drawn 1.3 times steeper. The heights are measured about every 30 m, so sharp tops are rounder and the highest point reads 8,737 m instead of 8,849 m. The outer 17 mm come down to the common height so other sets join. Checked on the computer, not printed.",
+  "limits": "Scale 1 to 80,000, 24 km across, heights drawn 1.3 times steeper. The heights are measured about every 30 m, which cuts sharp tops off by 50 to 100 m, so Everest, Lhotse, Nuptse and four more summits are raised to their published heights. Everest reads 8,845 m. Layers of 0.12 mm instead of 0.2 show finer slopes and take about 1.4 times as long. The outer 17 mm come down to the common height so other sets join. Checked on the computer, not printed.",
   "sources": [
     "Heights: Terrain Tiles by Mapzen on AWS Open Data, https://registry.opendata.aws/terrain-tiles, built from SRTM, GMTED2010 and 3DEP (courtesy of the U.S. Geological Survey), EU-DEM (produced using Copernicus data and information funded by the European Union), ETOPO1 (NOAA) and others, https://github.com/tilezen/joerd/blob/master/docs/attribution.md"
   ]

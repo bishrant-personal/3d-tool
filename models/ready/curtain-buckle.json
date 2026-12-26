@@ -1,0 +1,32 @@
+{
+  "category": "Home",
+  "name": "Curtain Buckle",
+  "about": "A reeded ring and a leaf-shaped pin that gather a curtain. Nothing on the wall. It holds a scarf too.",
+  "parts": [
+    {
+      "file": "curtain-buckle-ring.stl",
+      "name": "Ring",
+      "copies": 1
+    },
+    {
+      "file": "curtain-buckle-pin.stl",
+      "name": "Pin",
+      "copies": 1
+    }
+  ],
+  "supports": false,
+  "material": "PLA",
+  "settings": {
+    "wall_loops": "4",
+    "sparse_infill_density": "30%",
+    "layer_height": "0.16"
+  },
+  "needs": [],
+  "assembly": [
+    "Print both flat, as they lie. Run a finger along the edges and smooth any rough spot, so it can't catch threads.",
+    "Gather the curtain and pull a fold of it through the ring from behind.",
+    "Push the pin through the fold, across the ring, and let go."
+  ],
+  "limits": "For light and middle-weight curtains that bunch to a fold of 50 mm or less. PLA softens on a window in hot summer sun, so use PETG there. The pin is long and thin: keep it from small children. Calculated and sliced only, not printed or tried yet.",
+  "sources": []
+}

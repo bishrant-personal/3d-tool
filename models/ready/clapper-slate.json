@@ -1,0 +1,47 @@
+{
+  "category": "Photo & Video",
+  "name": "Clapper Slate",
+  "about": "A real clapper with a board to write on, 200 x 172 mm. The stripes are separate, so it needs no multicolour printer.",
+  "parts": [
+    {
+      "file": "clapper-slate-board.stl",
+      "name": "Board (white)",
+      "copies": 1
+    },
+    {
+      "file": "clapper-slate-stick.stl",
+      "name": "Upper stick (black)",
+      "copies": 1
+    },
+    {
+      "file": "clapper-slate-stripe-dark.stl",
+      "name": "Stripe for the board (black)",
+      "copies": 5
+    },
+    {
+      "file": "clapper-slate-stripe-light.stl",
+      "name": "Stripe for the stick (white)",
+      "copies": 5
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "3",
+    "sparse_infill_density": "15%"
+  },
+  "supports": false,
+  "needs": [
+    "1 screw M5 x 12 and 1 lock nut M5, DIN 985 (8 mm across the flats, 5 mm high)",
+    "2 round magnets, 6 mm wide and 3 mm thick",
+    "Clear self-adhesive film, about 190 x 120 mm",
+    "Superglue"
+  ],
+  "assembly": [
+    "Press the black stripes into the board and the white ones into the stick, with a dot of glue.",
+    "Glue one magnet into the edge of the board and one into the stick, so that they pull each other.",
+    "Lay the lug of the stick into its hollow. Push the bolt in from the front and tighten the nut in its pocket behind, until the stick swings with a little friction. The end of the screw comes just out of the nut; a longer one sticks out behind.",
+    "Stick clear film on the board, so that marker wipes off.",
+    "Write scene, take and date in the fields. Clap in view of the camera and let go of the stick just before it closes."
+  ],
+  "limits": "Keep your fingers out from between the sticks. Glue the magnets in after printing: a loose one can jump to the nozzle during a print. Magnets are dangerous if swallowed. Marker does not wipe off bare plastic. Opens to 36 degrees. Calculated for a clap of 60 N on the hinge: 13 MPa against 34 for PETG. Not test printed."
+}

@@ -1,0 +1,69 @@
+{
+  "name": "Swift Drone",
+  "about": "An open 5 inch quadcopter for freestyle flying, about 594 g ready to fly. Its four solid arms come off one by one, so a crash costs one arm and not a frame.",
+  "category": "Drones",
+  "parts": [
+    { "file": "swift-drone-arm.stl", "name": "Arm", "copies": 4 },
+    { "file": "swift-drone-base.stl", "name": "Base", "copies": 1 },
+    { "file": "swift-drone-deck.stl", "name": "Deck", "copies": 1 },
+    { "file": "swift-drone-canopy.stl", "name": "Canopy", "copies": 1 }
+  ],
+  "material": "PETG",
+  "settings": { "layer_height": "0.2", "wall_loops": "5", "sparse_infill_density": "100%" },
+  "supports": false,
+  "needs": [
+    "4 motors, size 2203.5, about 2850KV for 4S: 26.8 mm wide, 26.45 mm tall, M2 holes in a 12 x 12 mm square, 19.7 g each. The seat also has slots for M3 motors with 16 to 19 mm holes",
+    "4 propellers, 5125, 3 blades, 129.5 mm: 2 clockwise and 2 counter-clockwise, plus spares. Buy the hub that fits your motor shaft, and nothing wider than 130 mm",
+    "1 stack of flight controller and 4 in 1 speed controller, 30.5 x 30.5 mm holes, up to 45.6 x 44 mm, 4S, 45 A or more for each motor, with XT60 lead and capacitor",
+    "1 battery, 4S LiPo 1500 mAh with XT60, about 76 x 36 x 33 mm and 164 g, and a balance charger",
+    "1 micro camera, 19 mm wide, M2 side holes",
+    "1 analog video sender, 28 x 28 mm, M3 holes 20 x 20 mm, with SMA antenna on a short cable",
+    "1 ELRS receiver, and a radio and 5.8 GHz video goggles",
+    "4 screws M3 x 35 for the canopy, through the arms",
+    "4 screws M3 x 30 for the inner arm holes",
+    "4 screws M3 x 25 for the stack, with the maker's rubbers",
+    "4 screws M3 x 10 for the video sender",
+    "16 nuts M3: 8 for the base, 4 for the stack, 4 for the video sender. Lock nuts are too tall for the base, so use thread lock there",
+    "16 screws M2 x 8 for the motors, 2 screws M2 x 5 for the camera",
+    "1 battery strap, 200 x 15 mm, and a thin rubber pad"
+  ],
+  "assembly": [
+    "Print at least one spare arm. Run an M3 screw through every hole once.",
+    "Screw each motor to an arm with four M2 x 8 screws from below. A screw must not touch the windings: turn the motor by hand and check with a meter that no wire has contact with the bell.",
+    "Press eight M3 nuts into the pockets below the base. Set the four arms into the base, flat side up.",
+    "Put the four M3 x 25 screws up through the deck, heads in the round pockets below. Do the same with the four M3 x 10 screws at the back.",
+    "Lay the deck on the arms. Fit the four M3 x 30 screws in the inner holes and turn them until the deck just holds.",
+    "Set the speed controller on its rubbers, then the flight controller, arrow to the front. Fix the video sender at the back.",
+    "Lead the motor wires along the arms and in through the arches of the canopy. Tape them down, so none can reach a propeller. Solder them to the speed controller, and the XT60 lead with its capacitor.",
+    "Fit the video antenna before you give power, or the video sender can burn out.",
+    "Betaflight, propellers off, and before the canopy goes on, because it covers the USB plug: save the maker's settings first. Check that the model on the screen moves as the drone moves, then test each motor and its direction. Use DShot300 with two way DShot and the RPM filter on. Set arm, angle mode and failsafe to drop.",
+    "Hold the camera in the nose with two M2 x 5 screws, tilted 20 to 30 degrees to start.",
+    "Pass the battery strap through the two slots in the canopy. Set the canopy on the deck, the battery lead out at the back. Fit the four M3 x 35 screws, then tighten all eight arm screws.",
+    "Strap the battery on. Slide it about 8 mm forward of the middle, until the drone hangs level when you hold it between the arms.",
+    "Only after all tests, fit the propellers. First hover outdoors, over grass, with nobody near. Land after one minute and touch the motors: if one is too hot to hold, stop and find out why."
+  ],
+  "limits": "Calculated and sliced only. It was not printed and not flown. Weight about 594 g: 218 g of printed parts from the slicer, the rest from shop data, with the leads, screws, strap and antenna estimated. The motor maker measured 980 g thrust each with this size of propeller on 4S, so full thrust is about 6.6 times the weight, and hover takes about 15% of it. Hover time is about 10 minutes on paper. Real flying needs far more power, so expect about half of that or less. By calculation an arm bends 0.14 mm at full thrust. A fall from 1 m onto two arms, stopped within 15 mm, leaves a safety of only 1.2, and one arm hitting something solid at more than about 2 m/s can break. That is why the arms are solid and separate. The arm's own vibration is near 270 to 285 a second, between hover (212) and full throttle (562). The motors pass it when you speed up, so the RPM filter is needed. A carbon frame is stiffer and flies more sharply. Heat: the maker measured 69 degrees C on the motor after one minute at full throttle in 8 degree air, and PETG softens near 62. Fly in short bursts, or print the arms in ASA or PC. Never leave it in a hot car. Safety: propellers off on the bench, always. Never charge, store or carry a LiPo unwatched, swollen or damaged, and use a fireproof bag. Wear eye protection. Never fly over people. Check your local drone and radio rules: many countries ask for registration from 250 g. In Nepal every drone must be registered with CAAN and needs a flight permit. This is a hobby drone for flying and filming, and it carries nothing else.",
+  "sources": [
+    "https://www.ligpower.com/product/f2203_5-fpv-motor.html",
+    "https://rotorvillage.ca/t-motor-f2203-5-3550kv-motor",
+    "https://www.getfpv.com/gemfan-hurricane-sl-5125-3-blade-propeller-1-5mm-shaft-set-of-4.html",
+    "https://www.getfpv.com/cnhl-1500mah-4s-100c.html",
+    "https://oscarliang.com/speedybee-f405-v4/",
+    "https://oscarliang.com/speedybee-tx800/",
+    "https://rotorbuilds.com/build/22314",
+    "https://rotorbuilds.com/build/10588",
+    "https://rotorbuilds.com/build/23160",
+    "https://caanepal.gov.np/storage/app/media/drone/UAS%20Requirement%20final.pdf",
+    "https://faa.gov/uas/recreational_flyers"
+  ],
+  "dimensions": [
+    { "part": "Motor 2203.5", "mm": "26.8 wide, 26.45 tall, 19.7 g with wires", "source": "https://www.ligpower.com/product/f2203_5-fpv-motor.html" },
+    { "part": "Motor holes", "mm": "12 x 12, M2", "source": "https://rotorvillage.ca/t-motor-f2203-5-3550kv-motor" },
+    { "part": "Motor thrust", "mm": "980 g at 27.5 A, 5125 propeller, 4S", "source": "https://www.ligpower.com/product/f2203_5-fpv-motor.html" },
+    { "part": "Propeller 5125", "mm": "129.5 wide, hub 5.5, about 3 g", "source": "https://www.getfpv.com/gemfan-hurricane-sl-5125-3-blade-propeller-1-5mm-shaft-set-of-4.html" },
+    { "part": "Flight controller", "mm": "41.6 x 39.4 x 7.8, holes 30.5 x 30.5, 10.5 g", "source": "https://oscarliang.com/speedybee-f405-v4/" },
+    { "part": "Speed controller", "mm": "45.6 x 44 x 8, 23.5 g", "source": "https://oscarliang.com/speedybee-f405-v4/" },
+    { "part": "Battery 1500", "mm": "76 x 36 x 33, 164 g", "source": "https://www.getfpv.com/cnhl-1500mah-4s-100c.html" },
+    { "part": "Video sender", "mm": "28 x 28, holes 20 x 20 M3, 5.6 g", "source": "https://oscarliang.com/speedybee-tx800/" }
+  ]
+}

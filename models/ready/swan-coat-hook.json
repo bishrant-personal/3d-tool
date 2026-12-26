@@ -1,0 +1,31 @@
+{
+  "category": "Essentials",
+  "name": "Swan Coat Hook",
+  "about": "One flowing line from the wall to a round head for a hat, with a small hook below. Printed on its side for strength.",
+  "parts": [
+    {
+      "file": "swan-coat-hook.stl",
+      "name": "Hook",
+      "copies": 1
+    }
+  ],
+  "supports": false,
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "6",
+    "sparse_infill_density": "40%"
+  },
+  "needs": [
+    "2 countersunk screws, 4 mm thick and 40 mm long, with plugs for your wall"
+  ],
+  "assembly": [
+    "Print it on its side, as it lies, so the layers follow the hook.",
+    "Drill the two holes 99.5 mm apart, one above the other.",
+    "Screw it on. A screwdriver passes in front of the small hook and above the large one."
+  ],
+  "limits": "Up to 8 kg in the large bow and 4 kg on the small hook. Your wall and plugs have to hold 120 N down and about 30 N outwards. Calculated and sliced only, not printed or tried yet.",
+  "sources": [
+    "https://cornfordandcross.com/?p=32796",
+    "https://www.digikey.com/en/maker/blogs/2025/how-to-make-3d-prints-stronger"
+  ]
+}

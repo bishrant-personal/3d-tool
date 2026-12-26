@@ -1,0 +1,25 @@
+{
+  "category": "Organisers",
+  "name": "Peacock Keys",
+  "about": "Nine hex keys spread like a tail, the thickest in the middle.",
+  "parts": [
+    {
+      "file": "peacock-keys.stl",
+      "name": "Stand",
+      "copies": 1
+    }
+  ],
+  "material": "PLA",
+  "settings": {
+    "sparse_infill_density": "12%"
+  },
+  "supports": false,
+  "assembly": [
+    "Set the keys in by their long arm: 10 mm in the middle, the thin ones outside."
+  ],
+  "limits": "For keys of 1.5, 2, 2.5, 3, 4, 5, 6, 8 and 10 mm. Full, with about 340 g of keys, it has to lean 17 degrees before it falls. Worked out on the computer, not tried in real life.",
+  "sources": [
+    "https://www.printables.com/model/35825",
+    "https://makerworld.com/en/models/2327369"
+  ]
+}

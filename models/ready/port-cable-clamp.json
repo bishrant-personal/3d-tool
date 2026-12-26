@@ -1,0 +1,101 @@
+{
+  "category": "Photo & Video",
+  "name": "HDMI and USB Cable Clamp",
+  "about": "Screws on a camera cage and takes the tug of a cable, so the socket of the camera doesn't.",
+  "parts": [
+    {
+      "file": "port-cable-clamp-34-base.stl",
+      "name": "Base, cable 3.6 mm",
+      "copies": 1,
+      "size": "3 to 3.8 mm, thin HDMI"
+    },
+    {
+      "file": "port-cable-clamp-34-top.stl",
+      "name": "Top, cable 3.6 mm",
+      "copies": 1,
+      "size": "3 to 3.8 mm, thin HDMI"
+    },
+    {
+      "file": "port-cable-clamp-34-sleeve.stl",
+      "name": "Soft sleeve, cable 3.6 mm (print in TPU)",
+      "copies": 1,
+      "size": "3 to 3.8 mm, thin HDMI",
+      "material": "TPU 95A",
+      "settings": {
+        "layer_height": "0.2",
+        "wall_loops": "4",
+        "sparse_infill_density": "40%"
+      }
+    },
+    {
+      "file": "port-cable-clamp-4-base.stl",
+      "name": "Base, cable 4 mm",
+      "copies": 1,
+      "size": "3.6 to 4.6 mm, USB"
+    },
+    {
+      "file": "port-cable-clamp-4-top.stl",
+      "name": "Top, cable 4 mm",
+      "copies": 1,
+      "size": "3.6 to 4.6 mm, USB"
+    },
+    {
+      "file": "port-cable-clamp-4-sleeve.stl",
+      "name": "Soft sleeve, cable 4 mm (print in TPU)",
+      "copies": 1,
+      "size": "3.6 to 4.6 mm, USB",
+      "material": "TPU 95A",
+      "settings": {
+        "layer_height": "0.2",
+        "wall_loops": "4",
+        "sparse_infill_density": "40%"
+      }
+    },
+    {
+      "file": "port-cable-clamp-55-base.stl",
+      "name": "Base, cable 5.5 mm",
+      "copies": 1,
+      "size": "4.8 to 6.1 mm, HDMI"
+    },
+    {
+      "file": "port-cable-clamp-55-top.stl",
+      "name": "Top, cable 5.5 mm",
+      "copies": 1,
+      "size": "4.8 to 6.1 mm, HDMI"
+    },
+    {
+      "file": "port-cable-clamp-55-sleeve.stl",
+      "name": "Soft sleeve, cable 5.5 mm (print in TPU)",
+      "copies": 1,
+      "size": "4.8 to 6.1 mm, HDMI",
+      "material": "TPU 95A",
+      "settings": {
+        "layer_height": "0.2",
+        "wall_loops": "4",
+        "sparse_infill_density": "40%"
+      }
+    }
+  ],
+  "sizes": "Your cable",
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "5",
+    "sparse_infill_density": "100%"
+  },
+  "supports": false,
+  "needs": [
+    "1 steel screw 1/4-20 x 3/4 inch (19 mm)",
+    "1 washer for 1/4 inch, 16 mm wide and 1.6 mm thick"
+  ],
+  "assembly": [
+    "Measure your cable and choose the size.",
+    "Put the sleeve round the cable and lay it in the groove of the base.",
+    "Lay the top on, so that the small ridge drops into its hollow.",
+    "Put the washer and the screw through both and into a 1/4-20 thread of the cage.",
+    "Plug the cable in first, leave a small loose loop between plug and clamp, then tighten."
+  ],
+  "limits": "Takes cables of 3 to 6.1 mm in three sizes. HDMI cables of 8 mm don't fit. Holds a tug of 15 N, about 1.5 kg. Calculated grip is twice that. A harder pull lets the cable slip, which is meant to save the socket. The clamp must not press on the plug. With a 3/4 inch screw and one washer of 1.6 mm, 4.5 mm of thread stands out. Use only that length: a longer one can damage a camera. It holds a cable, not equipment. Do not leave it in a hot car: plastic goes soft there. Sliced and calculated only, not load tested.",
+  "sources": [
+    "https://cdn.standards.iteh.ai/samples/55918/c73a7958dcef45ada49bf2fdcc959786/ISO-1222-2010.pdf"
+  ]
+}

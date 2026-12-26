@@ -1,0 +1,32 @@
+{
+  "category": "Photo & Video",
+  "name": "Colour Card Holder",
+  "about": "Holds a mini colour card on a stand or a tripod and touches only its edges.",
+  "parts": [
+    {
+      "file": "color-card-holder.stl",
+      "name": "Holder",
+      "copies": 1
+    }
+  ],
+  "material": "PETG, matt grey",
+  "settings": {
+    "wall_loops": "4",
+    "sparse_infill_density": "25%"
+  },
+  "supports": false,
+  "needs": [
+    "For a stand: 2 flat head screws M4 x 10 and our stand clip",
+    "For a tripod: 1 steel nut 1/4-20 (11.1 mm across the flats)"
+  ],
+  "assembly": [
+    "Print it on its back, the way the file lies.",
+    "Screw it to the pad of a stand clip with two flat head M4 x 10 screws, or push a 1/4-20 nut into the slot in the foot for a tripod.",
+    "Slide the card in from the top. The two springs hold it.",
+    "Take the card out by its top edge, and never touch the colours."
+  ],
+  "limits": "For cards of 63.5 x 109 mm and 1 to 1.6 mm thick, such as the ColorChecker Classic Mini. The frame covers 2 mm at the sides and the bottom. We found nobody who tested a printed holder for this card, so check the fit with a piece of cardboard first. Print it in matt grey or black, not in a bright colour that shines on the card. Do not leave it in a hot car. Not test printed.",
+  "sources": [
+    "https://www.xrite.com/categories/calibration-profiling/colorchecker-targets/colorchecker-classic-mini"
+  ]
+}

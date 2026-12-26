@@ -1,0 +1,30 @@
+{
+  "category": "Organisers",
+  "name": "Lid Rake",
+  "about": "Arched fins on two rails for lids, baking trays and cutting boards. Move the fins as you like.",
+  "parts": [
+    {
+      "file": "lid-rake-rail.stl",
+      "name": "Rail",
+      "copies": 2
+    },
+    {
+      "file": "lid-rake-fin.stl",
+      "name": "Fin",
+      "copies": 8
+    }
+  ],
+  "material": "PETG",
+  "settings": {},
+  "supports": false,
+  "assembly": [
+    "Lay the two rails 96 mm apart.",
+    "Push each fin down into a slot of both rails. There is a slot every 10 mm.",
+    "Leave out a fin where something is thicker."
+  ],
+  "limits": "205 x 140 mm, 118 mm high. Put lids in dry. Touching clean lids is fine, but it is not for food itself: layers hold crumbs. Worked out on the computer, not tried in real life.",
+  "sources": [
+    "https://www.printables.com/model/175582",
+    "https://makerworld.com/en/models/2404098"
+  ]
+}

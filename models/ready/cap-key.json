@@ -1,0 +1,29 @@
+{
+  "category": "Essentials",
+  "name": "Cap Key",
+  "about": "One round grip that opens screw caps from 27 to 42 mm, with 2.6 times the leverage of bare fingers.",
+  "parts": [
+    {
+      "file": "cap-key.stl",
+      "name": "Cap key",
+      "copies": 1
+    }
+  ],
+  "supports": false,
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "4",
+    "sparse_infill_density": "20%"
+  },
+  "needs": [],
+  "assembly": [
+    "Print it as it lies, with the opening up.",
+    "Press it straight down on the cap until the teeth hold, then turn it to the left.",
+    "Push a finger through the small hole if a cap stays inside."
+  ],
+  "limits": "For plastic screw caps of bottles and cartons, not for metal lids or jars. The teeth can mark a cap. Calculated and sliced only, not printed or tried yet.",
+  "sources": [
+    "https://www.printables.com/model/1224743-universal-bottle-cap-opener",
+    "https://makerworld.com/models/1493731"
+  ]
+}

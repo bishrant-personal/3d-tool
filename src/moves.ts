@@ -1,25 +1,39 @@
 // Which parts of a model can move, found by trying: each part is turned or pushed a little at a time until it runs into another.
-import { around, fused, inside, lines, mul, scaled, volumesOf, type M3, type V3, type Work } from "./play.ts";
+import { around, flip, fused, inside, lines, mul, scaled, times, volumesOf, type M3, type V3, type Work } from "./play.ts";
+import { Matrix4 } from "three";
+import { shape, touches, type Shape } from "./pile.ts";
 
-export type Swing = { /** what it hangs on */ on: number; part: number; at: V3; axis: V3; /** how far it goes each way, in radians. Half a turn both ways is all the way round. */ from: number; to: number };
+export type Swing = { /** what it hangs on */ on: number; part: number; at: V3; axis: V3; /** how far it goes each way, in radians. Half a turn both ways is all the way round. */ from: number; to: number; /** how much of that the picture uses, so that parts further along don't run into each other when all move at once */ share: number };
 export type Gears = { /** turns of each part for one of the first, seen from between them. Zero for parts that aren't gears. */ rates: number[]; at: V3[]; teeth: number[]; /** the one that stays still when they roll around in it */ ring?: number };
 export type Leaves = { part: number; way: V3; /** mm that show it well clear */ far: number; /** past a small lip */ snaps?: boolean; /** mm for each turn, for a screw */ pitch?: number };
 export type Moves = { parts: number; /** the part each shell of the file belongs to */ of: number[]; middles: V3[]; /** the largest, which stays where it is */ base: number; gears?: Gears; swings: Swing[]; leaves: Leaves[]; /** parts that touch others but found no way to move */ stuck: number; /** none is close to another */ loose: boolean };
+
+export type Place = { turn: M3; shift: V3 };
+/** Where each part on a joint is when all of them swing, after `t` seconds. `soft` starts and ends it gently. */
+export function swung(swings: Swing[], t: number, soft: number): Map<number, Place> {
+  const to = new Map<number, Place>(), deep = new Map<number, number>();
+  for (const s of swings) {
+    const on = to.get(s.on), d = (deep.get(s.on) ?? 0) + 1, round = s.to - s.from > 6.2, angle = round ? t * 1.6 : soft * s.share * ((s.to + s.from) / 2 + (s.to - s.from) / 2 * 0.94 * Math.sin(t * 2.4 - d * 0.75));
+    const m = around(s.axis, angle), c = mul(m, s.at), own = s.at.map((v, k) => v - c[k]) as V3;
+    to.set(s.part, on ? { turn: times(on.turn, m), shift: mul(on.turn, own).map((v, k) => v + on.shift[k]) as V3 } : { turn: m, shift: own }); deep.set(s.part, d);
+  }
+  return to;
+}
 
 /** Smallest step in mm, and most steps in all. Gaps between printed parts are 0.3 mm or more. */
 const STEP = 0.18, ROOM = 30e6;
 type Space = { label: Uint8Array; low: V3; step: number; n: V3 };
 const at = (s: Space, x: number, y: number, z: number) => { const i = Math.floor((x - s.low[0]) / s.step), j = Math.floor((y - s.low[1]) / s.step), k = Math.floor((z - s.low[2]) / s.step); return i < 0 || j < 0 || k < 0 || i >= s.n[0] || j >= s.n[1] || k >= s.n[2] ? 0 : s.label[(k * s.n[1] + j) * s.n[0] + i]; };
 
-/** Points spread evenly over the surface of each part, the same every time. */
+/** Points spread evenly over the surface of each part, the same every time, and which way the surface faces there. */
 function spread(points: Float32Array, counts: number[], of: number[], parts: number, many: number) {
   const area = new Float64Array(parts), each: { t: number; a: number }[][] = Array.from({ length: parts }, () => []);
   let t = 0; counts.forEach((n, s) => { for (const end = t + n; t < end; t++) { const o = t * 9, u = [0, 1, 2].map((k) => points[o + 3 + k] - points[o + k]), v = [0, 1, 2].map((k) => points[o + 6 + k] - points[o + k]), a = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2; area[of[s]] += a; each[of[s]].push({ t, a }); } });
   let seed = 7; const next = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   return each.map((list, p) => {
-    const out = new Float32Array(3 * many), gap = area[p] / many; let sum = 0, n = 0, want = gap / 2;
-    for (const { t, a } of list) { sum += a; while (n < many && want < sum) { let u = next(), v = next(); if (u + v > 1) { u = 1 - u; v = 1 - v; } for (let k = 0; k < 3; k++) { const o = t * 9 + k; out[n * 3 + k] = points[o] + u * (points[o + 3] - points[o]) + v * (points[o + 6] - points[o]); } n++; want += gap; } }
-    return out.subarray(0, 3 * n);
+    const out = new Float32Array(3 * many), face = new Float32Array(3 * many), gap = area[p] / many; let sum = 0, n = 0, want = gap / 2;
+    for (const { t, a } of list) { sum += a; while (n < many && want < sum) { let u = next(), v = next(); if (u + v > 1) { u = 1 - u; v = 1 - v; } for (let k = 0; k < 3; k++) { const o = t * 9 + k; out[n * 3 + k] = points[o] + u * (points[o + 3] - points[o]) + v * (points[o + 6] - points[o]); } const o = t * 9, e = [0, 1, 2].map((k) => points[o + 3 + k] - points[o + k]), f = [0, 1, 2].map((k) => points[o + 6 + k] - points[o + k]); face.set([(e[1] * f[2] - e[2] * f[1]) / 2 / a, (e[2] * f[0] - e[0] * f[2]) / 2 / a, (e[0] * f[1] - e[1] * f[0]) / 2 / a], n * 3); n++; want += gap; } }
+    return { out: out.subarray(0, 3 * n), face: face.subarray(0, 3 * n) };
   });
 }
 /** How many points would be inside another part after a turn around a place. It gives up past `most`. */
@@ -35,7 +49,31 @@ function hits(s: Space, p: Float32Array, m: M3 | undefined, c: V3, shift: V3, in
 }
 const near = (p: Float32Array, c: V3, r: number, most: number) => { const out: number[] = []; for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i] - c[0], p[i + 1] - c[1], p[i + 2] - c[2]) < r) out.push(p[i], p[i + 1], p[i + 2]); const skip = Math.max(1, Math.ceil(out.length / 3 / most)); return Float32Array.from(out.filter((_, i) => Math.floor(i / 3) % skip === 0)); };
 
+/**
+ * The axis of a round joint. A pin, cone or ball turns in its seat because every normal of its skin goes through one line, so that line is where the normals pass closest, by least squares.
+ * The flat faces around the joint have normals that miss it, and lose their say step by step. The same idea finds how any surface can slide: Gelfand and Guibas, Shape Segmentation Using Local Slippage Analysis, 2004.
+ */
+function pin(points: number[], faces: number[], from: V3, u: number, v: number): V3 {
+  const at = from.slice() as V3;
+  for (let q = 0; q < 40; q++) {
+    const loose = Math.max(0.05, 0.6 * 0.88 ** q); let a = 1e-9, b = 0, c = 1e-9, x = 0, y = 0;
+    for (let i = 0; i < points.length; i += 3) {
+      const l = Math.hypot(faces[i + u], faces[i + v]); if (l < 0.5) continue; const nu = faces[i + u] / l, nv = faces[i + v] / l, miss = nu * (at[v] - points[i + v]) - nv * (at[u] - points[i + u]), w = l / (1 + (miss / loose) ** 2) ** 2;
+      a += w * nv * nv; b -= w * nu * nv; c += w * nu * nu; x += w * miss * nv; y -= w * miss * nu;
+    }
+    const d = a * c - b * b; if (d < 1e-6 * (a + c) ** 2) return from; at[u] += (c * x - b * y) / d; at[v] += (a * y - b * x) / d;
+  }
+  return Math.hypot(at[u] - from[u], at[v] - from[v]) < 2 ? at : from;
+}
 const length = (p: Float32Array, way: V3) => { let a = Infinity, b = -Infinity; for (let i = 0; i < p.length; i += 3) { const v = p[i] * way[0] + p[i + 1] * way[1] + p[i + 2] * way[2]; a = Math.min(a, v); b = Math.max(b, v); } return b - a; };
+
+/** How far a part really turns before its triangles meet the other's. The map has steps of 0.18 mm, which near a small pin is some degrees, so `about` is only where it starts to look. */
+function limit(on: Shape[], part: Shape[], at: V3, axis: V3, way: number, about: number): number {
+  const still = new Matrix4(), m = new Matrix4(), free = (angle: number) => { const t = around(axis, way * angle), c = mul(t, at); m.set(t[0], t[1], t[2], at[0] - c[0], t[3], t[4], t[5], at[1] - c[1], t[6], t[7], t[8], at[2] - c[2], 0, 0, 0, 1); return part.every((x) => on.every((y) => !touches(x, y, m, still, 1).length)); };
+  if (!free(0)) return about;
+  const step = Math.PI / 180; let a = 0; while (a < Math.PI && free(a + step)) a += step; if (a >= Math.PI - step) return Math.PI;
+  let b = a + step; for (let q = 0; q < 6; q++) { const c = (a + b) / 2; if (free(c)) a = c; else b = c; } return a;
+}
 
 /** Evenly spaced teeth on a circle around a part's middle, or 0. */
 function teeth(s: Space, part: number, c: V3, r: number, z: number): number {
@@ -65,18 +103,18 @@ export function* moves(points: Float32Array, counts: number[], fuse = true): Wor
     size[p] += long; sum[p][0] += long * (start[0] + (x + 0.5) * step); sum[p][1] += long * (start[1] + (y + 0.5) * step); sum[p][2] += long * (a + b) / 2;
     for (let z = Math.max(0, Math.ceil((a - start[2]) / step - 0.5)), end = Math.min(n[2] - 1, Math.floor((b - start[2]) / step - 0.5)); z <= end; z++) s.label[z * n[0] * n[1] + c] = p + 1;
   }), 0.2, 0.3);
-  const middles = sum.map((v, p) => v.map((x) => x / size[p]) as V3), base = size.indexOf(Math.max(...size)), skin = spread(points, counts, of, parts, 5000), out: Moves = { parts, of, middles, base, swings: [], leaves: [], stuck: 0, loose: false };
+  const middles = sum.map((v, p) => v.map((x) => x / size[p]) as V3), base = size.indexOf(Math.max(...size)), dots = spread(points, counts, of, parts, 5000), skin = dots.map((x) => x.out), out: Moves = { parts, of, middles, base, swings: [], leaves: [], stuck: 0, loose: false };
 
   // Which parts are next to each other, and where.
-  const reach = [0.35, 0.75], touch = new Map<number, number[]>();
+  const reach = [0.35, 0.75], touch = new Map<number, number[]>(), facing = new Map<number, number[]>();
   for (let p = 0; p < parts; p++) {
     yield 0.3 + 0.1 * p / parts;
-    for (let i = 0; i < skin[p].length; i += 3) { const [x, y, z] = [skin[p][i], skin[p][i + 1], skin[p][i + 2]], seen = new Set<number>(); for (const d of reach) for (let q = 0; q < 10; q++) { const o = q < 8 ? [Math.cos(q * Math.PI / 4) * d, Math.sin(q * Math.PI / 4) * d, 0] : [0, 0, q === 8 ? d : -d], b = at(s, x + o[0], y + o[1], z + o[2]) - 1; if (b >= 0 && b !== p) seen.add(b); } for (const b of seen) { const key = p * parts + b, list = touch.get(key); if (list) list.push(x, y, z); else touch.set(key, [x, y, z]); } }
+    for (let i = 0; i < skin[p].length; i += 3) { const [x, y, z] = [skin[p][i], skin[p][i + 1], skin[p][i + 2]], seen = new Set<number>(); for (const d of reach) for (let q = 0; q < 10; q++) { const o = q < 8 ? [Math.cos(q * Math.PI / 4) * d, Math.sin(q * Math.PI / 4) * d, 0] : [0, 0, q === 8 ? d : -d], b = at(s, x + o[0], y + o[1], z + o[2]) - 1; if (b >= 0 && b !== p) seen.add(b); } for (const b of seen) { const key = p * parts + b, list = touch.get(key); const way = dots[p].face.subarray(i, i + 3); if (list) { list.push(x, y, z); facing.get(key)!.push(...way); } else { touch.set(key, [x, y, z]); facing.set(key, [...way]); } } }
   }
   const pairs: [number, number][] = [];
   for (let a = 0; a < parts; a++) for (let b = a + 1; b < parts; b++) if ((touch.get(a * parts + b)?.length ?? 0) + (touch.get(b * parts + a)?.length ?? 0) >= 18) pairs.push([a, b]);
   out.loose = !pairs.length;
-  const mean = (p: number[]) => { const m: V3 = [0, 0, 0]; for (let i = 0; i < p.length; i++) m[i % 3] += p[i] / (p.length / 3); return m; };
+  const mean = (p: ArrayLike<number>) => { const m: V3 = [0, 0, 0]; for (let i = 0; i < p.length; i++) m[i % 3] += p[i] / (p.length / 3); return m; };
   const done = new Set<number>();
 
   // Gears: teeth of the same pitch that mesh, and stay clear of each other through a whole tooth.
@@ -104,6 +142,7 @@ export function* moves(points: Float32Array, counts: number[], fuse = true): Wor
     }
   }
 
+  const made = new Map<number, Shape[]>(), solids = (part: number) => { let l = made.get(part); if (!l) { l = []; let i = 0; counts.forEach((n, x) => { if (of[x] === part) l!.push(shape(points.slice(i, i + n * 9))); i += n * 9; }); made.set(part, l); } return l; };
   // Joints: the place and direction around which one part turns furthest before it hits the other.
   const axes: V3[] = [[0, 0, 1], [1, 0, 0], [0, 1, 0]], joints: { a: number; b: number; at: V3; axis: V3; from: number; to: number }[] = [];
   for (const [i, [a, b]] of pairs.entries()) {
@@ -130,13 +169,35 @@ export function* moves(points: Float32Array, counts: number[], fuse = true): Wor
       score = top; best = { a, b, at: p, axis, from: 0, to: 0 };
     }
     if (!best) continue;
-    const fine = Math.PI / 180, to = reach(best.at, best.axis, 1, Math.PI, fine, skin[a], skin[b]), from = reach(best.at, best.axis, -1, Math.PI, fine, skin[a], skin[b]);
-    if (to + from > 0.1) joints.push({ ...best, to, from: -from });
+    const fine = Math.PI / 180, ku = best.axis[0] ? 1 : 0, kv = best.axis[2] ? 1 : 2, range = (p: V3) => [1, -1].map((way) => reach(p, best!.axis, way, Math.PI, fine, skin[a], skin[b])), was = range(best.at);
+    // The search takes any place that lets it turn far, and with some play in the joint that can be beside its middle.
+    const middle = pin(both, [...facing.get(a * parts + b) ?? [], ...facing.get(b * parts + a) ?? []], best.at, ku, kv), then = range(middle), better = then[0] + then[1] > 0.8 * (was[0] + was[1]), p = better ? middle : best.at, [to, from] = (better ? then : was).map((far, i) => limit(solids(a), solids(b), p, best!.axis, i ? -1 : 1, far));
+    if (to + from > 0.1) joints.push({ ...best, at: p, to, from: -from });
   }
   if (joints.length) {
     // From the largest part outwards, each joint carries what hangs on it.
     const seen = new Set<number>();
-    for (const root of [base, ...size.keys()]) { if (seen.has(root) || !joints.some((j) => j.a === root || j.b === root)) continue; seen.add(root); done.add(root); const queue = [root]; while (queue.length) { const on = queue.shift()!; for (const j of joints) { const p = j.a === on ? j.b : j.b === on ? j.a : -1; if (p < 0 || seen.has(p)) continue; seen.add(p); done.add(p); queue.push(p); out.swings.push({ on, part: p, at: j.at, axis: j.axis, ...(j.a === on ? { from: j.from, to: j.to } : { from: -j.to, to: -j.from }) }); } } }
+    for (const root of [base, ...size.keys()]) { if (seen.has(root) || !joints.some((j) => j.a === root || j.b === root)) continue; seen.add(root); done.add(root); const queue = [root]; while (queue.length) { const on = queue.shift()!; for (const j of joints) { const p = j.a === on ? j.b : j.b === on ? j.a : -1; if (p < 0 || seen.has(p)) continue; seen.add(p); done.add(p); queue.push(p); out.swings.push({ on, part: p, at: j.at, axis: j.axis, ...(j.a === on ? { from: j.from, to: j.to } : { from: -j.to, to: -j.from }), share: 1 }); } } }
+  }
+
+  // Each joint was tried alone. With all of them moving, parts that aren't on one joint can meet, and then the joints between them swing less.
+  if (out.swings.length > 1) {
+    const over = new Map(out.swings.map((x) => [x.part, x])), all = [...new Set(out.swings.flatMap((x) => [x.on, x.part]))], few = all.map((p) => near(skin[p], [0, 0, 0], Infinity, 1500)), NONE: Place = { turn: [1, 0, 0, 0, 1, 0, 0, 0, 1], shift: [0, 0, 0] }, zero: V3 = [0, 0, 0];
+    const up = (p: number) => { const l: Swing[] = []; for (let x = over.get(p); x; x = over.get(x.on)) l.push(x); return l; };
+    const ball = few.map((p) => { const c = mean(p); let r = 0; for (let i = 0; i < p.length; i += 3) r = Math.max(r, Math.hypot(p[i] - c[0], p[i + 1] - c[1], p[i + 2] - c[2])); return { c, r }; }), put = (m: Place, c: V3) => mul(m.turn, c).map((v, k) => v + m.shift[k]);
+    const into = (a: number, b: number, A: Place, B: Place) => { const back = flip(B.turn); return hits(s, few[a], times(back, A.turn), zero, mul(back, A.shift.map((v, k) => v - B.shift[k])), (l) => l === all[b] + 1, 400); };
+    const rest = all.map((_, a) => all.map((_, b) => a === b ? 0 : into(a, b, NONE, NONE)));
+    for (let t = 0; t < 9; t += 0.05) for (let tries = 0; tries < 12; tries++) {
+      const now = swung(out.swings, t, 1), at = all.map((p) => now.get(p) ?? NONE), less = new Set<Swing>();
+      for (let a = 0; a < all.length; a++) for (let b = 0; b < all.length; b++) {
+        if (a === b || over.get(all[a])?.on === all[b] || over.get(all[b])?.on === all[a]) continue;
+        const u = put(at[a], ball[a].c), v = put(at[b], ball[b].c); if (Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2]) > ball[a].r + ball[b].r || into(a, b, at[a], at[b]) <= rest[a][b]) continue;
+        const one = up(all[a]), two = up(all[b]); for (const x of [...one, ...two]) if (one.includes(x) !== two.includes(x) && x.to - x.from <= 6.2) less.add(x);
+      }
+      if (!less.size) break;
+      for (const x of less) x.share *= 0.85;
+    }
+    yield 0.9;
   }
 
   // The rest: which come away in a straight line, one after another.

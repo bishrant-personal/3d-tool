@@ -1,9 +1,12 @@
 // Clip that snaps on a rod or a tripod leg and holds two cables. Drawn from the end of the rod and printed flat, so it bends along the layers.
 import { pathToFileURL } from "node:url";
 import { save } from "./kit.mjs";
+import { along, bar, cut, mesh } from "./measure.mjs";
 import { CrossSection, Manifold, box2, cyl, disc, hits, poly, smooth, soft } from "./camera.mjs";
 
 export const SIZES = [15, 22, 25, 28], DEEP = 11, CABLE = 6.6, MOUTH = 4.6;
+/** Real legs each size takes. Rods 15 mm; Manfrotto legs 22.5 and 26 (190 aluminium), 24.8 and 29.2 mm (055 and 190 carbon). */
+export const TAKES = { 15: [14.9, 15.1], 22: [21.8, 22.8], 25: [24.8, 26], 28: [27.8, 29.2] };
 const wall = (d) => 2.1 + d / 40, half = 54 * Math.PI / 180; // half the opening of the C
 /** The rod is at 0, 0 and goes in from the left. */
 export function clip(d) {
@@ -25,6 +28,9 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const R = d / 2 + wall(d) / 2, bend = (d - gap) / 2;
     console.log({ d, mouth_mm: +gap.toFixed(1), opensEachSide_mm: +bend.toFixed(2), strain_percent: +(100 * wall(d) * bend / (4.71 * R * R)).toFixed(2), rod: hits(c, cyl(d / 2 - 0.12, 40)) });
   }
+  // The finished files on the thickest leg: strain on the way over it, and stress that stays (PETG keeps 8.5 MPa for good).
+  for (const d of SIZES) { const cs = cut(mesh(`rig-cable-clip-${d}`), 5), b = cs.bounds(); let bore = 0, at = 0; for (let x = b.min[0] + d / 2 - 3; x < b.min[0] + d / 2 + 6; x += 0.05) { const q = bar(cs, x, 0, d + 4); if (q > bore) { bore = q; at = x; } } let gap = 99; for (let x = b.min[0]; x < at - 2; x += 0.2) { const q = along(cs, x, 0, 90, 30)[0]; if (q) gap = Math.min(gap, 2 * q[0]); }
+    const most = TAKES[d][1], w = wall(d), R = d / 2 + w / 2, snap = 100 * w * (most - gap) / 2 / (4.71 * R * R), stay = 1810 * w / 2 * Math.max(0, 1 / (bore / 2 + w / 2) - 1 / (most / 2 + w / 2)); console.log(`  ${d}: bore ${bore}, mouth ${gap.toFixed(1)}, on ${most} mm: snap ${snap.toFixed(2)} % of 2, stays ${stay.toFixed(1)} MPa of 8.5`); if (snap > 1.5 || stay > 8.5) throw new Error(`${d} too tight`); }
   // Only what is printed: the pair, as it sits along a rod.
   save("../whole/rig-cable-clip", Manifold.union([out[0], out[0].translate([0, 0, 23])]).rotate([90, 0, 0]).simplify(0.01));
 }

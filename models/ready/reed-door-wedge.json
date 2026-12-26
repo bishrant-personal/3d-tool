@@ -1,0 +1,30 @@
+{
+  "category": "Essentials",
+  "name": "Reed Door Wedge",
+  "about": "A soft wedge with round reeds above and grooves below, for gaps from 3 to 27 mm. The eye hangs on the door handle.",
+  "parts": [
+    {
+      "file": "reed-door-wedge.stl",
+      "name": "Wedge",
+      "copies": 1
+    }
+  ],
+  "supports": false,
+  "material": "TPU",
+  "settings": {
+    "wall_loops": "4",
+    "sparse_infill_density": "25%"
+  },
+  "needs": [
+    "TPU 95A"
+  ],
+  "assembly": [
+    "Print it in TPU, flat on its sole.",
+    "Kick it lightly under the open door until it is snug."
+  ],
+  "limits": "It has to be TPU: hard plastic slides on tile and wood. The slope is 14 degrees, so the sole needs a grip of about 0.4, which TPU has on clean, dry floors. Dust or a wet floor makes it slip. Calculated and sliced only, not printed or tried yet.",
+  "sources": [
+    "https://makerworld.com/models/2437284",
+    "https://siraya.tech/blogs/news/3d-printed-door-stop"
+  ]
+}

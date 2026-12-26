@@ -1,0 +1,54 @@
+{
+  "category": "Desk",
+  "name": "Headphone Hook for the Desk",
+  "about": "Clamps on the edge of a desk and holds headphones on a wide round saddle.",
+  "parts": [
+    {
+      "file": "headphone-desk-hook-frame.stl",
+      "name": "Frame",
+      "copies": 1
+    },
+    {
+      "file": "headphone-desk-hook-knob.stl",
+      "name": "Knob (orange)",
+      "copies": 1
+    },
+    {
+      "file": "headphone-desk-hook-cap.stl",
+      "name": "Knob cap (orange)",
+      "copies": 1
+    },
+    {
+      "file": "headphone-desk-hook-foot.stl",
+      "name": "Soft foot (print in TPU)",
+      "copies": 1,
+      "material": "TPU 95A",
+      "settings": {
+        "layer_height": "0.2",
+        "wall_loops": "4",
+        "sparse_infill_density": "40%"
+      }
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "5",
+    "sparse_infill_density": "40%"
+  },
+  "supports": false,
+  "needs": [
+    "1 hexagon bolt M6 x 50, fully threaded",
+    "1 M6 nut (10 mm across the flats, 5 mm thick)",
+    "Self-adhesive rubber or felt, 1 to 2 mm thick, about 35 x 35 mm",
+    "A drop of superglue"
+  ],
+  "assembly": [
+    "Print the frame on its side, the way the file lies. Then the layers run along the hook and it doesn't snap.",
+    "Push the M6 nut into the slot in the side of the lower arm.",
+    "Drop the M6 bolt into the knob, put a drop of glue round the cap and press the cap in.",
+    "Turn the bolt up through the nut and press the soft foot on its end.",
+    "Stick thin rubber or felt under the upper arm.",
+    "Put it on the desk edge and tighten by hand."
+  ],
+  "limits": "For desks 15 to 44 mm thick and headphones up to 600 g. Calculated with 600 g for good: 0.5 MPa in the hook against 8.5 MPa that PETG can carry for years. Tightened hard by hand the frame takes 15 MPa of 34. Not of PLA: hooks of PLA broke when screwed on, and one sagged. Don't hang a bag, a camera or a lamp on it. Sliced and calculated only, not load tested."
+}

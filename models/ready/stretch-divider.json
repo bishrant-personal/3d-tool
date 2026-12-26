@@ -1,0 +1,42 @@
+{
+  "category": "Organisers",
+  "name": "Stretch Divider",
+  "about": "A drawer divider that slides to the length you need and is held by a pin.",
+  "parts": [
+    {
+      "file": "stretch-divider-sleeve.stl",
+      "name": "Sleeve",
+      "copies": 1
+    },
+    {
+      "file": "stretch-divider-blade.stl",
+      "name": "Blade",
+      "copies": 1
+    },
+    {
+      "file": "stretch-divider-foot.stl",
+      "name": "Foot",
+      "copies": 1
+    },
+    {
+      "file": "stretch-divider-peg.stl",
+      "name": "Pin (orange)",
+      "copies": 1
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "3"
+  },
+  "supports": false,
+  "assembly": [
+    "Push the foot onto the end of the blade.",
+    "Slide the blade into the sleeve until the divider just fits the drawer.",
+    "Push the pin through where a hole of the sleeve meets a hole of the blade."
+  ],
+  "limits": "For drawers of 246 to 382 mm inside. Up to 358 mm it stops at every millimetre, above that in steps of up to 4 mm. 56 mm high. The sleeve prints standing, 215 mm tall, so your printer has to be that high. Worked out on the computer, not tried in real life.",
+  "sources": [
+    "https://makerworld.com/en/models/400678",
+    "https://makerworld.com/en/models/2524487"
+  ]
+}

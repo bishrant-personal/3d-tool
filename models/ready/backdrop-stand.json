@@ -1,0 +1,39 @@
+{
+  "category": "Photo & Video",
+  "name": "Tabletop Backdrop Stand",
+  "about": "Holds a curved sheet of card behind small things you film. Any length of 15 mm rod sets its size.",
+  "parts": [
+    {
+      "file": "backdrop-stand-foot.stl",
+      "name": "Foot",
+      "copies": 2
+    },
+    {
+      "file": "backdrop-stand-elbow.stl",
+      "name": "Elbow",
+      "copies": 2
+    },
+    {
+      "file": "backdrop-stand-clip.stl",
+      "name": "Clip (orange)",
+      "copies": 2
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "3",
+    "sparse_infill_density": "20%"
+  },
+  "supports": false,
+  "needs": [
+    "Rods or wooden dowels, 15 mm thick: 2 uprights and 1 crossbar"
+  ],
+  "assembly": [
+    "Cut the rods: two uprights and one crossbar. For A3 card take 40 cm uprights and a 46 cm bar.",
+    "Push the uprights into the feet and the elbows on top. The longer end of the feet points to the camera.",
+    "Push the crossbar into both elbows while you set the second foot.",
+    "Snap the clips on the bar and push the top edge of the card up between their jaws.",
+    "Let the card curve down onto the table and hold its front edge with tape."
+  ],
+  "limits": "For card from A4 to A2, 0.4 to 1.5 mm thick, on a table. The jaws of the clips are wavy, so a card has to push them apart: calculated for four times the weight of an A2 sheet. Thin paper slips: fold its edge over a strip of card. Not for paper rolls, cloth or anything above people. With uprights over 60 cm, lay a weight on the back of the feet. Fits camera rods, 15 mm copper pipe and wooden dowels from 14.6 to 15.4 mm. Dowels of 5/8 inch (15.9 mm) or 16 mm don't fit. Sliced and calculated only, not load tested."
+}

@@ -1,0 +1,46 @@
+{
+  "category": "Toys",
+  "name": "Bagh Chal Travel Board",
+  "about": "Four tigers hunt twenty goats in the old board game from Nepal. The board is the lid and the pieces wait inside.",
+  "parts": [
+    {
+      "file": "bagh-chal-box.stl",
+      "name": "Box",
+      "copies": 1
+    },
+    {
+      "file": "bagh-chal-board.stl",
+      "name": "Board",
+      "copies": 1
+    },
+    {
+      "file": "bagh-chal-tiger.stl",
+      "name": "Tiger",
+      "copies": 4
+    },
+    {
+      "file": "bagh-chal-goat.stl",
+      "name": "Goat",
+      "copies": 20
+    }
+  ],
+  "supports": false,
+  "material": "PLA",
+  "settings": {
+    "layer_height": "0.2",
+    "wall_loops": "3",
+    "sparse_infill_density": "12%"
+  },
+  "needs": [],
+  "assembly": [
+    "Print everything as it lies, the board with its lines up. No supports.",
+    "Set up: the four tigers stand on the four corners. Goats move first.",
+    "Goats: put one goat on a free point each turn. Only when all 20 are on the board may goats move, one step along a line.",
+    "Tigers: move one step along a line, or jump over one goat next to them to a free point right behind it, and take it.",
+    "The tigers win when they have taken five goats. The goats win when no tiger can move."
+  ],
+  "limits": "For ages 8 and up, because the pieces are small parts. Calculated and sliced only, not printed or tried yet. The print is not a certified toy.",
+  "sources": [
+    "https://en.wikipedia.org/wiki/Bagh-chal"
+  ]
+}

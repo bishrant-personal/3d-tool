@@ -1,0 +1,72 @@
+{
+  "category": "Photo & Video",
+  "name": "Star Knob",
+  "about": "Turns a plain hexagon bolt into a thumb screw. Fits the bolts used in this set.",
+  "parts": [
+    {
+      "file": "star-knob-quarter.stl",
+      "name": "Knob, 1/4-20",
+      "copies": 1,
+      "size": "1/4-20 bolt"
+    },
+    {
+      "file": "star-knob-quarter-cap.stl",
+      "name": "Cap, 1/4-20 (orange)",
+      "copies": 1,
+      "size": "1/4-20 bolt"
+    },
+    {
+      "file": "star-knob-m6.stl",
+      "name": "Knob, M6",
+      "copies": 1,
+      "size": "M6 bolt"
+    },
+    {
+      "file": "star-knob-m6-cap.stl",
+      "name": "Cap, M6 (orange)",
+      "copies": 1,
+      "size": "M6 bolt"
+    },
+    {
+      "file": "star-knob-m5.stl",
+      "name": "Knob, M5",
+      "copies": 1,
+      "size": "M5 bolt"
+    },
+    {
+      "file": "star-knob-m5-cap.stl",
+      "name": "Cap, M5 (orange)",
+      "copies": 1,
+      "size": "M5 bolt"
+    },
+    {
+      "file": "star-knob-m4.stl",
+      "name": "Knob, M4",
+      "copies": 1,
+      "size": "M4 bolt"
+    },
+    {
+      "file": "star-knob-m4-cap.stl",
+      "name": "Cap, M4 (orange)",
+      "copies": 1,
+      "size": "M4 bolt"
+    }
+  ],
+  "sizes": "Bolt",
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "4",
+    "sparse_infill_density": "100%"
+  },
+  "supports": false,
+  "needs": [
+    "1 steel hexagon bolt of the length you need",
+    "A drop of superglue"
+  ],
+  "assembly": [
+    "Push a steel hexagon bolt into the knob from the open side until its head sits flat.",
+    "Put a drop of glue round the edge of the cap and press it in. It holds the bolt so it can't fall out or spin.",
+    "Let the glue dry before you use it."
+  ],
+  "limits": "Tighten by hand only, never with a tool. Calculated for 1 Nm of torque and a pull of 400 N, at least three times over. The bolt must be steel. Bolt heads: 1/4-20 is 11.1 mm across the flats and up to 4.2 mm high, M6 10 mm and 4.2 mm, M5 8 mm and 3.7 mm, M4 7 mm and 2.9 mm. Sliced and calculated only, not load tested."
+}

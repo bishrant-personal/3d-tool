@@ -1,0 +1,26 @@
+{
+  "category": "Organisers",
+  "name": "Spice Wave",
+  "about": "Spice jars lie on a wave in the drawer and show their labels. Pieces hook together.",
+  "parts": [
+    {
+      "file": "spice-wave.stl",
+      "name": "Wave for two jars",
+      "copies": 4
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "sparse_infill_density": "8%"
+  },
+  "supports": false,
+  "assembly": [
+    "Measure the drawer. One piece is 112 x 114 mm, or 118 with its hooks.",
+    "Drop the hooks of one piece into the pockets of the next, at the side and behind.",
+    "Lay the jars in, lids to you."
+  ],
+  "limits": "For round jars up to 52 mm across and 105 mm long. The drawer needs about 75 mm of free height. For closed jars only, not for loose food. Worked out on the computer, not tried in real life.",
+  "sources": [
+    "https://www.uline.com/PDF/RS-22922-SPFR.PDF"
+  ]
+}

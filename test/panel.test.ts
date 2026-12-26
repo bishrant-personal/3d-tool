@@ -39,7 +39,7 @@ async function slice({ page, f, sent }: Awaited<ReturnType<typeof open>>) {
   const n = sent.length;
   await f.locator("#slice").click();
   await f.locator("#working").waitFor({ state: "visible" }).catch(() => {});
-  await f.locator("#working").waitFor({ state: "hidden", timeout: 60_000 });
+  await f.locator("#working").waitFor({ state: "hidden", timeout: 240_000 }); // a resin slice takes minutes on a busy computer
   const bad = f.locator("#msg.bad");
   if (await bad.isVisible()) assert.fail(await bad.innerText());
   await sliced(page, f);

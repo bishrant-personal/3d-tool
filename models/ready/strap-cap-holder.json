@@ -1,0 +1,82 @@
+{
+  "category": "Photo & Video",
+  "name": "Lens Cap Strap Holder",
+  "about": "Holds your lens cap on the camera strap while you film.",
+  "parts": [
+    {
+      "file": "strap-cap-holder-49.stl",
+      "name": "Holder for 49 mm caps",
+      "copies": 1,
+      "size": "49 mm cap"
+    },
+    {
+      "file": "strap-cap-holder-52.stl",
+      "name": "Holder for 52 mm caps",
+      "copies": 1,
+      "size": "52 mm cap"
+    },
+    {
+      "file": "strap-cap-holder-55.stl",
+      "name": "Holder for 55 mm caps",
+      "copies": 1,
+      "size": "55 mm cap"
+    },
+    {
+      "file": "strap-cap-holder-58.stl",
+      "name": "Holder for 58 mm caps",
+      "copies": 1,
+      "size": "58 mm cap"
+    },
+    {
+      "file": "strap-cap-holder-62.stl",
+      "name": "Holder for 62 mm caps",
+      "copies": 1,
+      "size": "62 mm cap"
+    },
+    {
+      "file": "strap-cap-holder-67.stl",
+      "name": "Holder for 67 mm caps",
+      "copies": 1,
+      "size": "67 mm cap"
+    },
+    {
+      "file": "strap-cap-holder-72.stl",
+      "name": "Holder for 72 mm caps",
+      "copies": 1,
+      "size": "72 mm cap"
+    },
+    {
+      "file": "strap-cap-holder-77.stl",
+      "name": "Holder for 77 mm caps",
+      "copies": 1,
+      "size": "77 mm cap"
+    },
+    {
+      "file": "strap-cap-holder-82.stl",
+      "name": "Holder for 82 mm caps",
+      "copies": 1,
+      "size": "82 mm cap"
+    }
+  ],
+  "sizes": "Lens cap",
+  "material": "PETG",
+  "settings": {
+    "layer_height": "0.16",
+    "wall_loops": "4",
+    "sparse_infill_density": "25%"
+  },
+  "supports": false,
+  "needs": [
+    "A camera strap 38 to 45 mm wide and up to 4 mm thick"
+  ],
+  "assembly": [
+    "Take one end of the strap off the camera.",
+    "Lay the holder on the strap with the ring facing out. Pass the strap down through the first slot, behind the ring and up through the second slot.",
+    "Pull it flat and put the strap back on the camera.",
+    "Clip the lens cap into the ring just as you clip it on the lens."
+  ],
+  "limits": "For pinch caps with the thread size in the file name. It slides on a strap and has no clamp, because on other designs the bending clamp is what broke. The bars take a pull of 30 N on the strap with 2.6 times to spare, but do not carry the camera by it. Not for push-on caps. Do not leave PLA in a hot car. Sliced and calculated only, not test printed.",
+  "sources": [
+    "https://en.wikipedia.org/wiki/Photographic_filter#Filter_sizes_and_mountings"
+  ]
+}

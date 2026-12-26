@@ -1,0 +1,44 @@
+{
+  "category": "Essentials",
+  "name": "Over-Door Hook",
+  "about": "Two hooks on a thin strap that hangs over the top of a door. No holes and no glue.",
+  "sizes": "Door",
+  "parts": [
+    {
+      "file": "over-door-hook-35.stl",
+      "name": "Hook for doors up to 35 mm",
+      "copies": 1,
+      "size": "35 mm"
+    },
+    {
+      "file": "over-door-hook-40.stl",
+      "name": "Hook for doors up to 40 mm",
+      "copies": 1,
+      "size": "40 mm"
+    },
+    {
+      "file": "over-door-hook-45.stl",
+      "name": "Hook for doors up to 45 mm",
+      "copies": 1,
+      "size": "45 mm"
+    }
+  ],
+  "supports": false,
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "5",
+    "sparse_infill_density": "100%",
+    "seam_position": "random"
+  },
+  "needs": [],
+  "assembly": [
+    "Measure the thickness of your door and check for a gap of 3 mm or more above it.",
+    "Print the size on its side, as it lies, so the strap is made of unbroken strands.",
+    "Push it over the door from above, with the two hooks on the side where you want them."
+  ],
+  "limits": "Up to 2.5 kg, of which 1.5 kg on the upper hook. PETG gives slowly under a load that never comes off, so not for heavy bags. The strap is 2.4 mm thick and needs that room above the door and on both faces. Calculated and sliced only, not printed or tried yet.",
+  "sources": [
+    "https://www.printables.com/model/89265-simple-and-strong-door-hook",
+    "https://makerworld.com/en/models/1611877-door-hook"
+  ]
+}

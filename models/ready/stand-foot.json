@@ -1,0 +1,78 @@
+{
+  "category": "Photo & Video",
+  "name": "Stand and Tripod Foot",
+  "about": "A new round foot for the leg of a light stand or tripod: a stiff core in a soft boot. It stands well at any angle of the leg.",
+  "parts": [
+    {
+      "file": "stand-foot-19-core.stl",
+      "name": "Core, 19 mm",
+      "copies": 1,
+      "size": "19 mm tube"
+    },
+    {
+      "file": "stand-foot-19-boot.stl",
+      "name": "Boot, 19 mm (print in TPU)",
+      "copies": 1,
+      "size": "19 mm tube",
+      "material": "TPU 95A",
+      "settings": {
+        "layer_height": "0.2",
+        "wall_loops": "4",
+        "sparse_infill_density": "60%"
+      }
+    },
+    {
+      "file": "stand-foot-22-core.stl",
+      "name": "Core, 22 mm",
+      "copies": 1,
+      "size": "22 mm tube"
+    },
+    {
+      "file": "stand-foot-22-boot.stl",
+      "name": "Boot, 22 mm (print in TPU)",
+      "copies": 1,
+      "size": "22 mm tube",
+      "material": "TPU 95A",
+      "settings": {
+        "layer_height": "0.2",
+        "wall_loops": "4",
+        "sparse_infill_density": "60%"
+      }
+    },
+    {
+      "file": "stand-foot-25-core.stl",
+      "name": "Core, 25 mm",
+      "copies": 1,
+      "size": "25 mm tube"
+    },
+    {
+      "file": "stand-foot-25-boot.stl",
+      "name": "Boot, 25 mm (print in TPU)",
+      "copies": 1,
+      "size": "25 mm tube",
+      "material": "TPU 95A",
+      "settings": {
+        "layer_height": "0.2",
+        "wall_loops": "4",
+        "sparse_infill_density": "60%"
+      }
+    }
+  ],
+  "sizes": "Tube of the leg",
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "4",
+    "sparse_infill_density": "100%",
+    "brim_type": "outer_only",
+    "brim_width": "4"
+  },
+  "supports": false,
+  "assembly": [
+    "Measure across the tube of the leg.",
+    "Print the core standing on its small end and the boot on its opening, the way the files lie. Cut the brim off the core.",
+    "Warm the boot in your hands and push the core in until it clicks.",
+    "Push the foot on the leg up to its floor. Tap it with a rubber hammer if needed.",
+    "Pull on it. If it turns on the leg, wrap one layer of tape round the tube."
+  ],
+  "limits": "For round tubes only. Up to 5 kg on each foot, which leaves out stands with a heavy light. The end is a ball, because the legs of stands and tripods lean. By calculation it is pressed in 1 mm under 5 kg and touches the floor over about 8 mm, so it can mark a soft floor. It makes the leg 17 to 20 mm longer than its tube, so change all the feet of a stand together. Push the stand by hand and see if it slips before you use it, and check the feet now and then: a lost foot lets a stand lean. It does not make a stand safer against wind or a pull; use a sandbag. Sliced and calculated only, not load tested."
+}

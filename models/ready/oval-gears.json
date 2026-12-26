@@ -1,0 +1,35 @@
+{
+  "category": "Toys",
+  "name": "Oval Gears",
+  "about": "Two leaves that turn each other. One speeds up while the other slows down.",
+  "parts": [
+    {
+      "file": "oval-gears-base.stl",
+      "name": "Base",
+      "copies": 1
+    },
+    {
+      "file": "oval-gears-gear.stl",
+      "name": "Leaf gear",
+      "copies": 2
+    }
+  ],
+  "supports": false,
+  "material": "PLA",
+  "settings": {
+    "layer_height": "0.16",
+    "wall_loops": "4",
+    "sparse_infill_density": "25%"
+  },
+  "needs": [],
+  "assembly": [
+    "Print the three parts as they lie.",
+    "Press the first gear over its post until it clicks, with its long end towards the other post.",
+    "Press on the second gear with its long end pointing away, so that a tooth meets a gap. Turn slowly for one round before you spin it."
+  ],
+  "limits": "For ages 3 and up. Keep hair out of the teeth. If the gears are a tooth out they jam: lift one off and set it again. Calculated and sliced only, not printed or tried yet. The print is not a certified toy.",
+  "sources": [
+    "https://www.geartechnology.com/differentiating-noncircular-elliptical-and-oval-gears",
+    "https://jlc3dp.com/blog/best-3d-printed-fidget-toys"
+  ]
+}

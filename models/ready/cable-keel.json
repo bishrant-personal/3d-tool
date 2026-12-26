@@ -1,0 +1,27 @@
+{
+  "category": "Organisers",
+  "name": "Cable Keel",
+  "about": "A heavy pebble for the edge of the desk that keeps five cable ends from sliding off.",
+  "parts": [
+    {
+      "file": "cable-keel.stl",
+      "name": "Keel",
+      "copies": 1
+    }
+  ],
+  "material": "PETG",
+  "settings": {},
+  "supports": false,
+  "needs": [
+    "Coins up to 26 mm for weight",
+    "Tape or thin felt to close the wells"
+  ],
+  "assembly": [
+    "Fill the two wells underneath with coins and tape over them.",
+    "Lay each cable in its slot from above. The slot bends, so the cable stays until you lift it out."
+  ],
+  "limits": "Slots take cables up to 6 mm. Each well is 27 mm across and 8 mm deep. Without the coins a heavy cable can pull it. Worked out on the computer, not tried in real life.",
+  "sources": [
+    "https://www.makerworld.com/en/models/2538763"
+  ]
+}

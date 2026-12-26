@@ -4,7 +4,7 @@ Slice, cost and print 3D models from a conversation with Claude. SliceBridge is 
 
 ![A big bracket cut into four numbered pieces](docs/panel.png)
 
-- [**Ready models**](docs/home.png): more than 40 to print, by category, with what to buy and how to build them. Earbud cases come in nine sizes, and all parts of a model can go on one plate.
+- [**Ready models**](docs/home.png): more than 180 to print, by category, with what to buy and how to build them. Earbud cases come in nine sizes, and all parts of a model can go on one plate.
 - **3D view**: move, turn, scale and copy parts on the plate, then see the real toolpaths by layer, feature or filament. Supports update while you change settings.
 - **Play**: drop the part, load it, tip it over or move its joints, and see where it would break. [docs/PLAY.md](docs/PLAY.md) says how it is worked out and how far to trust it.
 - **Resin printers**: Anycubic, Elegoo, Creality, Phrozen, Prusa and others, with their own resins, exposure times, presets, supports, hollowing, drain holes and costs. The sliced file is checked for trapped resin and loose spots.
@@ -65,7 +65,7 @@ Bambu Lab printers need an AMS, and Anycubic printers a preset with a filament c
 
 ### Land blocks
 
-![Land plates, Spa-Francorchamps, the Everest range and Nyatapola temple](docs/land.png)
+![Spa-Francorchamps, land plates, Nyatapola temple, the land lock test and the Everest range](docs/land.png)
 
 Real landscape as square blocks on plates that lock together and can always grow. Spa-Francorchamps, the Everest range and Nyatapola temple come with the tool. `make_land` makes any of 40 Formula One circuits or any place on earth, in squares that fit your printer. Print one plate, a key and a stud first to see how the locks fit. [docs/LAND.md](docs/LAND.md) has the measurements and the sources.
 

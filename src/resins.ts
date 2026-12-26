@@ -9,6 +9,8 @@ import known from "./exposures.json" with { type: "json" };
 import type { Look } from "./looks.ts";
 import type { SliceRequest, SliceResult } from "./orca.ts";
 import { resinDefaults, resinPrinters, sliceResin, storable, type ResinPrinter, type ResinResult } from "./resin.ts";
+import { unmet } from "./fields.ts";
+import { fit, followsReturn, needsOf, STRENGTHS } from "./resin-rules.ts";
 import type { Rules } from "./rules.ts";
 import type { Field, Tab } from "./settings.ts";
 
@@ -151,31 +153,54 @@ function doubt(p: ResinPrinter, r: Resin, row: Row): string | undefined {
 
 const num = (key: string, label: string, unit: string | undefined, min: number, max: number, more?: true): Field => ({ key, label, unit, type: "number", min, max, ...(more ? { more } : {}) });
 const flag = (key: string, label: string, more?: true): Field => ({ key, label, type: "bool", ...(more ? { more } : {}) });
+const pick = (key: string, label: string, options: readonly string[], more?: true): Field => ({ key, label, type: "enum", options: [...options], ...(more ? { more } : {}) }), hinted = (f: Field, hint: string): Field => ({ ...f, hint }), whole = (f: Field): Field => ({ ...f, whole: true });
 /** Values UVtools writes into the printer's file, rather than settings of the slicer. */
 const isMotion = (key: string) => /^[A-Z]/.test(key);
+/** Settings of our own, worked out into others before slicing, and what they start at. */
+const OWN: Record<string, string> = { support_strength: "medium", drain_holes: "0", drain_diameter: "3", edge_blur: "0", size_x: "100", size_y: "100", size_z: "100" };
 const RESIN_KEYS = ["exposure_time", "initial_exposure_time", "faded_layers", "TransitionLayerCount"];
 
 function resinTabs(p: ResinPrinter): Tab[] {
   const moves = p.brand !== "Prusa", lifts = moves && !p.tilt;
-  return [
+  /** Only what this printer's file has a place for. */
+  const held = (...f: Field[]) => f.filter((x) => p.holds.includes(x.key)), group = (title: string, ...fields: Field[]) => fields.length ? [{ title, fields }] : [], soft = p.holds.includes("greys");
+  const one = !p.holds.includes("BottomWaitTimeBeforeCure"), oneReturn = !p.holds.includes("BottomRetractSpeed");
+  const tabs: Tab[] = [
     { title: "Screen", kind: "process", groups: [
-      { title: "Edges", fields: [num("gamma_correction", "Smooth edges, 0 to 1", undefined, 0, 1), num("absolute_correction", "Outline offset", "mm", -0.3, 0.3, true)] },
-      ...(moves ? [{ title: "Waiting", fields: [num("WaitTimeBeforeCure", "Before light", "s", 0, 10), num("WaitTimeAfterCure", "After light, normal layers", "s", 0, 5, true), num("WaitTimeAfterLift", "After lift", "s", 0, 5, true), num("BottomWaitTimeBeforeCure", "Before light, bottom layers", "s", 0, 180, true)] }] : []),
-      ...(lifts ? [{ title: "Lift", fields: [num("LiftHeight", "Height", "mm", 3, 15), num("LiftSpeed", "Speed", "mm/min", 20, 600), num("RetractSpeed", "Return speed, normal layers", "mm/min", 20, 600, true), num("BottomLiftHeight", "Height, bottom layers", "mm", 3, 15, true), num("BottomLiftSpeed", "Speed, bottom layers", "mm/min", 20, 200, true)] }] : []),
-      ...(moves ? [{ title: "Light", fields: [num("LightPWM", "Power, normal layers, 0 to 255", undefined, 1, 255, true)] }] : []),
+      ...(soft ? group("Edges", hinted(num("gamma_correction", "Smooth edges, 0 to 1", undefined, 0, 1), "Half-lit pixels along slopes. 0 leaves hard steps"), ...(moves ? [hinted(whole(num("edge_blur", "Soften further", "px", 0, 4)), "Hides layer lines, and blurs fine detail")] : [])) : []),
+      ...(moves ? group("Waiting", ...held(num("WaitTimeBeforeCure", one ? "Before light, all layers" : "Before light", "s", 0, 10), num("WaitTimeAfterCure", "After light", "s", 0, 5), num("WaitTimeAfterLift", "After lift", "s", 0, 5))) : []),
+      ...(lifts ? group("Lift", ...held(num("LiftHeight", "Height", "mm", 1, 15), num("LiftSpeed", "Speed", "mm/min", 20, 600), num("RetractSpeed", oneReturn ? "Return speed, all layers" : "Return speed", "mm/min", 20, 600))) : []),
+      ...(lifts ? group("Lift in two steps", ...held(
+        hinted(num("LiftHeight2", "Second height", "mm", 0, 15, true), "Lifted faster, after the height above. 0 for one step"), num("LiftSpeed2", "Second speed", "mm/min", 20, 600, true), hinted(num("RetractHeight2", "Slow return", "mm", 0, 15, true), "The last stretch down, at its own speed"), num("RetractSpeed2", "Slow return speed", "mm/min", 20, 600, true),
+      ).filter((f) => f.key !== "RetractSpeed2" || p.holds.includes("RetractHeight2"))) : []),
+      ...(moves ? group("Bottom layers", ...held(num("BottomWaitTimeBeforeCure", "Wait before light", "s", 0, 180, true), num("BottomWaitTimeAfterCure", "Wait after light", "s", 0, 5, true), num("BottomWaitTimeAfterLift", "Wait after lift", "s", 0, 5, true),
+        ...(lifts ? [num("BottomLiftHeight", "Lift height", "mm", 1, 15, true), num("BottomLiftSpeed", "Lift speed", "mm/min", 20, 200, true), num("BottomRetractSpeed", "Return speed", "mm/min", 20, 600, true), num("BottomLiftHeight2", "Second lift height", "mm", 0, 15, true), num("BottomLiftSpeed2", "Second lift speed", "mm/min", 20, 600, true), num("BottomRetractHeight2", "Slow return", "mm", 0, 15, true), ...(p.holds.includes("BottomRetractHeight2") ? [num("BottomRetractSpeed2", "Slow return speed", "mm/min", 20, 600, true)] : [])] : []))) : []),
+      ...(moves ? group("Light", ...held(whole(num("LightPWM", "Power, 0 to 255", undefined, 1, 255, true)), whole(num("BottomLightPWM", "Power, bottom layers", undefined, 1, 255, true)))) : []),
     ] },
     { title: "Exposure", kind: "filament", groups: [
       { title: "Exposure", fields: [num("exposure_time", "Each layer", "s", p.minExposure, Math.min(60, p.maxExposure))] },
-      { title: "Bottom layers", fields: [num("initial_exposure_time", "Exposure", "s", p.minBottomExposure, Math.min(120, p.maxBottomExposure)), num("faded_layers", "How many", undefined, 3, 20), ...(moves ? [num("TransitionLayerCount", "Layers to fade to normal", undefined, 0, 20)] : [])] },
+      { title: "Bottom layers", fields: [num("initial_exposure_time", "Exposure", "s", p.minBottomExposure, Math.min(120, p.maxBottomExposure)), whole(num("faded_layers", "How many", undefined, 3, 20)), ...held(whole(num("TransitionLayerCount", "Layers to fade to normal", undefined, 0, 20)))] },
     ] },
     { title: "Supports", kind: "process", groups: [
-      { title: "Supports", fields: [flag("supports_enable", "Supports"), { key: "support_points_density_relative", label: "Amount", unit: "%", type: "percent", min: 50, max: 300 }, { key: "support_tree_type", label: "Style", type: "enum", options: ["default", "branching"] }, flag("support_buildplate_only", "On the plate only", true), num("support_critical_angle", "Support below", "°", 1, 90, true)] },
-      { title: "Size", fields: [num("support_head_front_diameter", "Tip", "mm", 0.2, 1.2), num("support_head_penetration", "Tip depth", "mm", 0.1, 0.8), num("support_pillar_diameter", "Post", "mm", 0.5, 3), num("support_head_width", "Tip length", "mm", 1, 4, true), num("support_object_elevation", "Part above the plate", "mm", 5, 20, true)] },
+      { title: "Supports", fields: [flag("supports_enable", "Supports"), pick("support_strength", "Strength", STRENGTHS), pick("support_tree_type", "Style", ["default", "branching"]), { key: "support_points_density_relative", label: "Amount", unit: "%", type: "percent", min: 50, max: 300, whole: true, hint: "How close together the tips are" }, flag("support_buildplate_only", "Start on the plate only", true)] },
+      { title: "Size", fields: [num("support_head_front_diameter", "Tip", "mm", 0.2, 1.2), hinted(num("support_head_penetration", "Tip depth", "mm", 0.1, 0.8), "How far it goes into the part"), num("support_pillar_diameter", "Post", "mm", 0.5, 3), num("support_object_elevation", "Part above the plate", "mm", 5, 20)] },
+      { title: "More sizes", fields: [num("support_head_width", "Tip length", "mm", 1, 4, true), num("support_base_diameter", "Foot width", "mm", 1, 10, true), num("support_base_height", "Foot height", "mm", 0, 5, true)] },
+      { title: "Bracing", fields: [pick("support_pillar_connection_mode", "Between posts", ["zigzag", "cross", "dynamic"], true), num("support_max_pillar_link_distance", "Longest brace", "mm", 0, 30, true), num("support_max_bridge_length", "Longest arm", "mm", 1, 30, true), whole(num("support_max_bridges_on_pillar", "Arms on one post", undefined, 0, 10, true)), hinted(num("support_critical_angle", "Arm slope", "°", 15, 75, true), "How steeply arms and braces climb"), num("support_base_safety_distance", "Post to part", "mm", 0, 5, true), hinted(num("branchingsupport_pillar_widening_factor", "Thicker downwards, 0 to 1", undefined, 0, 1, true), "How much branches grow where they meet"), hinted(num("branchingsupport_max_weight_on_model", "Load resting on the part", undefined, 0, 100, true), "0 keeps branches off the part where they can reach the plate")] },
     ] },
-    { title: "Pad", kind: "process", groups: [{ title: "Pad", fields: [flag("pad_enable", "Pad"), num("pad_wall_thickness", "Thickness", "mm", 0.1, 3), num("pad_brim_size", "Edge", "mm", 0, 10), flag("pad_around_object", "Around the part", true)] }] },
-    { title: "Hollow", kind: "process", groups: [{ title: "Hollow", fields: [flag("hollowing_enable", "Hollow the part"), flag("drain_holes", "Make drain holes"), num("hollowing_min_thickness", "Wall", "mm", 1, 10), num("hollowing_closing_distance", "Fill narrow spaces", "mm", 0, 10, true), num("hollowing_quality", "Accuracy, 0 to 1", undefined, 0, 1, true)] }] },
-    { title: "Fit", kind: "process", groups: [{ title: "Fit", fields: [num("elefant_foot_compensation", "First layer shrink", "mm", 0, 0.5), num("zcorrection_layers", "Light bleed correction", "layers", 0, 10, true)] }] },
+    { title: "Pad", kind: "process", groups: [
+      { title: "Pad", fields: [flag("pad_enable", "Pad"), num("pad_wall_thickness", "Thickness", "mm", 0.1, 3), num("pad_brim_size", "Edge", "mm", 0.1, 10), flag("pad_around_object", "Around the part", true)] },
+      { title: "Shape", fields: [hinted(num("pad_wall_slope", "Side slope", "°", 45, 90, true), "90 is upright. Less is easier to get a scraper under"), hinted(num("pad_max_merge_distance", "Join pads closer than", "mm", 0, 100, true), "Pads further apart stay separate")] },
+      { title: "Around the part", fields: [num("pad_object_gap", "Gap", "mm", 0.1, 3, true), num("pad_object_connector_stride", "Between links", "mm", 1, 30, true), num("pad_object_connector_width", "Link width", "mm", 0.1, 3, true), num("pad_object_connector_penetration", "Link depth", "mm", 0, 1, true)] },
+    ] },
+    { title: "Hollow", kind: "process", groups: [{ title: "Hollow", fields: [flag("hollowing_enable", "Hollow the part"), num("hollowing_min_thickness", "Wall", "mm", 1, 10), flag("drain_holes", "Make drain holes"), hinted(num("drain_diameter", "Hole size", "mm", 1.5, 10), "Under 2 mm they clog easily")] }, { title: "Fine tuning", fields: [num("hollowing_closing_distance", "Fill narrow spaces", "mm", 0, 10, true), num("hollowing_quality", "Accuracy, 0 to 1", undefined, 0, 1, true)] }] },
+    { title: "Fit", kind: "process", groups: [
+      { title: "Outline", fields: [hinted(num("absolute_correction", "All layers, wider or narrower", "mm", -0.3, 0.3), "Below 0 for holes that come out tight"), num("elefant_foot_compensation", "First layer shrink", "mm", 0, 0.5)] },
+      { title: "Make up for shrinking", fields: [hinted(num("size_x", "Width, X", "%", 95, 105), "Size drawn ÷ size measured × 100"), num("size_y", "Depth, Y", "%", 95, 105), num("size_z", "Height, Z", "%", 95, 105)] },
+      { title: "Fine tuning", fields: [whole(num("zcorrection_layers", "Light bleed correction", "layers", 0, 10, true)), hinted(num("elefant_foot_min_width", "Shrink no thinner than", "mm", 0, 2, true), "Keeps thin walls on the first layers"), pick("slicing_mode", "Holes in the model", ["regular", "close_holes"], true)] },
+    ] },
   ];
+  for (const f of tabs.flatMap((t) => t.groups.flatMap((g) => g.fields))) { const needs = needsOf(f.key); if (needs) f.needs = needs; }
+  return tabs.map((t) => ({ ...t, groups: t.groups.filter((g) => g.fields.length) }));
 }
 
 // ---- Presets
@@ -244,8 +269,11 @@ function choose(p: ResinPrinter, name?: string, process?: string | number): { re
   const want = heightIn(process) ?? 0.05, row = [...resin.rows].sort((a, b) => Math.abs(a.layer - want) - Math.abs(b.layer - want))[0];
   return { resin, row };
 }
-const valuesFor = (p: ResinPrinter, resin: Resin, row: Row): Record<string, string> => storable(p.format, {
-  ...Object.fromEntries(Object.entries(resinDefaults(p.preset, row.layer)).map(([k, v]) => [k, v.replace(/%$/, "")])), support_tree_type: "default", drain_holes: "0", ...(p.brand === "Prusa" ? {} : { TransitionLayerCount: "0" }), ...p.notes, ...Object.fromEntries(Object.entries(movesOf(p, resin)).map(([k, v]) => [k, String(v)])),
+/** PrusaSlicer's own values where a profile says nothing, read out of a file it made. */
+const UNSAID = { support_points_density_relative: "100", support_buildplate_only: "0", support_max_pillar_link_distance: "10", support_max_bridges_on_pillar: "3", support_base_safety_distance: "1", pad_brim_size: "1.6", pad_around_object: "0", pad_object_gap: "1", pad_object_connector_stride: "10", pad_object_connector_width: "0.5", pad_object_connector_penetration: "0.3", hollowing_enable: "0", hollowing_min_thickness: "3", hollowing_closing_distance: "2", hollowing_quality: "0.5", zcorrection_layers: "0" };
+const valuesFor = (p: ResinPrinter, resin: Resin, row: Row): Record<string, string> => storable(p.format, { ...UNSAID,
+  ...Object.fromEntries(Object.entries(resinDefaults(p.preset, row.layer)).map(([k, v]) => [k, v.replace(/%$/, "")])), support_tree_type: "default", branchingsupport_pillar_widening_factor: "0.5", branchingsupport_max_weight_on_model: "10", slicing_mode: "regular", ...OWN, ...(p.holds.includes("BottomRetractSpeed") && !followsReturn(p.holds) ? { BottomRetractSpeed: "100" } : {}), // what UVtools writes when nothing is asked
+  ...Object.fromEntries(["TransitionLayerCount", "LiftHeight2", "BottomLiftHeight2", "RetractHeight2", "BottomRetractHeight2", "WaitTimeBeforeCure", "WaitTimeAfterCure", "WaitTimeAfterLift", "BottomWaitTimeAfterCure", "BottomWaitTimeAfterLift"].filter((k) => p.holds.includes(k)).map((k) => [k, "0"])), ...p.notes, ...Object.fromEntries(Object.entries(movesOf(p, resin)).map(([k, v]) => [k, String(v)])),
   layer_height: String(row.layer), exposure_time: String(row.exposure), initial_exposure_time: String(row.bottomExposure), faded_layers: String(row.bottomLayers),
 });
 
@@ -257,7 +285,7 @@ export function resinState(q: { printer: string; process?: string; filaments?: s
   const swapped = asked && asked !== resin.name && table.resins.some((r) => r[0] === asked);
   return {
     tech: "resin" as const, printer: p.preset, process: heightName(row.layer), filament: resin.name, bedType: "", slots: 1, nozzles: [], room: resinRoom(p.preset), layer: [0.01, 0.2],
-    screen: { pixels: p.pixels, pixel: p.pixel, size: p.size, format: p.format, tilt: p.tilt },
+    screen: { pixels: p.pixels, pixel: p.pixel, size: p.size, format: p.format, tilt: p.tilt, holds: p.holds },
     usual: { ...usualCosts(p), failurePercent: failPercent(resin.kind, "resin"), wastePercent: wastePercent(resin.kind, "resin") }, swaps: swapped ? [{ from: asked, to: resin.name }] : [],
     rolls: [{ preset: resin.name, type: kind.label, values: valuesFor(p, resin, row), range: row.range, hardened: false, colours: resin.colours, resin: { source: row.source, quality: row.quality, hollowOnly: !!row.hollowOnly, wash: careOf(resin).wash, cure: careOf(resin).cure, note: [doubt(p, resin, row), careOf(resin).note].filter(Boolean).join(" ") || undefined, perKg: priceOf(resin.name, resin.kind).perKg }, price: priceOf(resin.name, resin.kind) }],
     processes: [...new Set(resin.rows.map((r) => heightName(r.layer)))], filaments: all.map((r) => r.name),
@@ -298,13 +326,19 @@ export async function resinJob(req: SliceRequest, id: string): Promise<ResinJob>
   const height = heightIn(own.layer_height ?? req.process), { resin, row } = choose(p, asked, height), kind = KINDS[resin.kind];
   if ((req.filaments?.length ?? 1) > 1) throw new Error("A resin printer prints one resin at a time.");
   if (req.orient === "auto") throw new Error("The slicer can't choose the side for resin prints. Turn the part yourself, usually about 45°.");
-  const process = Object.fromEntries(Object.entries(own).filter(([k]) => !RESIN_KEYS.includes(k))), material = Object.fromEntries(Object.entries(own).filter(([k]) => RESIN_KEYS.includes(k)));
+  // What the settings asked for need from each other. The panel has done this already, so for its jobs nothing is left to change.
+  const start = valuesFor(p, resin, row), { set, say, wrong } = fit(start, own, p.holds), fields = resinTabs(p).flatMap((t) => t.groups.flatMap((g) => g.fields)), named = (k: string) => fields.find((f) => f.key === k)?.label ?? k;
+  const [clash] = Object.entries(wrong).filter(([k]) => k !== "pad_around_object");
+  if (clash) throw new Error(`${named(clash[0])}: ${clash[1][0].toLowerCase()}${clash[1].slice(1)}`);
+  const moved = Object.entries(set).filter(([k]) => say[k]).map(([k, v]) => `${say[k]}: ${named(k)} is ${v === "1" ? "on" : v === "0" ? "off" : v} now.`), all = { ...set, ...own };
+  const process = Object.fromEntries(Object.entries(own).filter(([k]) => !RESIN_KEYS.includes(k))), settings = Object.fromEntries(Object.entries(all).filter(([k]) => !RESIN_KEYS.includes(k) && !isMotion(k) && !(k in OWN) && k !== "layer_height" && !unmet({ needs: needsOf(k) }, (x) => all[x] ?? start[x]))) /* PrusaSlicer would check the sizes of supports that are off, too */, material = Object.fromEntries(Object.entries(own).filter(([k]) => RESIN_KEYS.includes(k)));
   const r = await sliceResin({
-    model: req.model, printer: p.preset, ...(process.drain_holes === "1" ? { holes: "auto" as const } : {}), layerHeight: row.layer, copies: req.copies, scale: req.scale, rotate: req.rotate, extras: req.extras, places: req.places,
+    model: req.model, printer: p.preset, ...(all.drain_holes === "1" ? { holes: "auto" as const, ...(all.drain_diameter ? { drain: Number(all.drain_diameter) } : {}) } : {}), stretch: ["size_x", "size_y", "size_z"].map((k) => Number(all[k] ?? 100) / 100), blur: Number(all.edge_blur ?? 0), layerHeight: row.layer, copies: req.copies, scale: req.scale, rotate: req.rotate, extras: req.extras, places: req.places,
     material: { name: resin.name, kind: resin.kind, exposure: Number(material.exposure_time ?? row.exposure), bottomExposure: Number(material.initial_exposure_time ?? row.bottomExposure), bottomLayers: Number(material.faded_layers ?? row.bottomLayers), density: kind.density },
-    settings: Object.fromEntries(Object.entries(process).filter(([k]) => !isMotion(k) && k !== "layer_height" && k !== "drain_holes")), motion: { ...movesOf(p, resin), ...Object.fromEntries(Object.entries(own).filter(([k]) => isMotion(k)).map(([k, v]) => [k, Number(v)])) },
+    settings, motion: { ...movesOf(p, resin), ...Object.fromEntries(Object.entries(all).filter(([k]) => isMotion(k)).map(([k, v]) => [k, Number(v)])) },
   }, id);
   const light = r.material, warnings = [
+    ...moved,
     ...(asked && asked !== resin.name ? [`There is no exposure time for ${asked} on this printer, so the one for ${resin.name} was used. Choose "Other resin" and set the time from the bottle instead.`] : []),
     ...(height && Math.abs(height - row.layer) > 0.001 ? [`There is no exposure time for ${heightName(height)} layers with ${resin.name}, so it was sliced at ${heightName(row.layer)}.`] : []),
     ...(light.bottomExposure < light.exposure ? [`The bottom layers get less light (${light.bottomExposure} s) than the rest (${light.exposure} s), so the print may not hold on to the plate. Check the time with the resin's maker first.`] : []),

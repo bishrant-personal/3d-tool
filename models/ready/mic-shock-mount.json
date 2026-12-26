@@ -1,0 +1,67 @@
+{
+  "category": "Photo & Video",
+  "name": "Microphone Shock Mount",
+  "about": "Hangs a small shotgun microphone in two soft webs on the accessory shoe of a camera.",
+  "parts": [
+    {
+      "file": "mic-shock-mount-cradle.stl",
+      "name": "Cradle",
+      "copies": 1
+    },
+    {
+      "file": "mic-shock-mount-19.stl",
+      "name": "Soft web, 18 to 19.4 mm (print in TPU)",
+      "copies": 2,
+      "size": "18 to 19.4 mm microphone",
+      "material": "TPU 95A",
+      "settings": {
+        "layer_height": "0.2",
+        "wall_loops": "3",
+        "sparse_infill_density": "100%"
+      }
+    },
+    {
+      "file": "mic-shock-mount-21.stl",
+      "name": "Soft web, 19.5 to 21.4 mm (print in TPU)",
+      "copies": 2,
+      "size": "19.5 to 21.4 mm microphone",
+      "material": "TPU 95A",
+      "settings": {
+        "layer_height": "0.2",
+        "wall_loops": "3",
+        "sparse_infill_density": "100%"
+      }
+    },
+    {
+      "file": "mic-shock-mount-23.stl",
+      "name": "Soft web, 21.5 to 23.4 mm (print in TPU)",
+      "copies": 2,
+      "size": "21.5 to 23.4 mm microphone",
+      "material": "TPU 95A",
+      "settings": {
+        "layer_height": "0.2",
+        "wall_loops": "3",
+        "sparse_infill_density": "100%"
+      }
+    }
+  ],
+  "sizes": "Your microphone",
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "5",
+    "sparse_infill_density": "40%"
+  },
+  "supports": false,
+  "assembly": [
+    "Measure across the body of your microphone, where it is smooth. The Rode VideoMicro is listed as 21 mm, the VideoMic GO II as 21.6 mm and the VideoMicro II as 22 mm.",
+    "Print the cradle in PETG and two webs in TPU.",
+    "Press a web into each end of the cradle until it snaps behind the bead, with its slit up.",
+    "Open the webs a little and push the microphone through both.",
+    "Slide the foot into the shoe with the short end of the cradle to the front, and leave a loose loop in the cable."
+  ],
+  "limits": "For microphones up to 100 g; the cradle, webs and microphone stay under 150 g on the shoe. By calculation the microphone sinks about 4 mm and swings at 8 Hz, so it takes the hum of handling. The cradle sits 4 mm above the shoe and reaches 12.5 mm in front of its foot and 26 mm behind it. If a tall viewfinder is in the way, move it to a cage. Nobody measured the damping: it may isolate less than one you buy. Fast turns make it swing. Do not use it on a boom above people. Sliced and calculated only, not load tested.",
+  "sources": [
+    "https://cdn.standards.iteh.ai/samples/36330/0f7a221b5b7647cc972f7403f522191a/ISO-518-2006.pdf",
+    "https://edge.rode.com/pdf/products/1024/VideoMicroII_ds_V01.pdf"
+  ]
+}

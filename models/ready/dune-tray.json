@@ -1,0 +1,27 @@
+{
+  "category": "Home",
+  "name": "Dune Tray",
+  "about": "A tray for keys, coins and a watch, with wind ripples of sand as its floor and one crest that parts it in two.",
+  "parts": [
+    {
+      "file": "dune-tray.stl",
+      "name": "Tray",
+      "copies": 1
+    }
+  ],
+  "supports": false,
+  "material": "PLA",
+  "settings": {
+    "wall_loops": "2",
+    "sparse_infill_density": "8%",
+    "layer_height": "0.16"
+  },
+  "needs": [],
+  "assembly": [
+    "Print it flat, as it lies. Matte or wood filament shows the ripples best."
+  ],
+  "limits": "For dry things. Not for food. Calculated and sliced only, not printed or tried yet.",
+  "sources": [
+    "https://tsetsobg.github.io/printworthy/articles/best-3d-prints-for-organizing-your-home.html"
+  ]
+}

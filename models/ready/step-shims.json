@@ -1,0 +1,29 @@
+{
+  "category": "Essentials",
+  "name": "Step Shims",
+  "about": "Wedges cut as small stairs that stop a table from wobbling. Every tread lies level, so the weight can't push them out.",
+  "parts": [
+    {
+      "file": "step-shims.stl",
+      "name": "Shim",
+      "copies": 4
+    }
+  ],
+  "supports": false,
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "4",
+    "sparse_infill_density": "60%"
+  },
+  "needs": [],
+  "assembly": [
+    "Push one under the short leg until the table stands still. Each step adds 0.6 mm.",
+    "For more height, turn a second one over, lay it on the first and push it in until the steps lock.",
+    "The pair gives up to 15 mm."
+  ],
+  "limits": "For table, chair and shelf legs up to 80 kg each. Not for cars, machines, washing machines or anything that shakes. Calculated and sliced only, not printed or tried yet.",
+  "sources": [
+    "https://makerworld.com/models/2261012",
+    "https://www.printables.com/model/354179-furniture-glide-shim"
+  ]
+}

@@ -11,6 +11,7 @@ import { extent, loadMesh, placement, settle, signedVolume, transform, type Mesh
 import { findModel, keepNewest, plainName, sliceable } from "./model.ts";
 import { inTurn, orcaPath, type Extra } from "./orca.ts";
 import { allPlaced, arrange, checkPlate, footprint, groupsOf, overlapped, type Place } from "./plate.ts";
+import { holds, moving, roomFor } from "./resin-rules.ts";
 import { layerNames, openZip, pngRows, preview, type Preview, type Screen } from "./resin-preview.ts";
 import { flatten, toStl, type Indexed } from "./solid.ts";
 
@@ -62,6 +63,7 @@ export type ResinPrinter = {
   /** file extension */ format: string;
   /** Peels by tilting the vat, so the lift values in its profile are placeholders and not real distances. */
   tilt: boolean;
+  /** the movements, waits and light its file has a place for */ holds: string[];
   minExposure: number; maxExposure: number; minBottomExposure: number; maxBottomExposure: number;
   /** Lift heights in mm, speeds in mm/min, waits in seconds. */
   notes: Record<string, string>;
@@ -91,7 +93,7 @@ function known() {
     const area = bed(ini), pixels: [number, number] = [Number(ini.display_pixels_x), Number(ini.display_pixels_y)];
     const um = (k: 0 | 1) => Math.round(Number(k ? ini.display_height : ini.display_width) / pixels[k] * 1e5) / 100;
     printers.push({
-      brand, name, preset, pixels, size: [area.w, area.d, Number(ini.max_print_height)], pixel: [um(0), um(1)], format, notes, tilt: brand === "Prusa" || Number(notes.LiftHeight) <= 1,
+      brand, name, preset, pixels, size: [area.w, area.d, Number(ini.max_print_height)], pixel: [um(0), um(1)], format, notes, tilt: brand === "Prusa" || Number(notes.LiftHeight) <= 1, holds: brand === "Prusa" ? ["greys"] : holds(format, Number(/FILEVERSION_(\d+)/.exec(ini.printer_notes)?.[1] ?? 0)),
       minExposure: Number(ini.min_exposure_time), maxExposure: Number(ini.max_exposure_time), minBottomExposure: Number(ini.min_initial_exposure_time), maxBottomExposure: Number(ini.max_initial_exposure_time), ini,
     });
   };
@@ -124,7 +126,7 @@ const SUPPORT: Record<string, [number, number]> = {
 };
 const NUMBERS: Record<string, [number, number]> = {
   ...Object.fromEntries(["support_", "branchingsupport_"].flatMap((k) => Object.entries(SUPPORT).map(([n, r]) => [k + n, r]))),
-  support_points_density_relative: [0, 500], support_points_minimal_distance: [0, 100],
+  support_points_density_relative: [0, 500], support_points_minimal_distance: [0, 100], // the distance is still read by PrusaSlicer 2.9.8, but does nothing
   pad_wall_thickness: [0.1, 30], pad_wall_height: [0, 30], pad_brim_size: [0, 30], pad_max_merge_distance: [0, 1000], pad_wall_slope: [45, 90], pad_object_gap: [0, 10], pad_object_connector_stride: [0.1, 100], pad_object_connector_width: [0, 10], pad_object_connector_penetration: [0, 10],
   hollowing_min_thickness: [0.5, 10], hollowing_quality: [0, 1], hollowing_closing_distance: [0, 10],
   elefant_foot_compensation: [0, 5], elefant_foot_min_width: [0, 5], absolute_correction: [-1, 1], gamma_correction: [0, 1], slice_closing_radius: [0, 5], zcorrection_layers: [0, 50],
@@ -133,6 +135,8 @@ const PERCENTS = ["support_small_pillar_diameter_percent", "branchingsupport_sma
 const SWITCHES = ["supports_enable", "support_buildplate_only", "branchingsupport_buildplate_only", "pad_enable", "pad_around_object", "pad_around_object_everywhere", "hollowing_enable"];
 const CHOICES: Record<string, string[]> = { support_tree_type: ["default", "branching"], support_pillar_connection_mode: ["zigzag", "cross", "dynamic"], branchingsupport_pillar_connection_mode: ["zigzag", "cross", "dynamic"], slicing_mode: ["regular", "even_odd", "close_holes"] };
 const WHOLE = /max_bridges_on_pillar|density_relative|zcorrection/;
+/** Values the two kinds of support share. PrusaSlicer reads a set of its own for branching ones, so they are given in both. */
+const SHARED = [...Object.keys(SUPPORT).filter((n) => n !== "pillar_widening_factor" && n !== "max_weight_on_model"), "buildplate_only", "small_pillar_diameter_percent"];
 /** Used when a resin overrides a print setting. PrusaSlicer's command line fills these with its own defaults, which then quietly replace ours, so each is switched off. */
 const REPLACED = ["absolute_correction", "elefant_foot_compensation", "faded_layers", "pad_wall_slope", "support_points_density_relative", ...["support_", "branchingsupport_"].flatMap((k) => ["critical_angle", "head_front_diameter", "head_penetration", "head_width", "max_bridge_length", "max_bridges_on_pillar", "max_pillar_link_distance", "pillar_diameter", "small_pillar_diameter_percent"].map((n) => k + n))];
 
@@ -164,19 +168,22 @@ function readSetting(key: string, v: unknown): string {
 
 /** The same checks PrusaSlicer makes, with the numbers in the message. */
 function checkSupports(p: Ini) {
+  // Without PrusaSlicer's window the rim takes the place of the floor, which ends up under the plate, and the supports stand on nothing.
+  if (p.pad_enable === "1" && Number(p.pad_wall_height) > 0) throw new Error("pad_wall_height has to stay 0: with a rim, PrusaSlicer's command line cuts off the floor of the pad, which holds the supports.");
   if (p.supports_enable !== "1") return;
   const kind = p.support_tree_type === "branching" ? "branchingsupport_" : "support_", get = (n: string) => Number(p[kind + n]);
   const [tip, post, neck, depth, raised] = ["head_front_diameter", "pillar_diameter", "head_width", "head_penetration", "object_elevation"].map(get);
   if (tip > post) throw new Error(`The support tip (${tip} mm) can't be wider than its post (${post} mm)`);
   if (depth > neck) throw new Error(`The support tip can't go ${depth} mm into the part when its head is only ${neck} mm long`);
-  const need = Math.round((tip + neck + post - depth) * 1000) / 1000;
-  if (p.pad_around_object !== "1" && raised < need) throw new Error(`Supports this size need the part raised at least ${need} mm (tip ${tip} + head ${neck} + post ${post} - depth ${depth}), not ${raised} mm. Set ${kind}object_elevation higher, or use smaller supports.`);
+  const need = roomFor(tip, neck, post, depth);
+  if (!(p.pad_enable === "1" && p.pad_around_object === "1") && raised < need) throw new Error(`Supports this size need the part raised at least ${need} mm (tip ${tip} + head ${neck} + post ${post} - depth ${depth}), not ${raised} mm. Set ${kind}object_elevation higher, or use smaller supports.`);
 }
 
 // ---- Slicing
 
 export type ResinMaterial = { name: string; kind: string; /** seconds a layer */ exposure: number; bottomExposure: number; bottomLayers: number; /** g/ml */ density?: number; pricePerLitre?: number };
 export type ResinRequest = { model: string; printer: string; layerHeight: number; material: ResinMaterial; settings?: Record<string, string | number | boolean>; motion?: Record<string, number>; copies?: number; scale?: number; rotate?: number[]; extras?: Extra[]; /** one for each copy, instead of copies */ places?: Place[];
+  /** Makes up for shrinking: how much larger to print along the plate's X, Y and Z, 1 for as drawn. */ stretch?: number[]; /** pixels to soften each edge over */ blur?: number; /** mm across, for "auto" holes */ drain?: number;
   /** Drain holes. "auto" gives every sealed hollow two. A list is for the main model, in its file's own coordinates before scaling and turning. */
   holes?: "auto" | ResinHole[] };
 /** `at` is on the outside of the part and `direction` points into it. Diameter and depth are in printed mm. */
@@ -226,6 +233,8 @@ async function slice(req: ResinRequest, id: string): Promise<ResinResult> {
   const places = req.places?.length ? req.places : undefined, copies = whole("Copies", places?.length ?? req.copies ?? 1, 1, 500), scale = number("Scale", places?.[0].scale ?? req.scale ?? 1, 1e-6, 1e6), rotate = places?.[0].rotate ?? req.rotate ?? [0, 0, 0], extras = req.extras ?? [];
   if (rotate.length !== 3) throw new Error("rotate needs three angles: X, Y and Z");
   rotate.forEach((r) => number("Rotation", r, -3600, 3600, "°"));
+  const stretch = (req.stretch ?? [1, 1, 1]).map((n) => number("Stretch", n, 0.9, 1.1)), blur = whole("Edge blur", req.blur ?? 0, 0, 10), drain = number("Drain hole size", req.drain ?? DRAIN, 1, 20, " mm");
+  if (stretch.length !== 3) throw new Error("stretch needs three numbers: X, Y and Z");
 
   const settings = Object.fromEntries(Object.entries(req.settings ?? {}).map(([k, v]) => [k, readSetting(k, v)]));
   const motion = Object.fromEntries(Object.entries(req.motion ?? {}).map(([k, v]) => {
@@ -234,6 +243,7 @@ async function slice(req: ResinRequest, id: string): Promise<ResinResult> {
   }));
   if (prusa && Object.keys(motion).length) throw new Error(`${printer.preset} decides its own movements, so motion values have no effect on it`);
   const print: Ini = { ...startingPrint(printer, layerHeight), ...settings, faded_layers: String(bottomLayers) };
+  if (print.support_tree_type === "branching") for (const n of SHARED) if (!((`branchingsupport_${n}`) in settings) && print[`support_${n}`] !== undefined) print[`branchingsupport_${n}`] = print[`support_${n}`];
   checkSupports(print);
 
   const dir = jobDir(id);
@@ -242,11 +252,11 @@ async function slice(req: ResinRequest, id: string): Promise<ResinResult> {
   const scrap = () => { for (const f of ["model.stl", "model.3mf", "converted.stl", "cache", "try"]) rmSync(join(dir, f), { recursive: true, force: true }); };
   try {
     const mesh = await readModel(model, slicer, dir), warnings: string[] = [], area = bed(ini);
-    const placed = (m: Mesh, r: number[], s: number) => m.bodies.map((b) => transform(b, placement(r, s)));
+    const placed = (m: Mesh, r: number[], s: number) => m.bodies.map((b) => { const t = transform(b, placement(r, s)); return stretch.every((n) => n === 1) ? t : { ...t, points: t.points.map((v, k) => v * stretch[k % 3]) }; });
     /** Puts a model on Z = 0 around the plate's middle, and remembers how it got there. */
     const stand = (path: string, bodies: Indexed[], r: number[], s: number, count: number, at: number[][]): Thing => {
       const { min, max } = extent(bodies), moved = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, min[2]];
-      return { path, bodies, size: settle(bodies), count, at, holes: [], matrix: placement(r, s), scale: s, moved };
+      return { path, bodies, size: settle(bodies), count, at, holes: [], matrix: placement(r, s), scale: s, stretch, moved };
     };
     const inlays: Mesh[] = [];
     for (const e of extras.filter((x) => x.attached)) inlays.push(await readModel(e.model, slicer, dir));
@@ -264,6 +274,7 @@ async function slice(req: ResinRequest, id: string): Promise<ResinResult> {
 
     // Under a part that stands on the plate there is nothing for a pad to hold, and PrusaSlicer stops.
     if (print.pad_enable === "1" && print.supports_enable !== "1" && print.pad_around_object !== "1") { print.pad_enable = "0"; warnings.push("Without supports a pad only goes around the part, so there is none here. Turn on \"Around the part\" for one."); }
+    if (print.supports_enable !== "1" && print.pad_around_object === "1") print.pad_around_object_everywhere = "1"; // it follows the supports otherwise, and there are none
     const pad = print.pad_enable === "1", supported = print.supports_enable === "1", rim = 0.2 + (pad ? Number(print.pad_brim_size ?? 1.6) : 0) + (supported ? Number(print.support_base_diameter ?? 3) / 2 : 0);
     const fixed = (!!places || loose.some((e) => e.places)) && allPlaced([...mains, ...others.flat()]);
     if (fixed) { const joined = checkPlate(things.flatMap((t) => { const outline = footprint(t.bodies.map((b) => b.points)); return t.at.map((at) => ({ name: basename(t.path), size: t.size, outline, at })); }), area.w - 2 * rim, area.d - 2 * rim); if (joined) warnings.push(`${overlapped(joined)}, so they print joined together.`); }
@@ -282,7 +293,7 @@ async function slice(req: ResinRequest, id: string): Promise<ResinResult> {
       for (const b of bodies) { points.set(b.points, v); for (const t of b.triangles) triangles[n++] = t + v / 3; v += b.points.length; }
       parts.push({ points, triangles });
     });
-    const tall = Math.max(...things.map((t) => t.size[2])), around = pad && print.pad_around_object === "1", raise = supported && !around ? Number(print[print.support_tree_type === "branching" ? "branchingsupport_object_elevation" : "support_object_elevation"]) : 0, under = pad && !around ? Number(print.pad_wall_thickness) + Number(print.pad_wall_height ?? 0) : 0;
+    const tall = Math.max(...things.map((t) => t.size[2])), around = pad && print.pad_around_object === "1", raise = supported && !around ? Number(print[print.support_tree_type === "branching" ? "branchingsupport_object_elevation" : "support_object_elevation"]) : 0, under = pad && !around ? Number(print.pad_wall_thickness) : 0;
     if (tall + raise + under > printer.size[2]) throw new Error(`This is ${(tall + raise + under).toFixed(1)} mm tall${raise ? ` with ${raise} mm of supports under it` : ""}, and ${printer.preset} prints up to ${printer.size[2]} mm. Lay it down with rotate, or cut it into pieces with cut_model.`);
 
     if (Array.isArray(req.holes)) for (const t of things.slice(0, mains.length)) t.holes = req.holes.map((h) => intoPlate(readHole(h), t));
@@ -315,7 +326,7 @@ async function slice(req: ResinRequest, id: string): Promise<ResinResult> {
     };
     for (const k of ["inherits", "compatible_printers", "compatible_printers_condition", "output_filename_format", "default_sla_print_profile", "default_sla_material_profile", "bed_custom_model", "bed_custom_texture"]) delete job[k];
     writeIni(join(dir, "resin.ini"), job);
-    if (req.holes === "auto") for (const t of things) t.holes = await openHollows(slicer, dir, job, t, raise <= 0);
+    if (req.holes === "auto") for (const t of things) t.holes = await openHollows(slicer, dir, job, t, raise <= 0, drain);
     const holes = spots.flatMap(({ i, x, y }) => things[i].holes.map((h) => ({ ...h, at: [h.at[0] + centre[0] + x, h.at[1] + centre[1] + y, h.at[2]] })));
     writeModel(join(dir, "model"), parts, holes);
 
@@ -338,7 +349,7 @@ async function slice(req: ResinRequest, id: string): Promise<ResinResult> {
     const asked = { ...Object.fromEntries(Object.entries({ ...printer.notes, ...customs }).map(([k, v]) => [k, String(v)])), ExposureTime: String(exposure), BottomExposureTime: String(bottomExposure), BottomLayerCount: String(bottomLayers) };
     const both = await Promise.allSettled([ // the archive can only be deleted once neither has it open
       preview(sl1, screen, layerHeight, parts, Math.max(0, height - tall), [area.x, area.y], hollow || raise <= 0 ? Math.min(0.7, ...holes.map((h) => h.diameter / 4)) : undefined),
-      prusa ? Math.round(Number(stats.printTime)) : convert(converter!, sl1, file, dir, layers, printer.tilt, asked, /^(goo|prz)$/.test(printer.format) && !/FILEVERSION_5/.test(ini.printer_notes) ? "GooFile" : "auto").then((c) => { if (c.read) warnings.push(...lostIn(c.read, { ...Object.fromEntries(Object.entries(motion).map(([k, v]) => [k, Number((asked as Ini)[k] ?? v)])), ...(printer.format === "qdt" ? {} : { ExposureTime: exposure, BottomExposureTime: bottomExposure }) }, /^(qdt|svgx|nanodlp)$/.test(printer.format))); return c.seconds; }),
+      prusa ? Math.round(Number(stats.printTime)) : convert(converter!, sl1, file, dir, layers, printer.tilt, asked, /^(goo|prz)$/.test(printer.format) && !/FILEVERSION_5/.test(ini.printer_notes) ? "GooFile" : "auto", blur).then((c) => { if (c.read) warnings.push(...lostIn(c.read, { ...Object.fromEntries(Object.entries(motion).map(([k, v]) => [k, Number((asked as Ini)[k] ?? v)])), ...(printer.format === "qdt" ? {} : { ExposureTime: exposure, BottomExposureTime: bottomExposure }) }, /^(qdt|svgx|nanodlp)$/.test(printer.format))); return c.seconds; }),
     ]);
     for (const b of both) if (b.status === "rejected") throw b.reason;
     const [seen, seconds] = both.map((b) => (b as PromiseFulfilledResult<unknown>).value) as [Preview, number];
@@ -370,11 +381,11 @@ async function slice(req: ResinRequest, id: string): Promise<ResinResult> {
   } finally { scrap(); }
 }
 
-type Thing = { path: string; bodies: Indexed[]; size: number[]; count: number; /** places, when they were given */ at: number[][]; /** where the model stands on the plate */ holes: Hole[]; matrix: number[]; scale: number; moved: number[] };
+type Thing = { path: string; bodies: Indexed[]; size: number[]; count: number; /** places, when they were given */ at: number[][]; /** where the model stands on the plate */ holes: Hole[]; matrix: number[]; scale: number; /** along the plate */ stretch: number[]; moved: number[] };
 const turn = (m: number[], p: number[]) => [0, 1, 2].map((k) => m[k * 3] * p[0] + m[k * 3 + 1] * p[1] + m[k * 3 + 2] * p[2]);
 const back = (t: Thing, p: number[]) => [0, 1, 2].map((k) => (t.matrix[k] * p[0] + t.matrix[k + 3] * p[1] + t.matrix[k + 6] * p[2]) / t.scale ** 2);
-const intoPlate = (h: Hole, t: Thing): Hole => ({ ...h, at: turn(t.matrix, h.at).map((c, k) => c - t.moved[k]), direction: turn(t.matrix, h.direction).map((c) => c / t.scale) });
-const fromPlate = (h: Hole, t: Thing): Hole => { const tidy = (n: number) => Math.round(n * 1000) / 1000; return { at: back(t, h.at.map((c, k) => c + t.moved[k])).map(tidy), direction: back(t, h.direction).map((c) => tidy(c * t.scale)), diameter: h.diameter, depth: tidy(h.depth) }; };
+const intoPlate = (h: Hole, t: Thing): Hole => ({ ...h, at: turn(t.matrix, h.at).map((c, k) => c * t.stretch[k] - t.moved[k]), direction: turn(t.matrix, h.direction).map((c) => c / t.scale) });
+const fromPlate = (h: Hole, t: Thing): Hole => { const tidy = (n: number) => Math.round(n * 1000) / 1000; return { at: back(t, h.at.map((c, k) => (c + t.moved[k]) / t.stretch[k])).map(tidy), direction: back(t, h.direction).map((c) => tidy(c * t.scale)), diameter: h.diameter, depth: tidy(h.depth) }; };
 function readHole(h: ResinHole): Hole {
   const three = (what: string, v: unknown) => { if (!Array.isArray(v) || v.length !== 3) throw new Error(`A drain hole's ${what} needs three numbers`); return v.map((n) => number(`A drain hole's ${what}`, n, -1e5, 1e5)); };
   const d = three("direction", h.direction), len = Math.hypot(...d);
@@ -390,7 +401,7 @@ function writeModel(path: string, parts: Indexed[], holes: Hole[]) {
   writeFileSync(`${path}.stl`, toStl(all));
 }
 /** Slices once roughly, without supports, to see where PrusaSlicer leaves hollows, and picks two drain holes for each. */
-async function openHollows(slicer: string, dir: string, job: Ini, t: Thing, onPlate: boolean): Promise<Hole[]> {
+async function openHollows(slicer: string, dir: string, job: Ini, t: Thing, onPlate: boolean, drain: number): Promise<Hole[]> {
   const dot = Math.max(0.25, Math.max(t.size[0], t.size[1]) / 500), layer = Math.max(0.2, Math.round(t.size[2] / 240 * 100) / 100), size = [t.size[0] + 4, t.size[1] + 4], pixels = size.map((s) => Math.ceil(s / dot)), [w, d] = pixels.map((p) => p * dot);
   const rough = join(dir, "try");
   mkdirSync(rough, { recursive: true });
@@ -404,7 +415,7 @@ async function openHollows(slicer: string, dir: string, job: Ini, t: Thing, onPl
   if (!existsSync(sl1)) throw new Error(`PrusaSlicer could not hollow this part.\n${lastWords(output)}`);
   const { voxels } = await preview(sl1, { pixels, size: [w, d], mirror: [false, false], portrait: false }, layer, parts, 0, [0, 0], dot);
   rmSync(rough, { recursive: true, force: true });
-  return sealed(voxels!, 30).slice(0, 20).flatMap((h) => drainHoles(voxels!, h, DRAIN, onPlate)).map((h) => ({ ...h, at: [h.at[0] - w / 2, h.at[1] - d / 2, h.at[2]] }));
+  return sealed(voxels!, 30).slice(0, 20).flatMap((h) => drainHoles(voxels!, h, drain, onPlate)).map((h) => ({ ...h, at: [h.at[0] - w / 2, h.at[1] - d / 2, h.at[2]] }));
 }
 /** Across, in mm. Smaller ones clog and are hard to rinse through. */
 const DRAIN = 3;
@@ -454,7 +465,7 @@ const MISREAD = /^cws$/;
 const ONE_WAIT = /^(phz|fdg|photon|cbddlp)$/;
 /** What the printer's file holds, from its first layer, the first one after the bottom layers, and its last. */
 type FileRead = { bottom: Ini; after: Ini; normal: Ini; /** layers that fade, by its header */ fade: number };
-const PLAIN: Record<string, string> = { WaitTimeBeforeCure: "wait before light", WaitTimeAfterCure: "wait after light", WaitTimeAfterLift: "wait after lift", LightPWM: "light power", LiftHeight: "lift height", LiftSpeed: "lift speed", RetractSpeed: "return speed", ExposureTime: "exposure", TransitionLayerCount: "layers to fade" };
+const PLAIN: Record<string, string> = { WaitTimeBeforeCure: "wait before light", WaitTimeAfterCure: "wait after light", WaitTimeAfterLift: "wait after lift", LightPWM: "light power", LiftHeight: "lift height", LiftSpeed: "lift speed", RetractSpeed: "return speed", LiftHeight2: "second lift height", LiftSpeed2: "second lift speed", RetractHeight2: "slow return height", RetractSpeed2: "slow return speed", ExposureTime: "exposure", TransitionLayerCount: "layers to fade" };
 const plain = (k: string) => k.startsWith("Bottom") && PLAIN[k.slice(6)] ? `${PLAIN[k.slice(6)]} of the bottom layers` : PLAIN[k] ?? k;
 const listed = (all: string[]) => all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all.at(-1)}` : all.join("");
 /** Says which of the values asked for the file doesn't hold. `bare`: a type without movements, for which UVtools shows 6 mm and 100 mm/min. */
@@ -472,14 +483,8 @@ export function lostIn({ bottom, after, normal, fade }: FileRead, asked: Record<
   }
   return [...(gone.length ? [`This printer's file has no place for ${listed(gone.map(plain))}, so the printer uses its own. Set ${gone.length === 1 ? "it" : "them"} on the printer, if it can.`] : []), ...(changed.length ? [`This printer's file can't hold every value, so ${listed(changed)}.`] : [])];
 }
-const travel = (h: number, speed: number) => h && speed ? h / speed * 60 : 0;
-/** Seconds the plate moves in one layer. `b` is "Bottom" for those of the bottom layers. */
-function moving(v: Ini, b = ""): number {
-  const n = (k: string) => Number(v[b + k]) || 0, lift = n("LiftHeight"), more = n("LiftHeight2"), back = n("RetractHeight2");
-  return travel(lift, n("LiftSpeed")) + travel(more, n("LiftSpeed2")) + travel(lift + more - back, n("RetractSpeed")) + travel(back, n("RetractSpeed2"));
-}
 /** Writes the printer's own file. Returns the printing time in seconds and what the file says of the movements. */
-async function convert(converter: string, sl1: string, file: string, dir: string, layers: number, tilt: boolean, asked: Ini, target: string): Promise<{ seconds: number; read?: FileRead }> {
+async function convert(converter: string, sl1: string, file: string, dir: string, layers: number, tilt: boolean, asked: Ini, target: string, blur = 0): Promise<{ seconds: number; read?: FileRead }> {
   // Left to itself UVtools writes every .goo as version 5.1, which is laid out differently and was made for the Jupiter 2: https://github.com/sn4k3/UVtools/pull/1129
   // UVtools' --no-progress breaks this command; -q before it is what keeps the output short.
   const { code, output } = await exec(converter, ["-q", "convert", sl1, target, file, ...(file.endsWith(".pm4n") ? ["-v", "517"] : []), "--cache-folder", join(dir, "cache")], dir, 60 * 60_000);
@@ -487,6 +492,12 @@ async function convert(converter: string, sl1: string, file: string, dir: string
   const made = target === "auto" && readdirSync(dir).find((f) => /^layers\.(?!sl1$|json$)/.test(f));
   if (made) renameSync(join(dir, made), file);
   if (!existsSync(file) || !statSync(file).size) throw new Error(`UVtools could not write the printer's file (exit ${code}).\n${lastWords(output)}`);
+  if (blur) {
+    const soft = join(dir, `soft${extname(file)}`); // its size has to be odd: the pixel itself, and as many on each side
+    const { output } = await exec(converter, ["-q", "run", file, "OperationBlur", "-p", "BlurOperation=StackBlur", "-p", `Size=${blur * 2 + 1}`, "-o", soft, "--cache-folder", join(dir, "cache")], dir, 60 * 60_000);
+    if (!existsSync(soft) || !statSync(soft).size) throw new Error(`UVtools could not soften the edges.\n${lastWords(output)}`);
+    renameSync(soft, file);
+  }
   const v = await properties(converter, file, dir);
   if (Number(v.LayerCount) !== layers) throw new Error(`The printer's file has ${v.LayerCount ?? "no"} layers instead of ${layers}, so it was thrown away`);
   // What a file says of itself as a whole leaves out much of the bottom layers, and some types say nothing. Its layers have it all.
@@ -494,6 +505,8 @@ async function convert(converter: string, sl1: string, file: string, dir: string
   if (!MISREAD.test(extname(file).slice(1)) && layers > bottoms + fade && statSync(file).size < 40e6) {
     const [bottom, after, normal] = await layerValues(converter, file, dir, [0, bottoms, layers - 1]);
     if (normal) {
+      // Anycubic's files give the whole lift as the first part of it.
+      for (const [l, b] of [[bottom, "Bottom"], [after, ""], [normal, ""]] as const) { const second = Number(asked[`${b}LiftHeight2`]) || 0, first = Number(asked[`${b}LiftHeight`]); if (second && Number(l.LiftHeight2) === second && Math.abs(Number(l.LiftHeight) - first - second) < 0.01) l.LiftHeight = String(first); }
       // This one has no exposures in it, so UVtools shows its own.
       if (file.endsWith(".qdt")) { bottom.ExposureTime = asked.BottomExposureTime; after.ExposureTime = normal.ExposureTime = asked.ExposureTime; }
       const own = Number(v.TransitionLayerCount) || 0, fades = own === fade || Number(after.ExposureTime) > Number(normal.ExposureTime) + 0.01;

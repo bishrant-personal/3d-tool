@@ -9,6 +9,7 @@ import { calm, FEATURE_COLORS, FEATURE_NAMES, View3D, type Item, type LayerInfo,
 import type { CostConfig } from "../src/config.ts";
 import type { Asset } from "../src/library.ts";
 import type { Rate } from "../src/rate.ts";
+import { Assembly, stepsFor, type Lying } from "./assemble.ts";
 import { arrange as rows, isRound, overlap, plan, type Place, type Thing } from "../src/plate.ts";
 import { canDraw } from "./inside.ts";
 import { GOOD_FOR, PICTURES } from "./pictures.ts";
@@ -19,6 +20,7 @@ import type { Found } from "../src/discover.ts";
 import type { Loaded, Match, Status, Way } from "../src/printers.ts";
 import { misfit, styleFits, unmet, type Field } from "../src/fields.ts";
 import type { Tab } from "../src/settings.ts";
+import { fit, SIZED, strengthFor, type Fitted } from "../src/resin-rules.ts";
 import { stack as layered } from "../src/rules.ts";
 import type { Cut, Piece } from "../src/split.ts";
 import { JOINTS, jointName, type Connector, type Kind } from "../src/joints.ts";
@@ -29,7 +31,7 @@ type State = {
   /** what changed in how this brand prints lately */ brandNews?: string; /** what this printer needs before it can be reached */ wayNote?: string;
   /** the nozzle: what it shipped with, and what else this printer takes */ fitted: { material: Material; maxTemp?: number; /** the limit is a careful guess */ unconfirmed?: boolean; highFlow: boolean; sides?: [string, string]; /** Prusa's other preset, for the other kind of flow */ twin?: string };
   tech: "filament" | "resin"; /** what the cost uses where no price is given */ usual?: Partial<Record<keyof CostConfig, number>>; /** the programs that slice for resin printers are installed */ resinReady: boolean;
-  screen?: { pixels: number[]; pixel: number[]; size: number[]; format: string; tilt: boolean };
+  screen?: { pixels: number[]; pixel: number[]; size: number[]; format: string; tilt: boolean; holds: string[] };
   /** Running on a server, out of reach of any printer. */
   hosted: boolean;
   /** How prints can be sent to this printer from here. None: its file goes by hand. */
@@ -39,7 +41,7 @@ type State = {
   /** One for each filament in the print. */
   rolls: { preset: string; type: string; values: Record<string, string>; range: number[]; /** how to dry it */ dry?: string; hardened: boolean; clogs: boolean; clogsFast: boolean; colours: Colour[]; roughly?: boolean; resin?: { source?: string; quality: "maker" | "profile" | "third party" | "guess"; hollowOnly: boolean; wash: string; cure: string; note?: string; perKg: number }; price: { perKg: number; from: "maker" | "shop" | "kind"; own?: true } }[];
   swaps: { from: string; to: string }[]; /** why these filaments can't share a print */ clash?: string;
-  beds: { name: string; temperature: number }[]; makers: { name: string; filaments: string[] }[]; tabs: Tab[]; looks: Look[]; bed: { area: number[][]; height: number }; costs: CostConfig; printers: Printer[];
+  beds: { name: string; temperature: number }[]; makers: { name: string; filaments: string[] }[]; tabs: Tab[]; looks: Look[]; bed: { area: number[][]; height: number }; costs: CostConfig; printers: Printer[]; /** the kg at which the person's own test bars broke, by filament */ bars: Record<string, number>;
 };
 /** `checked` is the filament its colour was last matched to, and `name` that colour's name. `overrides` holds what was changed by hand, and `kept` the same for filaments it was before. */
 type Roll = { /** which of two nozzles prints it */ nozzle?: number; checked?: string; name?: string; preset?: string; color: string; overrides: Record<string, string>; kept?: Record<string, Record<string, string>> };
@@ -105,7 +107,7 @@ const bareName = (printer: string) => printer.replace(/( HF)? ?\d\.\d+(?= nozzle
 const tip = () => { const t = tips.get(bareName(state!.printer)) ?? {}, f = state!.fitted; return { material: t.material ?? f.material, highFlow: f.highFlow && !!t.highFlow }; };
 type Paint = "one" | "body" | "height";
 let rolls: Roll[] = [{ color: COLORS[0], overrides: {} }], active = 0, paint: Paint = "one", bodyFilaments: number[] = [], bands: { from: number; filament: number }[] = [];
-type Mesh = { min: number[]; size: number[]; counts: number[]; triangles: number; watertight: boolean; simplified: boolean };
+type Mesh = { min: number[]; size: number[]; volume: number; counts: number[]; triangles: number; watertight: boolean; simplified: boolean };
 /** What is open, by path. `mesh` is the main model's, and `size` its size as turned and scaled. */
 const meshes = new Map<string, Mesh>();
 let mesh: Mesh | undefined, size = [0, 0, 0];
@@ -184,7 +186,43 @@ function clock(began = sliceBegan) {
   const timer = setInterval(() => t.isConnected ? tick() : clearInterval(timer), 1000);
   return t;
 }
+/** A model on its way in: its picture is printed in until the real one is ready. */
+let coming: { say: (t: string) => void; part: (n: number, of: number) => void } | undefined;
+async function arrive(name: string, from: HTMLCanvasElement | undefined, run: () => Promise<unknown>) {
+  if (coming) return run();
+  const box = $("coming"), words = el("span", { textContent: "Opening…" }), began = performance.now(), still = calm(), print = el("div", { className: "print" }), drawn = !!from && !blank(from);
+  let real = 0, frame = 0, over = false, shownAt = 0;
+  if (drawn) for (let i = 0; i < 2; i++) { const c = el("canvas", { width: from!.width, height: from!.height }); c.getContext("2d")!.drawImage(from!, 0, 0); print.append(c); }
+  const fill = (v: number) => { shownAt = v; print.style.setProperty("--done", v.toFixed(2)); };
+  // How long it takes isn't known, so it slows down as it gets near the top and only finishes when the model is there.
+  const step = () => { if (over) return; const t = (performance.now() - began) / 1000; fill(Math.max(shownAt, real * 92, 92 * (1 - Math.exp(-t / 1.6)))); frame = requestAnimationFrame(step); };
+  box.classList.remove("full"); box.replaceChildren(drawn ? print : stack(), el("strong", { textContent: name }), words); box.hidden = false; box.getAnimations().forEach((a) => a.cancel());
+  coming = { say: (t) => { words.textContent = t; }, part: (n, of) => { real = n / of; if (of > 1) words.textContent = `Reading part ${Math.min(of, n + 1)} of ${of}…`; } };
+  say(""); $("drop").hidden = true; for (const id of ["over", "cube", "home-view", "dock", "info"]) $(id).style.visibility = "hidden";
+  render(); stats(); buttons();
+  if (still) fill(100); else step();
+  const at = !still && drawn && picturedAt; picturedAt = undefined;
+  if (at) { const to = print.getBoundingClientRect(); if (to.width) print.animate([{ transform: `translate(${at.x + at.width / 2 - to.x - to.width / 2}px,${at.y + at.height / 2 - to.y - to.height / 2}px) scale(${at.width / to.width})` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" }); }
+  try { return await run(); }
+  finally {
+    over = true; cancelAnimationFrame(frame); coming = undefined;
+    for (const id of ["over", "cube", "home-view", "dock", "info"]) $(id).style.visibility = "";
+    $("drop").hidden = !!mesh; render(); stats(); buttons();
+    if (mesh && !still && drawn) {
+      const rise = shownAt, t0 = performance.now();
+      await new Promise<void>((done) => { const up = () => { const t = Math.min(1, (performance.now() - t0) / 260); fill(rise + (100 - rise) * (1 - (1 - t) ** 3)); if (t < 1 && !coming) requestAnimationFrame(up); else done(); }; up(); });
+      box.classList.add("full");
+    }
+    if (!coming) { if (!still) await box.animate({ opacity: [1, 0] }, { duration: 260, easing: "ease-out" }).finished.catch(() => {}); if (!coming) { box.hidden = true; box.replaceChildren(); } }
+  }
+}
+/** Where the picture that was pressed stood on the home page. */
+let picturedAt: DOMRect | undefined;
+const blank = (c: HTMLCanvasElement) => { try { const s = el("canvas", { width: 16, height: 12 }), x = s.getContext("2d")!; x.drawImage(c, 0, 0, 16, 12); return !x.getImageData(0, 0, 16, 12).data.some((v, i) => i % 4 === 3 && v > 0); } catch { return true; } };
+/** Grey bars where the side panel's words will be. */
+const ghosts = () => [["60%", "18px"], ["40%", "12px"], ["100%", "34px"], ["34%", "14px"], ["100%", "34px"], ["100%", "34px"], ["100%", "88px"]].map(([w, h]) => el("div", { className: "ghost", style: `--w:${w};--h:${h}`, "aria-hidden": "true" }));
 function say(message: string, kind: "" | "bad" | "busy" = "", by?: HTMLElement) {
+  if (coming && kind === "busy") return; // the picture says it
   const m = $("msg");
   $("body").querySelector(".wrong.here")?.remove();
   m.hidden = !message;
@@ -216,7 +254,7 @@ async function work<T>(label: string, run: (progress: (text: string) => void) =>
 }
 /** Bambu Lab and Prusa printers are asked for on the first print. Others can still be fed by hand, so they keep Download until one is added. */
 const sends = () => state!.ways.some((w) => w === "bambu-connect" || w === "prusalink") || state!.ways.length > 0 && state!.printers.some((p) => bare(p.preset) === bare(state!.printer));
-function buttons() {
+function buttons() { joinButton();
   const s = $<HTMLButtonElement>("slice"), p = $<HTMLButtonElement>("print");
   s.disabled = !!busy || !model || !state;
   s.hidden = shown === "pieces"; // pieces have a button of their own
@@ -225,13 +263,13 @@ function buttons() {
   // The highlighted button is the next step.
   s.className = ready ? "" : "main"; p.className = ready ? "main" : "";
   const [kind, i, words]: [string, IconName, string] = slicing ? ["", "layers", "Slicing…"] : live.job ? ["", "loader", shown === "model" ? "Updating supports…" : "Updating…"] : !job ? ["", "box", "Not sliced yet"] : stale ? ["changed", "alert", "Changed since slicing"] : ["done", "check", "Sliced"];
-  $("status").hidden = !model || shown === "pieces" || !!cutting;
+  $("status").hidden = !model || !!coming || shown === "pieces" || !!cutting;
   $("status").className = kind;
   $("status").replaceChildren(i === "box" ? solid("waiting", 20) : icon(i), words);
   $<HTMLButtonElement>("home-button").disabled = !!busy;
   p.disabled = !!busy || !job || stale;
   p.replaceChildren(...state && !sends() ? [icon("download"), "Download"] : [icon("printer"), "Print…"]);
-  $("working").hidden = !busy || slicing && !calm() || !!cutting; // the model itself shows the work
+  $("working").hidden = !busy || !!coming || slicing && !calm() || !!cutting; // the model itself shows the work
   for (const b of document.querySelectorAll<HTMLButtonElement>("#body [data-idle]")) b.disabled = !!busy;
 }
 let slicing = false;
@@ -403,6 +441,13 @@ const pickPreset = (change: Partial<Pick<State, "printer" | "process">> = {}, fi
   picking = mine.catch(() => {});
   return mine;
 });
+/** Takes off settings this resin printer's file has no place for, or that it takes less of. */
+function shed(): string[] {
+  const taken = new Map(state!.tabs.flatMap((t) => t.groups.flatMap((g) => g.fields.map((f) => [f.key, f] as const)))); let n = 0;
+  for (const mine of [overrides, rolls[0].overrides]) for (const k of Object.keys(mine)) { const f = taken.get(k); if (f ? f.type === "bool" || f.type === "enum" ? !f.options || f.options.includes(mine[k]) : !misfit(f, mine[k]) : !/^(Bottom)?(Lift|Retract|WaitTime|Light|Transition)|^(gamma_correction|edge_blur)$/.test(k)) continue; delete mine[k]; n++; }
+  if (n) { refit(); render(); }
+  return n ? [`${n} change${n > 1 ? "s" : ""} this printer can't use ${n > 1 ? "are" : "is"} off.`] : [];
+}
 async function loadPresets(change: Partial<Pick<State, "printer" | "process">>) {
   const to = change.printer && state!.brands.some((b) => b.resin.includes(change.printer!)) ? "resin" : change.printer ? "filament" : state!.tech;
   if (to !== state!.tech) {
@@ -411,8 +456,10 @@ async function loadPresets(change: Partial<Pick<State, "printer" | "process">>) 
     catch (e) { swapTech(state!.tech); throw e; }
     lieAgain(to === "resin" ? "filament" : "resin");
     if (paint === "one") wearColour();
-    recolor(); render();
-    return touch();
+    const off = to === "resin" ? shed() : [];
+    recolor(); render(); touch();
+    if (off.length) say(off.join(" "));
+    return;
   }
   const height = state!.rolls[0].values.layer_height, was = [state!.printer, state!.process, state!.filament].join();
   const news = setState((await call<{ state: State }>("panel_state", { ...(change.printer && change.printer !== state!.printer ? { moved: true } : {}), high_flow: !!tips.get(bareName(change.printer ?? state!.printer))?.highFlow, printer: state!.printer, process: state!.process, filaments: [...rolls, ...spare].map((r) => r.preset ?? state!.filament), ...change })).state);
@@ -425,6 +472,7 @@ async function loadPresets(change: Partial<Pick<State, "printer" | "process">>) 
   // A time typed in was for that printer, resin and layer height only.
   const typed = ["exposure_time", "initial_exposure_time", "faded_layers"].filter((k) => k in rolls[0].overrides);
   if (to === "resin" && typed.length && was !== [state!.printer, state!.process, state!.filament].join()) { for (const k of typed) delete rolls[0].overrides[k]; render(); news.push(`Exposure is back to ${state!.rolls[0].values.exposure_time} s, the time for this resin at ${state!.process}.`); }
+  if (to === "resin" && change.printer) news.push(...shed());
   touch();
   if (news.length) say(news.join(" "));
 }
@@ -615,6 +663,7 @@ view.onedit = (item, spot, to, done) => {
 };
 function mode(m: typeof shown) {
   shown = m;
+  putAway();
   if (sim.leave()) render();
   stopPlaying();
   view.mode(m); hold(); added();
@@ -662,7 +711,7 @@ function render() {
   rail();
   const body = $("body"), top = body.scrollTop, id = document.activeElement?.closest("#body") ? document.activeElement.id : "";
   body.setAttribute("aria-labelledby", `tab-${section}`);
-  body.replaceChildren(...{ Part: partTab, Nozzle: state.tech === "resin" ? screenTab : nozzleTab, Filament: state.tech === "resin" ? resinTab : filamentTab, Presets: presetsTab, Settings: settingsPane, Cut: cutTab, Play: () => sim.tab(), Cost: costTab, Printers: printersTab }[section]());
+  body.replaceChildren(...coming ? ghosts() : { Part: partTab, Nozzle: state.tech === "resin" ? screenTab : nozzleTab, Filament: state.tech === "resin" ? resinTab : filamentTab, Presets: presetsTab, Settings: settingsPane, Cut: cutTab, Play: () => sim.tab(), Cost: costTab, Printers: printersTab }[section]());
   body.scrollTop = top;
   if (id) $(id)?.focus();
 }
@@ -707,8 +756,8 @@ const drawn = (inside: string) => { const s = el("i", { className: "pose" }); s.
 /** An object's size, against the room this printer has for it. */
 function sizes(size: number[]) {
   const [w, d, h] = state!.room, turned = (size[0] > w + 10 || size[1] > d + 10) && size[1] <= w + 10 && size[0] <= d + 10, room = turned ? [d, w, h] : [w, d, h], slack = [10, 10, 2];
-  return el("dl", { className: "sizes" }, ...["Width", "Depth", "Height"].map((n, i) => el("div", { className: size[i] > room[i] + slack[i] ? "over" : "" }, el("dt", { textContent: n }), el("dd", {}, size[i].toFixed(1), el("small", { textContent: " mm" })), el("dd", { className: "cm", textContent: `${(size[i] / 10).toFixed(2)} cm` }),
-    el("i", { className: "gauge", style: `--at:${Math.min(100, size[i] / room[i] * 100)}%` }), el("dd", { className: "quiet", textContent: `of ${room[i].toFixed(0)} mm` }))));
+  return el("dl", { className: "sizes fit" }, ...["Width", "Depth", "Height"].map((n, i) => el("div", { className: size[i] > room[i] + slack[i] ? "over" : "" }, el("dt", { textContent: n }), el("dd", {}, size[i].toFixed(1), el("small", { textContent: " mm" })), el("dd", { className: "cm", textContent: `${(size[i] / 10).toFixed(2)} cm` }),
+    el("i", { className: "gauge", style: `--at:${Math.min(100, size[i] / room[i] * 100)}%` }), el("dd", { className: "quiet", textContent: `max ${room[i].toFixed(0)} mm` }))));
 }
 const addModel = () => pickFile((f) => work(`Adding ${f.name}…`, async (p) => {
   const path = await upload(f, p);
@@ -983,8 +1032,12 @@ function refit(): string {
   const off = (l: Look) => barred(l) ?? (state!.tech === "resin" && l.at ? `It prints in ${l.at} layers` : l.id === "vase" && overrides.enable_support === "1" ? "Prints without supports" : undefined), on = state!.looks.filter((l) => worn.includes(l.id)), stay = on.filter((l) => !off(l));
   worn = stay.map((l) => l.id);
   dress = wearing(...stay.sort((a, b) => +a.extra - +b.extra));
+  fitted = state!.tech === "resin" ? fit({ ...state!.rolls[0].values, ...dress.process, ...dress.filament[0] }, { ...overrides, ...rolls[0].overrides }, state!.screen!.holds) : undefined;
+  Object.assign(dress.process, fitted?.set);
   return on.filter((l) => off(l)).map((l) => l.name).join(" and ");
 }
+/** What resin settings need from each other: values that moved along, and a line under those it concerns. */
+let fitted: Fitted | undefined;
 const CLASH: Record<string, string[]> = { "fuzzy-grip": ["exact-fit", "silk-shine"], "silk-shine": ["fuzzy-grip"], "exact-fit": ["fuzzy-grip"] };
 /** The process a preset took the place of. It comes back when the preset goes. */
 let lent: { from: string; to: string } | undefined;
@@ -1094,25 +1147,28 @@ const wide = new Set<string>();
 /** What a setting was searched for by, to mark in its name. */
 let hit = "";
 function settingRow(f: Field, kind: Tab["kind"]): HTMLElement {
-  const mine = kind === "filament" ? rolls[active].overrides : overrides, preset = (kind === "filament" ? dress.filament[active] : dress.process)?.[f.key], base = preset ?? state!.rolls[active].values[f.key] ?? "", now = mine[f.key] ?? base, id = `f-${f.key}`, slot = kind === "filament" ? `${active} ${id}` : id;
-  const row = el("div", { className: `row${f.type === "bool" ? " switch" : ""}${f.key in mine ? " changed" : preset !== undefined ? " worn" : ""}`, title: preset !== undefined ? "Set by a preset" : "" });
+  const mine = kind === "filament" ? rolls[active].overrides : overrides, preset = (kind === "filament" ? dress.filament[active] : dress.process)?.[f.key], base = preset ?? state!.rolls[active].values[f.key] ?? "", now = f.key === "support_strength" ? fitted?.strength ?? "own" : mine[f.key] ?? base, id = `f-${f.key}`, slot = kind === "filament" ? `${active} ${id}` : id;
+  const row = el("div", { className: `row${f.type === "bool" ? " switch" : ""}${f.key in mine ? " changed" : preset !== undefined ? " worn" : ""}`, title: fitted?.set[f.key] ? "Follows from another setting" : preset !== undefined ? "Set by a preset" : "" });
   const at = (k: string) => kind === "filament" ? changed(kind)[k] ?? state!.rolls[active].values[k] : valueOf(k), off = f.key.startsWith("fuzzy_") && isPainted() ? undefined : unmet(f, at);
   const set = (v: string) => {
     if (v === base || v === "") delete mine[f.key]; else mine[f.key] = v;
     if (f.key === "support_type" && !styleFits(overrides.support_style ?? "", v || base)) delete overrides.support_style;
+    // Picking a strength is picking its sizes, whatever was typed before.
+    if (f.key === "support_strength") { for (const k of [...SIZED, f.key]) delete overrides[k]; refit(); if (fitted?.strength !== v) mine[f.key] = v; }
+    if (fitted) refit();
     // Nothing about supports shows while they are off, so changing one turns them on.
     if (kind === "process" && /^(support_|tree_support)/.test(f.key) && f.key in mine && !supported()) { overrides[SUPPORTS[state!.tech]] = "1"; change(); return say("Supports are on now."); }
     if (f.key === "enable_support" && worn.includes("vase")) return change();
     row.classList.toggle("changed", f.key in mine); if (kind === "process" && WITHIN.test(f.key) && mesh && state!.tech === "filament" && !slicing && shown !== "inside") mode("inside"); touch();
     // What depends on it is shown again, once the cursor is where it is going.
-    if (f.key === "support_type" || state!.tabs.some((t) => t.groups.some((g) => g.fields.some((x) => x.needs?.some((n) => n.key === f.key))))) window.setTimeout(render);
+    if (fitted || f.key === "support_type" || state!.tabs.some((t) => t.groups.some((g) => g.fields.some((x) => x.needs?.some((n) => n.key === f.key))))) window.setTimeout(render);
   };
   const faulty = (i: HTMLInputElement) => i.validity.badInput || !!i.value.trim() && !!misfit(f, i.value);
   const complain = (i: HTMLInputElement) => { const used = mine[f.key] ?? base; amiss(i, `${f.label} must be ${misfit(f, i.value) ?? "a number"}.${used ? ` Still using ${used}.` : ""}`); };
   const input = f.type === "bool" ? el("input", { id, type: "checkbox", checked: now === "1", disabled: !!off, onchange: (e: Event) => set((e.target as HTMLInputElement).checked ? "1" : "0") })
     : f.type === "enum" ? choice((now ? f.options!.includes(now) ? f.options! : [now, ...f.options!] : ["", ...f.options!]).filter((o) => o === now || (!/\(manual\)/.test(o) || isPainted()) && (f.key !== "support_style" || styleFits(o, valueOf("support_type")))).map((o) => [o, o ? word(o) : "Automatic"]), now, set, { id, disabled: !!off })
     : el("input", { id, type: f.type === "text" ? "text" : "number", step: f.whole ? 1 : "any", min: f.type === "text" ? "" : f.min ?? "", max: f.type === "text" ? "" : f.max ?? "", value: f.type === "percent" ? now.replace(/\s*%$/, "") : now, placeholder: "Auto", disabled: !!off, onchange: (e: Event) => { const i = e.target as HTMLInputElement; if (faulty(i)) { mistyped.set(slot, { typed: i.value, id, section, tab: state!.tabs.find((t) => t.groups.some((g) => g.fields.some((x) => x.key === f.key)))?.title ?? settingsTab, roll: active }); return complain(i); } mistyped.delete(slot); set(i.value); } });
-  row.append(el("label", { htmlFor: id, title: f.key }, ...(hit ? marked(f.label, hit) : [f.label]), f.unit ? el("span", { className: "unseen", textContent: ` ${f.unit}` }) : "", off || f.hint ? el("span", { className: "quiet hint", textContent: off?.say ?? f.hint! }) : ""), f.unit && f.type !== "bool" ? el("span", { className: "with" }, input, el("span", { className: "u", "aria-hidden": "true", textContent: f.unit.replace(" or ", " / ") })) : input,
+  row.append(el("label", { htmlFor: id, title: f.key }, ...(hit ? marked(f.label, hit) : [f.label]), f.unit ? el("span", { className: "unseen", textContent: ` ${f.unit}` }) : "", off || fitted?.say[f.key] || f.hint ? el("span", { className: "quiet hint", textContent: off?.say ?? fitted?.say[f.key] ?? f.hint! }) : ""), f.unit && f.type !== "bool" ? el("span", { className: "with" }, input, el("span", { className: "u", "aria-hidden": "true", textContent: f.unit.replace(" or ", " / ") })) : input,
     small(`Reset ${f.label}`, "reset", () => { mistyped.delete(slot); delete mine[f.key]; change(); }, { className: "undo" }));
   // What is easier to choose by eye gets a picture for every choice.
   const drawings = f.type === "enum" ? PICTURES[f.key] : undefined;
@@ -1122,23 +1178,30 @@ function settingRow(f: Field, kind: Tab["kind"]): HTMLElement {
     [...tiles.children].forEach((b, i) => { b.id = `${id}-${list[i]}`; }); input.remove(); row.classList.add("drawn"); row.append(tiles);
     if (many) row.append(button(open ? "Fewer patterns" : `All ${f.options!.length} patterns`, open ? "minus" : "plus", () => { if (open) wide.delete(f.key); else wide.add(f.key); render(); }, { className: "small" }));
     if (many && !canDraw(now)) row.append(note("How this pattern runs depends on the shape, so it shows in the toolpaths after slicing."));
+    if (f.key === "support_strength" && !off && mesh) row.append(advice());
   } else if (f.key === "sparse_infill_density") {
     const r = el("input", { type: "range", min: 0, max: 100, step: 1, value: parseFloat(now) || 0, "aria-label": f.label, oninput: () => { (input as HTMLInputElement).value = r.value; set(r.value); } }) as HTMLInputElement;
     r.className = "wide"; row.classList.add("slid"); row.append(r); input.addEventListener("input", () => { r.value = (input as HTMLInputElement).value; });
   }
   if (mistyped.has(slot) && input instanceof HTMLInputElement) { input.value = mistyped.get(slot)!.typed; if (!faulty(input)) { mistyped.delete(slot); input.value = now; } else complain(input); }
+  else if (!off && fitted?.wrong[f.key] && input instanceof HTMLInputElement) window.queueMicrotask(() => amiss(input, `${fitted!.wrong[f.key]}.`));
   return row;
+}
+/** What usually holds a part this heavy. */
+function advice() {
+  const grams = mesh!.volume / 1000 * (main().scale / 100) ** 3 * 1.1, best = strengthFor(grams), hollow = valueOf("hollowing_enable") === "1";
+  return note(`About ${grams < 10 ? grams.toFixed(1) : Math.round(grams)} g of resin${hollow ? " before hollowing" : ""}. As a rule of thumb, ${word(best).toLowerCase()} supports suit that${best === "heavy" ? "" : ", and larger flat undersides need the next size up"}.`);
 }
 /** The sections of a tab. While searching, everything found is in the open. */
 /** The switch the rest of its group depends on goes first. */
-const leads = (f: Field) => f.key === "enable_support" || f.key === "supports_enable";
+const leads = (f: Field) => /^(enable_support|supports_enable|pad_enable|hollowing_enable|drain_holes)$/.test(f.key);
 const groups = (t: Tab, wanted?: (f: Field) => boolean) => t.groups.flatMap((g) => {
   const mine = changed(t.kind), id = `${t.title}/${g.title}`, all = g.fields.filter((f) => (!f.plate || f.plate === bed) && (!wanted || wanted(f)));
   if (!all.length) return [];
   const altered = all.filter((f) => f.key in mine).length;
   const box = el("details", { className: "sect", open: !!wanted || (folded.get(id) ?? (altered > 0 || all.some((f) => !f.more))) }, el("summary", {}, el("h3", { textContent: g.title }), altered > 0 && el("span", { className: "changes", textContent: `${altered} changed` }), icon("down")),
     ...[...all.filter(leads), ...all.filter((x) => x.type !== "bool"), ...all.filter((x) => x.type === "bool" && !leads(x))].map((x) => settingRow(x, t.kind)),
-    !wanted && all.some(leads) && note("Red areas need holding up. Supports appear on the model as you change these."));
+    !wanted && all.some((f) => /^(enable_support|supports_enable)$/.test(f.key)) && note("Red areas need holding up. Supports appear on the model as you change these."));
   box.dataset.group = g.title;
   if (!wanted) box.ontoggle = () => folded.set(id, box.open);
   return [box as HTMLElement];
@@ -1159,12 +1222,14 @@ function settingsPane(): HTMLElement[] {
     if (settingsTab === "Changed" ? !total : !tabs.some((x) => x.title === settingsTab)) settingsTab = tabs[0].title;
     const t = tabs.find((x) => x.title === settingsTab), pick = (name: string, label: string) => el("button", { role: "tab", textContent: label, "aria-selected": String(name === settingsTab), onclick: () => { settingsTab = name; fill(); } });
     list.replaceChildren(el("div", { className: "seg", role: "tablist", "aria-label": "Kinds of setting" }, ...tabs.map((x) => pick(x.title, x.title)), total > 0 && pick("Changed", `Changed (${total})`)), ...(t?.kind === "filament" || !t && rolls.length > 1 ? rollPicker() : []),
-      ...(t ? groups(t) : tabs.flatMap((x) => { const m = changed(x.kind); return groups(x, (f) => f.key in m); })), ...other());
+      ...(t && s.tech === "resin" ? groups(t).concat(elsewhere()) : t ? groups(t) : tabs.flatMap((x) => { const m = changed(x.kind); return groups(x, (f) => f.key in m); })), ...other());
+    if (s.tech === "resin") lively(); // supports are drawn on the model while their settings are open
   };
   fill();
   const n = Object.keys(changed("process")).length + rolls.reduce((a, _, i) => a + Object.keys(changed("filament", i)).length, 0);
   return [el("div", { className: "line" }, el("h2", { className: "grow", textContent: "Settings" }), n > 0 && button(`Undo ${n} change${n > 1 ? "s" : ""}`, "reset", () => { mistyped.clear(); overrides = {}; worn = []; for (const r of rolls) r.overrides = {}; change(); })), el("div", { className: "find" }, icon("search"), find), list];
 }
+const elsewhere = () => el("div", { className: "line", style: "margin-top:10px" }, button("Exposure", "drop", () => go("Filament"), { className: "small" }), button(state!.screen!.tilt ? "Waits and edges" : "Lifts, waits and edges", "layers", () => go("Nozzle"), { className: "small" }));
 /** One that has a field goes there, so it isn't set out of sight. */
 function addSetting(key: string, value: string) {
   if (!key || !value) return;
@@ -1433,6 +1498,52 @@ function choosePiece(id: number) {
 function closeCut() { cut = undefined; view.clearPieces(); if (shown === "pieces") mode(mesh ? "model" : "paths"); modes(); }
 /** What every piece is asked for, from what is set now. */
 const pieceWish = () => ({ process: state!.process, filament: rolls[0].preset, ...(state!.tech === "resin" ? {} : { bed_type: bed, nozzle_material: tip().material, ...(tip().highFlow ? { high_flow: true } : {}) }), overrides: { ...changed("process"), ...changed("filament", 0) } });
+// Putting an object together
+/** The object of the open parts while it is put together or taken apart, how far it is, and which way it goes: 1 together, -1 apart, 0 held. */
+let joint: { a: Assembly; at: number; way: 1 | -1 | 0; /** as it was last left */ whole: boolean; frame: number } | undefined;
+const stem = (path: string) => path.replace(/^.*[\\/]/, "").replace(/\.[^.]+$/, "");
+const joinable = () => batch && mesh && !cut ? stepsFor(batch.parts.map((p) => stem(p.path))) : undefined;
+/** Every part as it lies: on this plate, and on the others beside it. */
+function lyingParts(): Lying[] {
+  const b = batch!, [w, d] = state!.room, one = (path: string) => { const m = meshes.get(path)!; return { file: stem(path), min: m.min, size: m.size }; };
+  const here = standing.filter((s) => !items[s.item].solids[1]).map((s) => { const at = spotsOf(s.item)[s.spot]; return { path: pathOf(s.item), item: { solids: items[s.item].solids, spots: [{ rotate: at.rotate, scale: at.scale / 100, at: s.at }] } }; });
+  const beside = [[1, 0], [-1, 0], [0, 1], [1, 1], [-1, 1], [0, -1], [1, -1], [-1, -1]], others = b.plates.flatMap((l, i) => i === b.at ? [] : [l]).flatMap((l, k) => {
+    const all = l.flatMap((x) => Array.from({ length: x.n }, () => x.path)), sizes = all.map((p) => view.measure([{ path: p, offset: [0, 0, 0] }], lieOf(p), 1).size), found = rows(sizes.map((s, i) => ({ i, w: s[0], d: s[1] })), w, d, GAP) ?? sizes.map((_, i) => ({ i, x: 0, y: 0 })), [x, y] = beside[k % 8], out = 1 + Math.floor(k / 8);
+    return found.map((f) => { const path = all[f.i], c = coloursIn(path), look = dressed.get(path), own = c[0] || rolls[0].color, m = meshes.get(path)!;
+      return { path, item: { solids: [{ path, offset: [0, 0, 0], colors: m.counts.map((_, i) => c.length > 1 && look?.solids ? c[look.solids[i]] ?? own : own), bands: c.length > 1 && look?.from ? [{ from: 0, color: own }, ...look.from.map((from, i) => ({ from, color: c[i + 1] }))] : [] }], spots: [{ rotate: lieOf(path), scale: 1, at: [f.x + x * out * (w + 40), f.y + y * out * (d + 40)] }] } }; });
+  });
+  const all = [...here.map((x) => ({ ...x, here: true })), ...others.map((x) => ({ ...x, here: false }))], groups = view.likeness(all.map((x) => x.item));
+  return all.map((x, i) => ({ ...one(x.path), group: groups[i], here: x.here }));
+}
+function joinButton() {
+  const on = !!state && !slicing && !cutting && !coming && !!joinable(), whole = !!joint && (joint.way ? joint.way > 0 : joint.whole);
+  $("join").hidden = !on; $("built").hidden = !joint;
+  if (on) $("join").replaceChildren(el("button", { id: "join-go", title: whole ? "Take it apart and lay the parts back on the plate" : "Watch the parts go together", onclick: () => join(whole ? -1 : 1) }, solid(whole ? "apart" : "together"), whole ? "Take apart" : "Assemble"));
+}
+function putAway() { if (!joint) return; cancelAnimationFrame(joint.frame); const { a } = joint; joint = undefined; if (view.visited(a.group)) view.visit(); a.gone(); view.forget(a.group); joinButton(); added(); }
+/** Puts the object together, or takes it apart. Pressed again on the way, it turns round. */
+function join(way: 1 | -1) {
+  const steps = joinable(); if (!steps) return;
+  if (shown !== "model") mode("model");
+  if (sim.leave()) render();
+  if (!joint) { const a = new Assembly(lyingParts(), steps, view.middle); joint = { a, at: a.start, way, whole: false, frame: 0 }; held = false; hold(); view.additions(false); view.overhangs(undefined); }
+  else if (joint.way && joint.way !== way) joint.a.turnRound();
+  const j = joint, { a } = j; cancelAnimationFrame(j.frame); j.way = way; joinButton();
+  view.visit(a.group, a.all);
+  let last = performance.now();
+  const step = (now: number) => {
+    if (joint !== j) return;
+    if (!view.visited(a.group)) return putAway(); // something else is shown now
+    j.at = calm() ? way > 0 ? a.total : 0 : Math.min(a.total, Math.max(0, j.at + way * Math.min(0.05, (now - last) / 1000) * (way < 0 ? 1.25 : 1))); last = now;
+    a.show(j.at, way < 0); built(); view.draw();
+    if (way > 0 ? j.at < a.total : j.at > 0) { j.frame = requestAnimationFrame(step); return; }
+    j.way = 0; j.whole = way > 0;
+    if (way > 0) { view.visit(a.group, a.done); joinButton(); } else { putAway(); hold(); }
+  };
+  j.frame = requestAnimationFrame(step);
+}
+const built = () => { if (joint) $<HTMLInputElement>("b-range").value = String(Math.round((joint.at - joint.a.start) / (joint.a.total - joint.a.start) * 1000)); };
+
 /** Slices one piece, or all of them and what holds them together. */
 const slicePieces = (only?: number) => work(only ? `Slicing piece ${only}…` : "Slicing every piece…", async (progress) => {
   const c = cut!, wanted = pieceWish(), asked = JSON.stringify(wanted);
@@ -1800,19 +1911,19 @@ const library = home($("home"), {
   add: (file, progress) => upload(file, progress), choose: () => pickFile(openUpload),
   unpack: View3D.unpack, color: () => css("--accent"),
   choice: (names, now, run, label) => choice(names, now, run, { "aria-label": label }),
-  together: (parts, name, sections) => {
-    library.hide(); reset(); ownRolls(); batch = undefined;
-    work("Loading the parts…", async () => {
-      for (const p of parts) if (!meshes.has(p.path)) await learn(p.path);
+  together: (parts, name, sections, picture) => {
+    picturedAt = picture?.getBoundingClientRect(); library.hide(); reset(); ownRolls(); batch = undefined;
+    arrive(name, picture, () => work("Loading the parts…", async () => {
+      let n = 0; for (const p of parts) { coming?.part(n++, parts.length); if (!meshes.has(p.path)) await learn(p.path); }
       batch = { name, parts, sections, bySection: !!sections, of: [], plates: [], at: -1, apart: false, made: "", kept: new Map() };
       share(); await showPlate(0);
       say(readyMade(parts[0], false) ?? "");
-    });
+    }));
   },
   about: (a) => a.last ? `${time(a.last.seconds)}, sells for ${money(a.last.quote, state?.costs.currency ?? "USD")}` : "Not sliced yet",
-  open: (path, a) => {
-    library.hide();
-    if (path !== model) work("Loading the model…", async () => { await openModel(path, true); readyMade(a); });
+  open: (path, a, picture) => {
+    picturedAt = picture.getBoundingClientRect(); library.hide();
+    if (path !== model) arrive(fileName(path), picture, () => work("Loading the model…", async () => { await openModel(path, true); readyMade(a); }));
   },
 });
 const goHome = () => { stopPlaying(); library.show().catch((e) => { library.hide(); say((e as Error).message, "bad"); }); };
@@ -1821,11 +1932,11 @@ const goHome = () => { stopPlaying(); library.show().catch((e) => { library.hide
 async function learn(path: string, on = () => true) {
   const got = await fetchMesh(path, on);
   if (!got) return false;
-  const { min, size, counts, triangles, watertight, simplified } = got.r;
+  const { min, size, volume, counts, triangles, watertight, simplified } = got.r;
   measured.clear();
   clothe(path, got.dress, size[2]);
   if (got.lie) lies.set(path, got.lie); else lies.delete(path);
-  meshes.set(path, { min, size, counts, triangles, watertight, simplified });
+  meshes.set(path, { min, size, volume, counts, triangles, watertight, simplified });
   view.addShape(path, got.chunks, size, counts);
   return true;
 }
@@ -1860,12 +1971,12 @@ const supported = () => valueOf(SUPPORTS[state!.tech]) === "1";
 /** Whether these settings put anything around the part. */
 const adds = () => supported() || (state!.tech === "resin" ? valueOf("pad_enable") === "1" : +valueOf("raft_layers") > 0 || /only|outer_and|ears/.test(valueOf("brim_type")) || +(changed("process").skirt_loops ?? 0) > 0);
 /** What the Play tab tests: the selected object, printed with the settings as they are now. */
-const sim = new Play({ el, button, note, row, unit, number, choice, poses, drawn, deck, css, view, dock: $("dock"), render: () => render(), say: (t, look) => say(t, look as "bad"), model: () => { if (shown !== "model") mode("model"); }, back: () => added(),
+const sim = new Play({ el, button, note, row, unit, number, amiss, icon, choice, poses, drawn, deck, css, view, keep: async (a) => { state!.bars = (await call<{ bars: State["bars"] }>("panel_bar", a)).bars; }, dock: $("dock"), render: () => render(), say: (t, look) => say(t, look as "bad"), model: () => { if (shown !== "model") mode("model"); }, back: () => added(),
   now: () => {
     const at = mesh && standing.find((x) => x.item === pick.item && x.spot === pick.spot) || standing[0]; if (!state || !mesh || !at) return;
     const resin = state.tech === "resin", height = +valueOf("layer_height") || 0.2, nozzle = state.nozzles.find((n) => n.preset === state!.printer)?.size ?? 0.4, wide = (k: string) => { const v = valueOf(k); return v.endsWith("%") ? nozzle * parseFloat(v) / 100 : +v || nozzle * 1.05; };
     const skin = +valueOf("bottom_shell_layers") * height, top = Math.max(+valueOf("top_shell_layers") * height, +valueOf("top_shell_thickness") || 0), roll = state.rolls[at.item ? extras[at.item - 1].filament - 1 : 0] ?? state.rolls[0], s = spotsOf(at.item)[at.spot];
-    return { item: at.item, spot: at.spot, type: roll.type, resin, mark: JSON.stringify([items[at.item].solids.map((x) => [x.path, x.offset]), s.rotate, s.scale, cut?.id]),
+    return { item: at.item, spot: at.spot, type: roll.type, resin, filament: product(roll.preset), bar: state.bars[product(roll.preset).trim()], mark: JSON.stringify([items[at.item].solids.map((x) => [x.path, x.offset]), s.rotate, s.scale, cut?.id]),
       inner: resin ? { wall: 0, skin: 0, fill: 1 } : { wall: wide("outer_wall_line_width") + Math.max(0, +valueOf("wall_loops") - 1) * wide("inner_wall_line_width"), skin, top, fill: Math.min(1, (parseFloat(valueOf("sparse_infill_density")) || 0) / 100) } };
   },
   together: async () => {
@@ -1887,9 +1998,10 @@ function added() {
   if (!state) return;
   const on = shown === "model" && !!mesh && !slicing;
   view.additions(on && !!job && live.plate === plateNow() && adds());
-  view.overhangs(on && supported() && !/manual/.test(valueOf("support_type")) ? +valueOf(state.tech === "resin" ? "support_critical_angle" : "support_threshold_angle") || (state.tech === "resin" ? 45 : 30) : undefined);
+  // On a resin printer nothing under an area is just as bad with supports off, and no setting says from which angle.
+  view.overhangs(on && state.tech === "resin" ? 45 : on && supported() && !/manual/.test(valueOf("support_type")) ? +valueOf("support_threshold_angle") || 30 : undefined);
 }
-const watching = () => !cutting && !!model && !!mesh && !!state && $("fit").hidden && live.slowFor !== model && (shown === "paths" || shown === "model" && adds() && orient !== "auto" && (state.tech === "filament" || !!job || Object.keys(changed("process")).length > 0));
+const watching = () => !cutting && !!model && !!mesh && !!state && $("fit").hidden && live.slowFor !== model && (shown === "paths" || shown === "model" && adds() && orient !== "auto" && (state.tech === "filament" || !!job || Object.keys(changed("process")).length > 0 || section === "Settings" && /^(Supports|Pad)$/.test(settingsTab)));
 function lively(soon = 700) {
   clearTimeout(live.wait); added();
   if (watching()) live.wait = window.setTimeout(relive, soon);
@@ -1999,7 +2111,7 @@ function stats() {
   const j = job, items: [IconName, string, string][] = j ? [["clock", "Print time", time(j.seconds)], (j as Resined).resin ? ["drop", "Resin", `${(j as Resined).resin!.ml} ml, ${j.grams} g`] : ["weight", "Filament", `${j.grams} g, ${j.metres} m`], ...(j.wasteGrams ? [["recycle", "Purged", `${j.wasteGrams} g`] as [IconName, string, string]] : []), ["coins", "Your cost", money(j.cost.total, j.cost.currency)], ["tag", "Quote", money(j.cost.quote, j.cost.currency)]] : [];
   const change = j?.cost.currency === "USD" && el("div", { className: "money" }, el("dt", { textContent: inRupees() ? `1 USD = NRs ${amount(perDollar())}${rate && !state!.costs.nprPerUsd && Date.now() - Date.parse(rate.date) > 4 * 86400_000 ? `, from ${rate.date}` : ""}` : "Show in", title: rate && !state!.costs.nprPerUsd ? `${rate.source}, ${rate.date}` : "" }), el("dd", {}, moneyIn()));
   $("stats").className = stale ? "stale" : "";
-  if (!j) return $("stats").replaceChildren(el("div", { style: "display:block" }, el("span", { className: "quiet", textContent: shown === "pieces" ? "Slice the pieces to see print time, material and cost" : model ? (slicing ? "Working out print time, material and cost" : "Not sliced yet. Slice it to see print time, material and cost") : "Open a model to start" })));
+  if (!j) return $("stats").replaceChildren(el("div", { style: "display:block" }, el("span", { className: "quiet", textContent: shown === "pieces" ? "Slice the pieces to see print time, material and cost" : model ? (slicing ? "Working out print time, material and cost" : "Not sliced yet. Slice it to see print time, material and cost") : coming ? "Opening the model" : "Open a model to start" })));
   $("stats").replaceChildren(...items.map(([i, a, b]) => el("div", {}, icon(i, 18), el("dt", { textContent: a }, a === "Quote" && small("How the price is worked out", "info", formulaDialog)), el("dd", { textContent: b }))), ...(change ? [change] : []));
 }
 
@@ -2071,10 +2183,10 @@ async function upload(file: File, progress: (t: string) => void): Promise<string
   }
   return path;
 }
-const openUpload = (file: File) => { library.hide(); return work(`Opening ${file.name}…`, async (progress) => {
-  const path = await upload(file, progress);
+const openUpload = (file: File) => { library.hide(); return arrive(file.name, undefined, () => work(`Opening ${file.name}…`, async () => {
+  const path = await upload(file, (t) => coming?.say(t));
   await openModel(path, true);
-}); };
+})); };
 let onfile: (f: File) => void = openUpload;
 const pickFile = (then: (f: File) => void) => { onfile = then; $("file").click(); };
 
@@ -2088,6 +2200,7 @@ $("print").onclick = () => state && !sends() ? download() : printDialog();
 $("l-range").oninput = () => { stopPlaying(); layer(+$<HTMLInputElement>("l-range").value); };
 $("l-range").onchange = () => { if (section === "Filament") render(); };
 $("l-play").onclick = () => { if (playing) return stopPlaying(); const r = $<HTMLInputElement>("l-range"), at = +r.value / +r.max, from = at >= 1 ? 0 : at; play(7000 * (1 - from), from); };
+$("b-range").oninput = () => { if (!joint) return; const { a } = joint, part = +$<HTMLInputElement>("b-range").value / 1000; cancelAnimationFrame(joint.frame); joint.way = 0; joint.whole = part > 0.5; joint.at = a.start + part * (a.total - a.start); view.visit(a.group, a.all); a.show(joint.at, false); view.draw(); joinButton(); };
 $("a-range").oninput = () => { stopPlaying(); view.explode(+$<HTMLInputElement>("a-range").value / 100); };
 // The cube turns with the camera. A face looks from there, and dragging it turns the plate.
 {
@@ -2193,7 +2306,8 @@ app.ontoolresult = (r) => {
   if (s.job) recognise();
   if (app.getHostVersion()?.name === "slicebridge-local") { $("home-button").hidden = false; document.querySelector("header")!.classList.add("alone"); if (!s.model) goHome(); }
   if (s.state.costs.showIn === "NPR" && !s.state.costs.nprPerUsd) call<{ rate: Rate }>("panel_rate", {}).then((r) => { rate = r.rate; render(); stats(); library.reword(); }, () => {}); // dollars until the rate arrives
-  if (s.model) work(s.cut_id ? "Loading the model…" : s.job_id ? "Slicing with OrcaSlicer…" : "Loading the model…", async () => {
+  $("drop").hidden = !!s.model || !!mesh;
+  if (s.model) (s.job || s.job_id || s.cut_id ? (_: string, __: undefined, run: () => Promise<unknown>) => run() : arrive)(fileName(s.model), undefined, () => work(s.cut_id ? "Loading the model…" : s.job_id ? "Slicing with OrcaSlicer…" : "Loading the model…", async () => {
     await openModel(s.model!, false, !!(s.job || s.job_id), !!s.cut_id);
     if (s.cut_id) return s.cut ? showPieces(s.cut, await piecesOf(s.cut)) : followCut(s.cut_id);
     const j = s.job ?? (s.job_id ? await finish(s.job_id) : undefined);
@@ -2206,7 +2320,7 @@ app.ontoolresult = (r) => {
     const now = keyOf(wish());
     await openJob(j);
     if (job === j) live.made = now;
-  });
+  }));
 };
 expandButton(false); playButton(false); modes(); mode("model"); stats(); buttons();
 app.connect().then(() => context(app.getHostContext()));

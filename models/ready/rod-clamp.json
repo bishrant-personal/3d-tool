@@ -1,21 +1,35 @@
 {
-  "category": "Camera",
+  "category": "Photo & Video",
   "name": "15 mm Rod Clamp",
   "about": "Clamps on two 15 mm rods and gives you a tripod thread above and below.",
-  "parts": [{ "file": "rod-clamp.stl", "name": "Clamp", "copies": 1 }],
+  "parts": [
+    {
+      "file": "rod-clamp.stl",
+      "name": "Clamp",
+      "copies": 1
+    }
+  ],
   "material": "PETG",
-  "settings": { "wall_loops": "6", "sparse_infill_density": "40%" },
+  "settings": {
+    "wall_loops": "6",
+    "sparse_infill_density": "40%"
+  },
   "supports": false,
   "needs": [
     "2 steel hex nuts 1/4-20 (11.1 mm across the flats, 5.6 mm thick)",
-    "2 socket head screws M4 x 16 and 2 M4 nuts (7 mm across the flats)"
+    "2 socket head screws M4 x 16, 2 washers for M4 (9 mm wide) and 2 M4 nuts (7 mm across the flats)"
   ],
   "assembly": [
     "Push the 1/4-20 nuts into the two slots in the face. A drop of glue keeps them there.",
-    "Press the M4 nuts into the six-sided pockets at the ends and put the M4 screws in from the other side.",
+    "Press the M4 nuts into the six-sided pockets at the ends. Put the M4 screws in from the other side, each with a washer under its head.",
     "Slide the clamp over both rods. They must be 60 mm apart, middle to middle.",
-    "Tighten both screws a little at a time with a 3 mm key, only until the rods stop slipping."
+    "Tighten both screws a little at a time with a 3 mm key, only until the rods stop slipping.",
+    "Tighten them again after a day. Plastic gives a little under a screw at first."
   ],
-  "limits": "For the standard 15 mm lightweight rods, 60 mm apart. Safe load 1 kg, with its weight no more than 80 mm from the clamp: a small monitor, a battery, a light or a lens foot. The 1/4-20 nuts sit 1.6 mm deep, so screws that stand out 4.5 to 12 mm fit. Calculated with 150 N on each clamp screw: 12 MPa in the clamp arms against about 45 MPa for PETG, and about 150 N of grip on each rod. Do not hang the whole camera from it. Sliced and calculated only, not load tested.",
-  "sources": ["https://www.bhphotovideo.com/c/product/1406454-REG/camvate_c1108_lens_support_rod_clamp.html", "https://www.lemac.com.au/Products/MID49LIFTLensSupport15mmLW.aspx", "https://cdn.standards.iteh.ai/samples/55918/c73a7958dcef45ada49bf2fdcc959786/ISO-1222-2010.pdf"]
+  "limits": "For the standard 15 mm lightweight rods, 60 mm apart. The holes are drawn 15.3 mm wide because printed holes come out smaller. If a rod does not go in, set the hole size (X-Y hole compensation) 0.05 mm larger. Safe load 1 kg, with its weight no more than 80 mm from the clamp: a small monitor, a battery, a light or a lens foot. The 1/4-20 nuts sit 1.6 mm deep, so screws that stand out 4.5 to 12 mm fit. Calculated with 150 N on each clamp screw: 18 MPa in the clamp arms against 34 MPa for PETG (only 1.9 times, so do not tighten harder), and about 150 N of grip on each rod. Do not hang the whole camera from it. Do not leave it in a hot car: PLA goes soft there and even PETG gives under load. Sliced and calculated only, not load tested.",
+  "sources": [
+    "https://www.bhphotovideo.com/c/product/1406454-REG/camvate_c1108_lens_support_rod_clamp.html",
+    "https://www.lemac.com.au/Products/MID49LIFTLensSupport15mmLW.aspx",
+    "https://cdn.standards.iteh.ai/samples/55918/c73a7958dcef45ada49bf2fdcc959786/ISO-1222-2010.pdf"
+  ]
 }

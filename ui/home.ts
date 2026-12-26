@@ -6,13 +6,13 @@ import { calm } from "./calm.ts";
 import { icon, type IconName } from "./icons.ts";
 
 export type Shape = { chunks: Uint16Array[]; size: number[]; /** triangles in each solid */ counts: number[] };
-type Card = { asset: Asset; canvas: HTMLCanvasElement; name: HTMLElement; about: HTMLElement; /** the part of `about` that changes with each slice */ last: HTMLElement; el: HTMLElement; mesh?: THREE.Mesh; shape?: Shape; /** the colours it was last drawn in */ worn?: string; failed?: boolean; /** the folder that shows this picture too */ also?: Folder };
+type Card = { asset: Asset; canvas: HTMLCanvasElement; name: HTMLElement; about: HTMLElement; /** the part of `about` that changes with each slice */ last: HTMLElement; el: HTMLElement; mesh?: THREE.Mesh; shape?: Shape; /** the colours it was last drawn in */ worn?: string; failed?: boolean };
 /** Parts that belong together, shown as one card until it is opened. */
 type Folder = { id: string; el: HTMLElement; canvas: HTMLCanvasElement; name: HTMLElement; about: HTMLElement; parts: Asset[]; /** the finished thing */ whole?: Card };
 const W = 440, H = 330, START = -0.55;
 
 export type Section = { name: string; parts: Asset[] };
-export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; rename: (path: string, name: string) => Promise<Asset[]>; remove: (path: string | string[], undo: boolean) => Promise<Asset[]>; place: (paths: string[], category: string, folder: string) => Promise<Asset[]>; shape: (path: string) => Promise<Shape>; unpack: (chunks: Uint16Array[], size: number[]) => THREE.BufferGeometry; open: (path: string, a: Asset) => void; /** prints a whole object: its parts, on as many plates as they need */ together: (parts: Asset[], name: string, /** given to print one section after the other */ sections?: Section[]) => void; choice: (names: ({ group: string; values: [string, string][] } | [string, string])[], now: string, run: (v: string) => void, label: string) => HTMLElement; /** copies a file in and says where it went */ add: (file: File, progress: (t: string) => void) => Promise<string>; choose: () => void; about: (a: Asset) => string; /** for a model without a colour of its own */ color: () => string }) {
+export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; rename: (path: string, name: string) => Promise<Asset[]>; remove: (path: string | string[], undo: boolean) => Promise<Asset[]>; place: (paths: string[], category: string, folder: string) => Promise<Asset[]>; shape: (path: string) => Promise<Shape>; unpack: (chunks: Uint16Array[], size: number[]) => THREE.BufferGeometry; open: (path: string, a: Asset, picture: HTMLCanvasElement) => void; /** prints a whole object: its parts, on as many plates as they need */ together: (parts: Asset[], name: string, /** given to print one section after the other */ sections?: Section[], picture?: HTMLCanvasElement) => void; choice: (names: ({ group: string; values: [string, string][] } | [string, string])[], now: string, run: (v: string) => void, label: string) => HTMLElement; /** copies a file in and says where it went */ add: (file: File, progress: (t: string) => void) => Promise<string>; choose: () => void; about: (a: Asset) => string; /** for a model without a colour of its own */ color: () => string }) {
   const grid = host.querySelector<HTMLElement>(".cards")!, cards = new Map<string, Card>();
   const folders = new Map<string, Folder>(), title = host.querySelector<HTMLElement>(".top h1")!, tabs = host.querySelector<HTMLElement>(".kinds")!, leaflet = host.querySelector<HTMLElement>(".leaflet")!;
   let renderer: THREE.WebGLRenderer | undefined, turning = 0, visit = 0, all: Asset[] = [], kind = "", inside = "", part: "print" | "buy" | "build" = "print";
@@ -31,7 +31,7 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
   function tint(c: Card, g: THREE.BufferGeometry) {
     const { counts } = c.shape!, whole = c.asset.name === undefined, at = g.getAttribute("position").array as Float32Array, one = all.find((a) => a.path === c.asset.path);
     // A case is shown in the size that was chosen, or the first.
-    const parts = whole ? mine(partsIn(c)) : [], of = (file: string) => { const a = parts.find((p) => stem(p.path) === file) ?? parts.find((p) => stem(p.path).startsWith(file.replace(/[^-]+$/, "")) && stem(p.path).endsWith(file.replace(/^.*(?=-)/, ""))) ?? parts.find((p) => stem(p.path).startsWith(`${file}-`)); return a && coloursOf(a); };
+    const every = whole ? partsIn(c) : [], parts = mine(every), of = (file: string) => { const a = parts.find((p) => stem(p.path) === file) ?? parts.find((p) => stem(p.path).startsWith(file.replace(/[^-]+$/, "")) && stem(p.path).endsWith(file.replace(/^.*(?=-)/, ""))) ?? parts.find((p) => stem(p.path).startsWith(`${file}-`)) ?? every.find((p) => stem(p.path) === file); return a && coloursOf(a); }; // the picture is of one size, which may not be the chosen one
     const dress = one?.dress, cut = cutAt(at, counts, whole ? heightsIn(c.asset.path) : dress?.from ?? []), painted = whole ? paintWhole(c.asset.path, cut.at, cut.counts, of) : undefined;
     if (cut.at.length !== at.length) { g.setAttribute("position", new THREE.BufferAttribute(cut.at, 3)); g.computeVertexNormals(); }
     const colors = painted?.colors ?? (whole ? coloursOf(partsIn(c)[0] ?? {} as Asset) : coloursOf(one!)), by = painted?.of ?? tones(whole ? undefined : dress, cut.at, cut.counts), palette = (colors.length ? colors : [""]).map((x) => new THREE.Color(x || o.color())), out = new Float32Array(cut.at.length);
@@ -61,7 +61,7 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
     scene.add(m); renderer.render(scene, camera); scene.remove(m);
     const at = c.canvas.getContext("2d")!;
     at.clearRect(0, 0, W, H); at.drawImage(renderer.domElement, 0, 0);
-    if (c.also) collage(c.also);
+    for (const f of folders.values()) if (f.whole === c) collage(f); // two cuts of one model share its picture
   };
   const turn = (c: Card) => {
     cancelAnimationFrame(turning);
@@ -81,7 +81,9 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
     if (loading.has(c)) return;
     loading.add(c);
     try {
-      const { size } = c.shape = await o.shape(c.asset.path);
+      const { size } = c.shape = await o.shape(c.asset.path), { guide, dress } = c.asset;
+      // A stand that prints lying down is shown standing. The size stays that of the file.
+      if (guide?.whole && guide.whole !== c.asset.path && !dress?.from?.length) await o.shape(guide.whole).then((s) => { c.shape = s; }, () => {});
       c.mesh = new THREE.Mesh(none, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, side: THREE.DoubleSide }));
       draw(c, START);
       c.about.prepend(`${size.map((n) => n.toFixed(0)).join(" × ")} mm`, document.createElement("br"));
@@ -99,10 +101,10 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
   };
   /** A folder shows the finished thing, or its parts when there is no model of it whole. */
   function collage(f: Folder) {
-    const at = f.canvas.getContext("2d")!, faced = faces(f.parts), ready = faced.map((p) => cards.get(p.path)).filter((c) => c?.mesh) as Card[], few = faced.length < 3;
+    const at = f.canvas.getContext("2d")!, faced = faces(f.parts), ready = faced.map((p) => cards.get(p.path)).filter((c) => c?.mesh) as Card[], few = faced.length < 3, alone = faced.length === 1;
     at.clearRect(0, 0, W, H);
     if (f.whole?.mesh) { at.drawImage(f.whole.canvas, 0, 0); f.el.classList.remove("waiting"); return; }
-    ready.forEach((c, i) => { const w = W / 2, h = few ? H : H / 2, k = Math.min(w / W, h / H) * (few ? 1 : 1.12); at.drawImage(c.canvas, (i % 2) * w + (w - W * k) / 2, (few ? 0 : i >> 1) * h + (h - H * k) / 2, W * k, H * k); });
+    ready.forEach((c, i) => { const w = alone ? W : W / 2, h = few ? H : H / 2, k = Math.min(w / W, h / H) * (few ? 1 : 1.12); at.drawImage(c.canvas, (i % 2) * w + (w - W * k) / 2, (few ? 0 : i >> 1) * h + (h - H * k) / 2, W * k, H * k); });
     if (ready.length) f.el.classList.remove("waiting");
     if (inside === f.id && ready.length) { const c = hero.querySelector<HTMLCanvasElement>(".parts canvas"); c?.parentElement!.classList.remove("waiting"); const to = c?.getContext("2d"); to?.clearRect(0, 0, W, H); to?.drawImage(f.canvas, 0, 0); }
   }
@@ -183,7 +185,7 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
     act(acts, asset.name, "Rename", "pencil", () => rename(c, c.asset.name, c.asset.path)); act(acts, asset.name, "Move", "open", () => move([c.asset])); act(acts, asset.name, "Delete", "trash", () => remove(c));
     if (asset.guide) act(acts, asset.name, "How to make it", "info", () => enter(asset.path));
     open.setAttribute("aria-label", `Open ${asset.name}`);
-    open.onclick = name.onclick = about.onclick = () => o.open(asset.path, c.asset);
+    open.onclick = name.onclick = about.onclick = () => o.open(asset.path, c.asset, c.canvas);
     el.onpointerenter = open.onfocus = () => turn(c);
     el.onpointerleave = open.onblur = () => settle(c);
     return c;
@@ -253,6 +255,8 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
     l.append(t, o.choice(buds ? makers.map((group) => ({ group, values: names.filter((n) => n.startsWith(`${group} `)).map((n): [string, string] => [n, n.slice(group.length + 1)]) })) : names.map((n): [string, string] => [n, n]), sized(parts), (v) => { chosen.set(keyOf(one), v); try { localStorage.setItem(keyOf(one), v); } catch { /* no storage here: it lasts as long as the page */ } void fill(all); leaflet.querySelector("select")?.focus(); }, one.sizes!));
     return [l];
   }
+  /** The finished thing, or its first part if there is no picture of that. */
+  const pictureOf = (parts: Asset[]) => { const w = wholes.get(parts[0].set?.whole ?? ""); return w?.mesh ? w.canvas : cards.get(parts[0].path)?.canvas; };
   /** The pieces an object is made of, if its parts fall into more than one. */
   const sectionsOf = (parts: Asset[]): Section[] => {
     const by = new Map<string, Section & { nth: number }>();
@@ -265,7 +269,7 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
     return sections.map((s, i) => {
       const box = document.createElement("section"), head = document.createElement("header"), words = document.createElement("div"), h = document.createElement("h2"), about = document.createElement("span"), b = document.createElement("button"), n = countOf(s.parts), list = document.createElement("div");
       box.className = "part-of"; box.dataset.n = String(s.parts.length); h.id = `section-${i}`; h.textContent = s.name; box.setAttribute("aria-labelledby", h.id); about.className = "quiet"; about.textContent = `${n} ${n === 1 ? "part" : "parts"}`; words.append(h, about);
-      b.append(icon("layers"), "Print section"); b.setAttribute("aria-label", `Print section ${s.name}`); b.onclick = () => o.together(s.parts, `${title.textContent}, ${s.name}`);
+      b.append(icon("layers"), "Print section"); b.setAttribute("aria-label", `Print section ${s.name}`); b.onclick = () => o.together(s.parts, `${title.textContent}, ${s.name}`, undefined, pictureOf(s.parts));
       list.className = "cards"; list.append(...shelf(s.parts)); head.append(words, b); box.append(head, list); return box;
     });
   }
@@ -278,8 +282,8 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
     if (n < 2) return [];
     const box = document.createElement("div"), make = (label: string, i: IconName, main: boolean, about: string, run: () => void) => { const b = document.createElement("button"), what = document.createElement("span"); b.className = main ? "main wide" : "wide"; b.append(icon(i), label); b.onclick = run; what.className = "quiet"; what.textContent = about; box.append(b, what); };
     const names = all.map((p) => `${(p.copies ?? 1) > 1 ? `${p.copies} × ` : ""}${plain(p.name).split(", ")[0]}`), said = (l: string[]) => l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l.at(-1)}` : l[0], left = parts.filter((p) => !all.includes(p));
-    box.className = "together"; make("Print all together", "grid", true, `${n === 2 ? "Both parts" : `All ${n} parts`}${names.length > 6 ? "" : `: ${said(names)}`}. ${left.length ? `Without ${said(left.map((p) => plain(p.name).split(",")[0].toLowerCase()))}.` : "They fill as many plates as they need."}`, () => o.together(all, name));
-    if (sections.length) make("Print section by section", "layers", false, sections.length > 4 ? `${sections.length} sections, ${sections[0].name} to ${sections.at(-1)!.name}, one after the other.` : `${said(sections.map((s, i) => i ? s.name.charAt(0).toLowerCase() + s.name.slice(1) : s.name))}, one after the other.`, () => o.together(sections.flatMap((s) => s.parts), name, sections));
+    box.className = "together"; make("Print all together", "grid", true, `${n === 2 ? "Both parts" : `All ${n} parts`}${names.length > 6 ? "" : `: ${said(names)}`}. ${left.length ? `Without ${said(left.map((p) => plain(p.name).split(",")[0].toLowerCase()))}.` : "They fill as many plates as they need."}`, () => o.together(all, name, undefined, pictureOf(all)));
+    if (sections.length) make("Print section by section", "layers", false, sections.length > 4 ? `${sections.length} sections, ${sections[0].name} to ${sections.at(-1)!.name}, one after the other.` : `${said(sections.map((s, i) => i ? s.name.charAt(0).toLowerCase() + s.name.slice(1) : s.name))}, one after the other.`, () => o.together(sections.flatMap((s) => s.parts), name, sections, pictureOf(all)));
     return [box];
   }
   /** Things to tick off. What is ticked is remembered. */
@@ -329,7 +333,7 @@ export function home(host: HTMLElement, o: { list: () => Promise<Asset[]>; renam
       for (const [id, parts] of sets) {
         let f = folders.get(id); if (!f) folders.set(id, f = makeFolder(id));
         const own = mine(parts), kinds = sizesIn(parts).length, n = own.reduce((s, p) => s + (p.copies ?? 1), 0), done = own.filter((p) => p.last).length; f.parts = parts;
-        const whole = parts[0].set!.whole; f.whole = whole ? wholeOf(whole) : undefined; if (f.whole) f.whole.also = f;
+        const whole = parts[0].set!.whole; f.whole = whole ? wholeOf(whole) : undefined;
         if (!f.name.isConnected || f.name.textContent !== parts[0].set!.name) f.name.textContent = parts[0].set!.name;
         f.el.querySelector(".open")!.setAttribute("aria-label", `Open the folder ${parts[0].set!.name}`);
         f.about.replaceChildren(kinds > 1 && parts.every((p) => p.size) ? parts[0].sizes === "Your earbuds" ? `For ${kinds} kinds of earbuds` : `${kinds} sizes to choose from` : `${own.length} ${own.length === 1 ? "file" : "files"}${n > own.length ? `, ${n} parts in all` : ""}`, document.createElement("br"), done ? `${done} of ${own.length} sliced` : "Not sliced yet"); collage(f);

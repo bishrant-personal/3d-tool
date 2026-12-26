@@ -1,0 +1,51 @@
+{
+  "category": "Land blocks",
+  "name": "Land lock test",
+  "about": "One small print that tells which fit your printer needs for the land plates. Three places for each lock: tight, normal and loose.",
+  "parts": [
+    {
+      "file": "land-lock-test-strip.stl",
+      "name": "Test strip",
+      "copies": 2
+    },
+    {
+      "file": "land-lock-test-block.stl",
+      "name": "Small block",
+      "copies": 1
+    },
+    {
+      "file": "land-lock-test-key.stl",
+      "name": "Key",
+      "copies": 1
+    },
+    {
+      "file": "land-lock-test-stud.stl",
+      "name": "Stud",
+      "copies": 1
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "4",
+    "sparse_infill_density": "20%"
+  },
+  "supports": false,
+  "needs": [
+    "The same printer, filament and settings as for the plates"
+  ],
+  "assembly": [
+    "Print everything in one go, the stud lying flat. Let it cool.",
+    "Lay the two strips side by side, both with their pits facing you the same way.",
+    "Key: press it into the places marked with one pit, then two, then three. Right is the first one it goes into with a firm thumb, until it lies just below the top.",
+    "Stud: push it up from below into the same three places until it stays by itself, then press the small block on. Right is the first one where the block goes on with a click, sits flat and doesn't rattle.",
+    "Take the looser of the two answers."
+  ],
+  "limits": "One pit is 0.1 mm of room on each side, two pits 0.15 mm, three pits 0.22 mm. Two pits: use the Land plates as they are. One or three pits: ask for land plates with a fit of 0.1 or 0.22 (make_land with only the fit and the size of the square). Keys, studs and blocks stay the same with every fit. If even three pits are too tight, the printer pushes out too much plastic: calibrate its flow first. Not printed yet.",
+  "sources": [
+    "https://www.printables.com/model/417152-gridfinity-specification",
+    "https://all3dp.com/2/dragonlock-3d-print-simply-explained/",
+    "https://www.printablescenery.com/2025/07/21/creating-magnetic-dungeon-tiles-with-openlock/",
+    "https://fab.cba.mit.edu/classes/S62.12/people/vernelle.noel/Plastic_Snap_fit_design.pdf",
+    "https://terrapinworks.umd.edu/sites/terrapinworks.umd.edu/files/P1P%20vs%20MK3%20Report%202023.pdf"
+  ]
+}

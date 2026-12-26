@@ -1,0 +1,107 @@
+{
+  "category": "Photo & Video",
+  "name": "Star Focus Mask",
+  "about": "Clips on the front of a lens and shows when a star is exactly in focus.",
+  "parts": [
+    {
+      "file": "star-focus-mask-52-85.stl",
+      "name": "Mask, 52 mm thread, 85 mm lens",
+      "copies": 1,
+      "size": "52 mm thread, 70 to 100 mm lens"
+    },
+    {
+      "file": "star-focus-mask-58-85.stl",
+      "name": "Mask, 58 mm thread, 85 mm lens",
+      "copies": 1,
+      "size": "58 mm thread, 70 to 100 mm lens"
+    },
+    {
+      "file": "star-focus-mask-62-135.stl",
+      "name": "Mask, 62 mm thread, 135 mm lens",
+      "copies": 1,
+      "size": "62 mm thread, 100 to 150 mm lens"
+    },
+    {
+      "file": "star-focus-mask-67-85.stl",
+      "name": "Mask, 67 mm thread, 85 mm lens",
+      "copies": 1,
+      "size": "67 mm thread, 70 to 100 mm lens"
+    },
+    {
+      "file": "star-focus-mask-67-135.stl",
+      "name": "Mask, 67 mm thread, 135 mm lens",
+      "copies": 1,
+      "size": "67 mm thread, 100 to 150 mm lens"
+    },
+    {
+      "file": "star-focus-mask-67-200.stl",
+      "name": "Mask, 67 mm thread, 200 mm lens",
+      "copies": 1,
+      "size": "67 mm thread, 150 to 220 mm lens"
+    },
+    {
+      "file": "star-focus-mask-72-135.stl",
+      "name": "Mask, 72 mm thread, 135 mm lens",
+      "copies": 1,
+      "size": "72 mm thread, 100 to 150 mm lens"
+    },
+    {
+      "file": "star-focus-mask-72-200.stl",
+      "name": "Mask, 72 mm thread, 200 mm lens",
+      "copies": 1,
+      "size": "72 mm thread, 150 to 220 mm lens"
+    },
+    {
+      "file": "star-focus-mask-77-135.stl",
+      "name": "Mask, 77 mm thread, 135 mm lens",
+      "copies": 1,
+      "size": "77 mm thread, 100 to 150 mm lens"
+    },
+    {
+      "file": "star-focus-mask-77-200.stl",
+      "name": "Mask, 77 mm thread, 200 mm lens",
+      "copies": 1,
+      "size": "77 mm thread, 150 to 220 mm lens"
+    },
+    {
+      "file": "star-focus-mask-77-300.stl",
+      "name": "Mask, 77 mm thread, 300 mm lens",
+      "copies": 1,
+      "size": "77 mm thread, 220 to 350 mm lens"
+    },
+    {
+      "file": "star-focus-mask-82-135.stl",
+      "name": "Mask, 82 mm thread, 135 mm lens",
+      "copies": 1,
+      "size": "82 mm thread, 100 to 150 mm lens"
+    },
+    {
+      "file": "star-focus-mask-82-200.stl",
+      "name": "Mask, 82 mm thread, 200 mm lens",
+      "copies": 1,
+      "size": "82 mm thread, 150 to 220 mm lens"
+    }
+  ],
+  "sizes": "Filter thread and focal length",
+  "material": "PETG or ASA, in black",
+  "settings": {
+    "layer_height": "0.16",
+    "wall_loops": "2",
+    "sparse_infill_density": "100%"
+  },
+  "supports": false,
+  "assembly": [
+    "Choose the filter size and the focal length you use for stars.",
+    "Print it flat, with the clips up. Wipe strings out of the slits.",
+    "Press it into the front of the lens until the clips catch. Take the hood off first if it is in the way.",
+    "Point at a bright star, open the lens fully and zoom in on the screen.",
+    "Turn the focus until the middle line sits right between the two arms of the cross.",
+    "Take the mask off by its tab without touching the focus, and film."
+  ],
+  "limits": "The slits follow the focal length: a slit and a bar together are three times the focal length divided by 150 to 180. Three times, because the plain rule is too fine to print for camera lenses. That makes the cross fainter, so use a bright star. It works poorly below 70 mm and on slow lenses. PLA masks have shrunk and warped in cars and in the sun, one by 5 mm, so use PETG or ASA. The clips reach 2.6 mm into the lens: take a filter off first, and check that they stay clear of the glass. Sliced and calculated only, not test printed.",
+  "sources": [
+    "https://en.wikipedia.org/wiki/Bahtinov_mask",
+    "https://skylabsnz.github.io/blog/blog/focusing-masks",
+    "https://schneiderkreuznach.com/en/photo-optics/mounts"
+  ]
+}

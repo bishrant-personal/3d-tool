@@ -10,7 +10,7 @@ export type Field = {
 };
 
 /** The first thing in the way, or undefined if the setting does something now. */
-export const unmet = (f: Field, value: (key: string) => string | undefined): Need | undefined =>
+export const unmet = (f: Pick<Field, "needs">, value: (key: string) => string | undefined): Need | undefined =>
   f.needs?.find((n) => { const v = value(n.key); return !!v && (n.is ? !n.is.includes(v) : !!n.not?.includes(v)); });
 
 /** What a number, percentage or either has to be, if this isn't it. */

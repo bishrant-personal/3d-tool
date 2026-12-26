@@ -151,7 +151,7 @@ button:disabled{opacity:.45;cursor:default}
 #layers input::-moz-range-thumb{width:18px;height:16px;border:2px solid var(--accent);border-radius:7px;background:var(--panel)}
 #l-now{position:absolute;right:calc(100% + 12px);bottom:var(--grip);transform:translateY(50%);display:grid;justify-items:end;padding:4px 9px 5px;border:1px solid var(--line);border-radius:8px;background:var(--panel);line-height:1.25;white-space:nowrap;pointer-events:none}
 #l-now strong{font-size:14px;color:var(--ink)}
-#apart{position:absolute;right:12px;bottom:10px;width:170px;display:grid;gap:2px;padding:6px 10px;border-radius:8px;background:var(--panel);border:1px solid var(--line);font-size:11.5px;color:var(--dim)}
+#apart,#built{position:absolute;right:12px;bottom:10px;width:170px;display:grid;gap:2px;padding:6px 10px;border-radius:8px;background:var(--panel);border:1px solid var(--line);font-size:11.5px;color:var(--dim)}
 #legend{display:grid;font-size:12px;min-height:0;overflow:auto;border-radius:8px;background:color-mix(in srgb,var(--stage) 80%,transparent)}
 #legend button{display:grid;grid-template-columns:12px auto auto;gap:7px;justify-content:start;text-align:left;border:0;background:none;min-height:23px;padding:0 7px}
 #legend button>em{justify-self:end}
@@ -161,6 +161,18 @@ button:disabled{opacity:.45;cursor:default}
 #drop{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:8px;padding:20px;color:var(--dim)}
 #drop strong{color:var(--ink);font-size:16px}
 #drop .i{color:var(--accent);transition:transform .25s cubic-bezier(.3,1.5,.6,1)}
+/* While a model opens: its picture, printed in from the bottom up. */
+#coming{position:absolute;inset:0;z-index:4;display:grid;place-content:center;justify-items:center;text-align:center;gap:6px;padding:20px;background:var(--stage);color:var(--dim)}
+#coming .print{position:relative;width:min(400px,72cqw,72vh);aspect-ratio:4/3;margin-bottom:6px}
+#coming canvas{position:absolute;inset:0;width:100%;height:100%}
+#coming canvas:first-child{opacity:.16;filter:grayscale(1)}
+#coming canvas:nth-child(2){clip-path:inset(calc(100% - var(--done)*1%) 0 0)}
+#coming .print::after{content:"";position:absolute;left:12%;right:12%;bottom:calc(var(--done)*1%);height:2px;border-radius:1px;background:linear-gradient(90deg,transparent,var(--accent) 30% 70%,transparent)}
+#coming.full .print::after{opacity:0;transition:opacity .2s}
+#coming strong{color:var(--ink);font-size:16px;overflow-wrap:anywhere}
+#coming .stacking{width:64px;height:64px;margin-bottom:6px}#coming .stacking svg{width:100%;height:100%}
+.ghost{height:var(--h,14px);width:var(--w,100%);margin:0 0 12px;border-radius:6px;background:linear-gradient(90deg,var(--sunk) 35%,var(--raised) 50%,var(--sunk) 65%) 0 0/300% 100%;animation:glide 1.6s ease-in-out infinite}
+@keyframes glide{from{background-position:100% 0}to{background-position:0 0}}
 #stage.over{outline:3px solid var(--accent);outline-offset:-3px}
 #stage.over #drop .i{transform:translateY(-6px)}
 
@@ -350,6 +362,15 @@ input[aria-invalid=true]:is(:focus,:focus-visible){outline-color:var(--bad)}
 button.going:disabled{position:relative;overflow:hidden;opacity:1;background:var(--wash);color:var(--accent);font-variant-numeric:tabular-nums}
 button.going::after{content:"";position:absolute;left:0;bottom:0;width:var(--at);height:3px;background:var(--accent);transition:width .4s}
 .sizes.short{margin-top:8px}
+/* One line for each direction, so the numbers stand under each other. The bar below each shows how much of the printer's room it takes. */
+.sizes.fit{grid-template-columns:auto minmax(0,1fr) auto auto;column-gap:10px;padding:4px 12px 10px}
+.sizes.fit>div{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:baseline;padding:7px 0 0}
+.sizes.fit>div+div{border-left:0}
+.sizes.fit dd{text-align:right;white-space:nowrap}
+.sizes.fit .cm{color:var(--dim)}
+.sizes.fit dd.quiet{order:-1;text-align:left}
+.sizes.fit dt{order:-2}
+.sizes.fit .gauge{grid-column:1/-1;margin:6px 0 0}
 .verdict{margin:8px 0 0;scroll-margin:40px 0 170px;font-size:15px;font-weight:600;line-height:1.4}
 .strain{display:grid;grid-template-columns:1fr auto;gap:4px;margin-top:12px;font-size:11.5px;color:var(--dim)}
 .strain i{grid-column:1/-1;height:8px;border-radius:4px;background:linear-gradient(90deg,#3279cf,#38b56e 33%,#f0c632 70%,#dc3226)}
@@ -655,13 +676,13 @@ input.tick:checked::after{opacity:1;transform:none}
  #stage:has(#layers:not([hidden])) #home-view{right:91px}
  #over{right:80px}
  #info{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- #stage:has(#apart:not([hidden])) #info{max-width:calc(100% - 200px)}
+ #stage:has(:is(#apart,#built):not([hidden])) #info{max-width:calc(100% - 200px)}
  #msg.bad{grid-row:auto;justify-self:stretch;max-width:none;margin:8px}
  footer{flex-wrap:wrap}
  footer .line{width:100%}footer .line button{flex:1}
 }
 @media(pointer:coarse){button,select,input:not([type=checkbox]):not([type=range]):not([type=color]){min-height:42px}button.icon,input[type=color]{width:42px;height:42px}.find .i{top:13px}.picker .find .i{top:21px}.opt{min-height:42px}.row{min-height:48px}.row .undo{width:32px;min-height:32px}#legend button{min-height:32px}.chips button{min-height:38px}.money .chips{margin-bottom:0}.money .chips button{min-height:34px}}
-@media(prefers-reduced-motion:reduce){*,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}.i-loader,#going .tile svg,#going .legs i,#working::after,.stacking path,#msg.build::before{animation:none!important}#msg.build::before{width:100%}#working::after{width:100%}}
+@media(prefers-reduced-motion:reduce){*,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}.i-loader,#going .tile svg,#going .legs i,#working::after,.stacking path,.ghost,#msg.build::before{animation:none!important}#msg.build::before{width:100%}#working::after{width:100%}}
 </style>
 </head>
 <body>
@@ -689,10 +710,12 @@ input.tick:checked::after{opacity:1;transform:none}
     <button id="expand"></button>
   </header>
   <section id="stage" aria-label="3D view">
-    <div id="drop"><strong>Drop a model here</strong><span>STL, 3MF, OBJ or STEP</span><button id="choose" class="main">Choose a file</button></div>
+    <div id="drop" hidden><strong>Drop a model here</strong><span>STL, 3MF, OBJ or STEP</span><button id="choose" class="main">Choose a file</button></div>
+    <div id="coming" role="status" hidden></div>
     <div id="over">
     <div id="views">
       <div class="group" id="modes"></div>
+      <div class="group" id="join" hidden></div>
       <div class="group" id="extra"></div>
       <div id="status" role="status" hidden></div>
     </div>
@@ -702,6 +725,7 @@ input.tick:checked::after{opacity:1;transform:none}
     <button id="home-view" title="Reset view" aria-label="Reset view" aria-pressed="false"></button>
     <div id="layers" hidden><span id="l-all" title="Layers in all"></span><div class="track"><input id="l-range" type="range" min="1" step="1" aria-label="Layer shown"><div id="l-now" aria-hidden="true"></div></div><button id="l-play" class="icon"></button></div>
     <label id="apart" hidden><span>Pull apart</span><input id="a-range" type="range" min="0" max="100" value="60"></label>
+    <label id="built" hidden><span>Assembled</span><input id="b-range" type="range" min="0" max="1000" value="0"></label>
     <div id="dock"><div id="going" role="group" aria-label="Cutting" hidden></div><div id="fit" role="status" hidden></div><div id="tools" role="toolbar" aria-label="Selected object" hidden></div></div>
     <div id="info"></div>
     <div id="working" hidden></div>

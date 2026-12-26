@@ -1,0 +1,31 @@
+{
+  "category": "Organisers",
+  "name": "Plier Comb",
+  "about": "Pliers and cutters stand between waves, handles up. Combs hook on to each other.",
+  "parts": [
+    {
+      "file": "plier-comb-narrow.stl",
+      "name": "Comb for thin pliers",
+      "copies": 1
+    },
+    {
+      "file": "plier-comb-wide.stl",
+      "name": "Comb for thick pliers",
+      "copies": 1
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "3"
+  },
+  "supports": false,
+  "assembly": [
+    "Print the combs you need. The narrow one has five gaps, the wide one three.",
+    "Lower the hooks of one comb into the side of the next."
+  ],
+  "limits": "The gaps are 16 mm and 25 mm. Measure your thickest pliers at the joint first. Worked out on the computer, not tried in real life.",
+  "sources": [
+    "https://makerworld.com/en/models/1655098",
+    "https://makerworld.com/en/models/612167"
+  ]
+}

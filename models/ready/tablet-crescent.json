@@ -1,0 +1,47 @@
+{
+  "category": "Phone stands",
+  "name": "Tablet Crescent",
+  "about": "Two half moons and a bar. One bar is for tablets, the other for phones and small tablets.",
+  "parts": [
+    {
+      "file": "tablet-crescent-foot-left.stl",
+      "name": "Left moon",
+      "copies": 1
+    },
+    {
+      "file": "tablet-crescent-foot-right.stl",
+      "name": "Right moon",
+      "copies": 1
+    },
+    {
+      "file": "tablet-crescent-bar-tablet.stl",
+      "name": "Bar for tablets",
+      "copies": 1,
+      "size": "Tablets"
+    },
+    {
+      "file": "tablet-crescent-bar-phone.stl",
+      "name": "Bar for phones",
+      "copies": 1,
+      "size": "Phones and iPad mini"
+    }
+  ],
+  "sizes": "Your device",
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "4",
+    "sparse_infill_density": "10%"
+  },
+  "supports": false,
+  "assembly": [
+    "Push the bar into the slot of one moon, then push the other moon on. It holds by its fit and comes apart again.",
+    "Set the phone or tablet on the two hooks.",
+    "The tablet bar holds all 4 tablets in our table sideways and all but the iPad mini upright. The phone bar holds the iPad mini and all 77 phones, bare or in a case up to 3 mm thick, both ways."
+  ],
+  "limits": "Screen angle 68 degrees. A straight plug up to 12.4 x 6.5 mm and 30 mm long fits upright, and the cable leaves below. Sideways the port is at the side and stays free. Measured with every phone, bare and in a case: it has to lean 22 degrees or more before it falls, and a push of about 110 g at the very top edge tips the least steady one. Bare phones lie on their camera when they are sideways, so they can sit a little turned. The tablet bar holds iPad (A16) and iPad Air of 11 and 13 inch upright and sideways. iPad mini fits it sideways only and stands upright on the phone bar. Sizes and weights are in docs/PHONES.md, from the makers' pages. Worked out on the computer, not tried in real life.",
+  "sources": [
+    "https://support.apple.com/125091",
+    "https://support.google.com/pixelphone/answer/7158570?hl=en",
+    "https://www.samsung.com/uk/support/mobile-devices/what-are-the-differences-between-the-galaxy-s26-ultra-s26-plus-and-s26/"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "category": "Organisers",
+  "name": "Bobbin Bloom",
+  "about": "A flower for twenty sewing machine bobbins, with a cup for pins in the middle.",
+  "parts": [
+    {
+      "file": "bobbin-bloom.stl",
+      "name": "Flower",
+      "copies": 1
+    }
+  ],
+  "material": "PLA",
+  "settings": {
+    "wall_loops": "3"
+  },
+  "supports": false,
+  "assembly": [
+    "Put two bobbins on each peg."
+  ],
+  "limits": "For class 15 bobbins, about 21 mm across and 12 mm high, with a hole of 6 mm or more. Pins and bobbins are not for small children. Worked out on the computer, not tried in real life.",
+  "sources": [
+    "https://www.sewingpartsonline.com/blogs/education/understanding-bobbins-every-sewist-know"
+  ]
+}

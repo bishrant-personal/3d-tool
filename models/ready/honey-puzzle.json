@@ -1,0 +1,78 @@
+{
+  "category": "Toys",
+  "name": "Honey Puzzle",
+  "about": "Ten pieces of comb that fill a six-sided tray. There are thousands of ways to do it, and finding one is still hard.",
+  "parts": [
+    {
+      "file": "honey-puzzle-tray.stl",
+      "name": "Tray",
+      "copies": 1
+    },
+    {
+      "file": "honey-puzzle-1.stl",
+      "name": "Piece 1",
+      "copies": 1
+    },
+    {
+      "file": "honey-puzzle-2.stl",
+      "name": "Piece 2",
+      "copies": 1
+    },
+    {
+      "file": "honey-puzzle-3.stl",
+      "name": "Piece 3",
+      "copies": 1
+    },
+    {
+      "file": "honey-puzzle-4.stl",
+      "name": "Piece 4",
+      "copies": 1
+    },
+    {
+      "file": "honey-puzzle-5.stl",
+      "name": "Piece 5",
+      "copies": 1
+    },
+    {
+      "file": "honey-puzzle-6.stl",
+      "name": "Piece 6",
+      "copies": 1
+    },
+    {
+      "file": "honey-puzzle-7.stl",
+      "name": "Piece 7",
+      "copies": 1
+    },
+    {
+      "file": "honey-puzzle-8.stl",
+      "name": "Piece 8",
+      "copies": 1
+    },
+    {
+      "file": "honey-puzzle-9.stl",
+      "name": "Piece 9",
+      "copies": 1
+    },
+    {
+      "file": "honey-puzzle-10.stl",
+      "name": "Piece 10",
+      "copies": 1
+    }
+  ],
+  "supports": false,
+  "material": "PLA",
+  "settings": {
+    "layer_height": "0.2",
+    "wall_loops": "3",
+    "sparse_infill_density": "15%"
+  },
+  "needs": [],
+  "assembly": [
+    "Print the tray, then the pieces in as many colours as you like. They all fit on one plate.",
+    "Tip the pieces out, mix them, and fill the tray so that no cell stays empty. Pieces may be turned and flipped."
+  ],
+  "limits": "For ages 3 and up; the full puzzle is fun from about 6. The pieces have a soft edge below too, so they also fit flipped. Calculated and sliced only, not printed or tried yet. The print is not a certified toy.",
+  "sources": [
+    "https://all3dp.com/3d-printed-toys/"
+  ]
+}

@@ -1,0 +1,200 @@
+{
+  "category": "Photo & Video",
+  "name": "Light Stand Clip with Pad",
+  "about": "Clips on the tube of a light stand and gives a flat pad with two screw holes. The tray, cable saddle and holders of this set screw on it.",
+  "parts": [
+    {
+      "file": "stand-pad-16.stl",
+      "name": "Front with pad, 16 mm",
+      "copies": 1,
+      "size": "16 mm tube"
+    },
+    {
+      "file": "stand-pad-16-back.stl",
+      "name": "Back, 16 mm",
+      "copies": 1,
+      "size": "16 mm tube"
+    },
+    {
+      "file": "stand-pad-16-liner.stl",
+      "name": "Soft liner, 16 mm (print in TPU)",
+      "copies": 1,
+      "size": "16 mm tube",
+      "material": "TPU 95A",
+      "settings": {
+        "layer_height": "0.2",
+        "wall_loops": "4",
+        "sparse_infill_density": "40%"
+      }
+    },
+    {
+      "file": "stand-pad-19.stl",
+      "name": "Front with pad, 19 mm",
+      "copies": 1,
+      "size": "19 mm tube"
+    },
+    {
+      "file": "stand-pad-19-back.stl",
+      "name": "Back, 19 mm",
+      "copies": 1,
+      "size": "19 mm tube"
+    },
+    {
+      "file": "stand-pad-19-liner.stl",
+      "name": "Soft liner, 19 mm (print in TPU)",
+      "copies": 1,
+      "size": "19 mm tube",
+      "material": "TPU 95A",
+      "settings": {
+        "layer_height": "0.2",
+        "wall_loops": "4",
+        "sparse_infill_density": "40%"
+      }
+    },
+    {
+      "file": "stand-pad-22.stl",
+      "name": "Front with pad, 22 mm",
+      "copies": 1,
+      "size": "22 mm tube"
+    },
+    {
+      "file": "stand-pad-22-back.stl",
+      "name": "Back, 22 mm",
+      "copies": 1,
+      "size": "22 mm tube"
+    },
+    {
+      "file": "stand-pad-22-liner.stl",
+      "name": "Soft liner, 22 mm (print in TPU)",
+      "copies": 1,
+      "size": "22 mm tube",
+      "material": "TPU 95A",
+      "settings": {
+        "layer_height": "0.2",
+        "wall_loops": "4",
+        "sparse_infill_density": "40%"
+      }
+    },
+    {
+      "file": "stand-pad-25.stl",
+      "name": "Front with pad, 25 mm",
+      "copies": 1,
+      "size": "25 mm tube"
+    },
+    {
+      "file": "stand-pad-25-back.stl",
+      "name": "Back, 25 mm",
+      "copies": 1,
+      "size": "25 mm tube"
+    },
+    {
+      "file": "stand-pad-25-liner.stl",
+      "name": "Soft liner, 25 mm (print in TPU)",
+      "copies": 1,
+      "size": "25 mm tube",
+      "material": "TPU 95A",
+      "settings": {
+        "layer_height": "0.2",
+        "wall_loops": "4",
+        "sparse_infill_density": "40%"
+      }
+    },
+    {
+      "file": "stand-pad-28.stl",
+      "name": "Front with pad, 28 mm",
+      "copies": 1,
+      "size": "28 mm tube"
+    },
+    {
+      "file": "stand-pad-28-back.stl",
+      "name": "Back, 28 mm",
+      "copies": 1,
+      "size": "28 mm tube"
+    },
+    {
+      "file": "stand-pad-28-liner.stl",
+      "name": "Soft liner, 28 mm (print in TPU)",
+      "copies": 1,
+      "size": "28 mm tube",
+      "material": "TPU 95A",
+      "settings": {
+        "layer_height": "0.2",
+        "wall_loops": "4",
+        "sparse_infill_density": "40%"
+      }
+    },
+    {
+      "file": "stand-pad-30.stl",
+      "name": "Front with pad, 30 mm",
+      "copies": 1,
+      "size": "30 mm tube"
+    },
+    {
+      "file": "stand-pad-30-back.stl",
+      "name": "Back, 30 mm",
+      "copies": 1,
+      "size": "30 mm tube"
+    },
+    {
+      "file": "stand-pad-30-liner.stl",
+      "name": "Soft liner, 30 mm (print in TPU)",
+      "copies": 1,
+      "size": "30 mm tube",
+      "material": "TPU 95A",
+      "settings": {
+        "layer_height": "0.2",
+        "wall_loops": "4",
+        "sparse_infill_density": "40%"
+      }
+    },
+    {
+      "file": "stand-pad-35.stl",
+      "name": "Front with pad, 35 mm",
+      "copies": 1,
+      "size": "35 mm tube"
+    },
+    {
+      "file": "stand-pad-35-back.stl",
+      "name": "Back, 35 mm",
+      "copies": 1,
+      "size": "35 mm tube"
+    },
+    {
+      "file": "stand-pad-35-liner.stl",
+      "name": "Soft liner, 35 mm (print in TPU)",
+      "copies": 1,
+      "size": "35 mm tube",
+      "material": "TPU 95A",
+      "settings": {
+        "layer_height": "0.2",
+        "wall_loops": "4",
+        "sparse_infill_density": "40%"
+      }
+    }
+  ],
+  "sizes": "Tube of your stand",
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "5",
+    "sparse_infill_density": "40%"
+  },
+  "supports": false,
+  "needs": [
+    "2 socket head screws M4 x 20, with 2 washers for M4 (9 mm wide)",
+    "4 M4 nuts (7 mm across the flats)",
+    "2 more M4 screws for what you put on the pad"
+  ],
+  "assembly": [
+    "Measure across the tube of your stand and choose that size. One stand has tubes of several widths, often 16, 19 and 22 mm or 22, 25 and 28 mm.",
+    "Drop four M4 nuts into the slots in the top of the front half.",
+    "Open the liner and lay it round the tube.",
+    "Close both halves over the liner, so that its ridge sits in the groove. Put the two M4 x 20 screws in from the back, each with a washer.",
+    "Tighten both by turns until the clip no longer turns by hand. Leave the gap between the halves open.",
+    "Screw the part you want on the pad. Its screws should reach 4 to 9 mm into the clip.",
+    "Tighten all screws again after a day."
+  ],
+  "limits": "For up to 300 g with the weight no more than 60 mm from the pad. Calculated for a clip whose screws have lost most of their pull after some time: it slides after 19 times that weight and turns after 2 times, on the thinnest tube. Only for light holders such as cables, cards, a tape roll or a battery tray. Never for a lamp, a camera, a sandbag or a safety cable, and never above people. A printed clamp of another maker broke on its first use on a steel post, so don't make it carry more. Do not leave it in a hot car: plastic goes soft there. Sliced and calculated only, not load tested.",
+  "sources": [
+    "https://www.manfrotto.com/uk-en/compact-photo-stand-air-cushioned-and-portable-1052bac"
+  ]
+}

@@ -5,7 +5,7 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "node dev.mjs",
-    "test": "node --test test/unit.test.ts test/land.test.ts test/play.test.ts test/models.test.ts test/split.test.ts test/power.test.ts test/brands.test.ts test/wifi.test.ts",
+    "test": "node --test test/unit.test.ts test/assemble.test.ts test/resin-rules.test.ts test/land.test.ts test/play.test.ts test/proof.test.ts test/models.test.ts test/split.test.ts test/power.test.ts test/brands.test.ts test/wifi.test.ts",
     "build": "tsc && node build.mjs",
     "test:e2e": "npm run build && node --test test/e2e.test.ts test/panel.test.ts test/local.test.ts",
     "stress": "node test/stress.ts",
@@ -33,6 +33,7 @@
     "lucide": "^1.96.0",
     "playwright-core": "^1.63.0",
     "three": "^0.188.0",
+    "three-mesh-bvh": "^0.10.1",
     "typescript": "^7.1.2"
   },
   "type": "module",

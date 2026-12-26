@@ -12,7 +12,7 @@ import { plainName } from "./model.ts";
 type Running = { result: Promise<LandDone>; progress: string };
 const running = new Map<string, Running>();
 export type LandOrder = Order & { name?: string; plates?: boolean };
-const titleOf = (o: LandOrder) => o.name?.trim() || (o.circuit ? circuit(o.circuit).name : `Land at ${o.land?.lat}, ${o.land?.lon}`);
+const titleOf = (o: LandOrder) => o.name?.trim() || (o.circuit ? circuit(o.circuit).name : o.land ? `Land at ${o.land.lat}, ${o.land.lon}` : `Land plates, fit ${o.fit ?? LAND.fit}`);
 
 function start(o: LandOrder): Running {
   const { name: _n, plates = true, ...order } = o, title = titleOf(o), dir = join(dataDir(), "models");
@@ -39,13 +39,14 @@ export async function orderLand(o: LandOrder, patience: number): Promise<{ done?
   finally { clearTimeout(timer); }
 }
 export function landSummary(o: LandOrder, d: LandDone): string {
-  const [c, r] = d.squares, total = c * r;
+  const [c, r] = d.squares, total = c * r, lock = "Print the Land lock test from the library first: it shows which fit suits the printer. Two pits is the usual fit of 0.15; for one pit order again with fit 0.1, for three pits with 0.22. Only the plates change, the blocks, keys and studs stay.";
+  if (!o.circuit && !o.land) return [`${titleOf(o)}: plates of ${d.square} mm with ${o.fit ?? LAND.fit} mm of room on each side of a lock. In the library under Land blocks.`, ...d.files.map((f) => `${f.name}: ${f.path}`), "Print plates in PETG or PLA with 4 walls, studs in PETG with 6 walls lying as they are. No supports.", lock].join("\n");
   return [
     `${titleOf(o)}: ${total} square${total === 1 ? "" : "s"} of ${d.square} mm, ${c} from west to east and ${r} from south to north, ${c * d.square} by ${r * d.square} mm together. In the library under Land blocks.`,
-    `Scale 1 to ${d.scale.toLocaleString("en")}, heights ${d.steeper === 1 ? "true" : `drawn ${d.steeper} times steeper`}, tallest block ${d.tallest.toFixed(0)} mm. ${o.meets === false ? "The land is cut off where it ends, so it only joins more of the same." : "The outer edges come down to the common height, so any other set joins."}`,
+    `Scale 1 to ${d.scale.toLocaleString("en")}, heights ${d.steeper === 1 ? "true" : `drawn ${d.steeper} times steeper`}, tallest block ${d.tallest.toFixed(0)} mm.${d.track ? ` The track is ${d.track.length.toLocaleString("en")} m round and rises ${d.track.rise} m.` : ""} ${o.meets === false ? "The land is cut off where it ends, so it only joins more of the same." : "The outer edges come down to the common height, so any other set joins."}`,
     "Every block has its number underneath. Number 1 is the north-west corner, and they go on as one reads.",
     ...d.files.map((f) => `${f.name}: ${f.path}`),
-    "Print plates in PETG or PLA with 4 walls, studs in PETG with 6 walls lying as they are, blocks with 8% infill. No supports. Print one plate, one key and one stud first to try the fit. If they're tight, order again with a larger fit.",
+    "Print plates in PETG or PLA with 4 walls, studs in PETG with 6 walls lying as they are, blocks with 8% infill. No supports.", lock,
     CREDIT.heights, ...(o.circuit ? [CREDIT.circuits] : []),
   ].join("\n");
 }

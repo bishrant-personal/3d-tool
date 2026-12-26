@@ -1,0 +1,32 @@
+{
+  "category": "Photo & Video",
+  "name": "Cable Saddle",
+  "about": "Holds three camera cables side by side on a stand, with a hook-and-loop strap over them.",
+  "parts": [
+    {
+      "file": "cable-saddle.stl",
+      "name": "Saddle",
+      "copies": 1
+    }
+  ],
+  "material": "PETG",
+  "settings": {
+    "wall_loops": "4",
+    "sparse_infill_density": "30%"
+  },
+  "supports": false,
+  "needs": [
+    "1 hook-and-loop strap, 20 mm wide and about 200 mm long",
+    "2 screws M4 x 12 with a button or pan head (up to 8 mm wide)"
+  ],
+  "assembly": [
+    "Screw the saddle on the pad of a stand clip with two M4 x 12 screws. Don't use countersunk screws: the seat is flat.",
+    "Thread the strap down through one slot and stick it back on itself.",
+    "Lay the cables in: SDI 4 mm on the left, thick SDI 7 mm in the middle, XLR 6 mm on the right.",
+    "Pull the strap over them, down through the other slot, and stick it back on itself."
+  ],
+  "limits": "It guides cables and takes a light tug. Don't hang the whole weight of a long cable on it, and never use it to hold equipment. It also screws to a wall or a table edge with two screws 20 mm apart. Do not leave it in a hot car: plastic goes soft there. Sliced and calculated only, not load tested.",
+  "sources": [
+    "https://www.canare.com/analogaudiocable"
+  ]
+}

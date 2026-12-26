@@ -1,0 +1,48 @@
+{
+  "category": "Toys",
+  "name": "Marble Tower",
+  "about": "A marble run that grows upwards. Storeys plug into each other, one smooth and one with stairs that click.",
+  "parts": [
+    {
+      "file": "marble-tower-foot.stl",
+      "name": "Foot",
+      "copies": 1
+    },
+    {
+      "file": "marble-tower-spiral.stl",
+      "name": "Spiral storey",
+      "copies": 2
+    },
+    {
+      "file": "marble-tower-stairs.stl",
+      "name": "Stairs storey",
+      "copies": 1
+    },
+    {
+      "file": "marble-tower-start.stl",
+      "name": "Start",
+      "copies": 1
+    }
+  ],
+  "supports": false,
+  "material": "PLA",
+  "settings": {
+    "layer_height": "0.2",
+    "wall_loops": "3",
+    "sparse_infill_density": "10%"
+  },
+  "needs": [
+    "Glass marbles, 16 mm"
+  ],
+  "assembly": [
+    "Print every part standing, as it lies. No supports.",
+    "Put the foot on a level table and plug in the storeys in any order. The wide lobe of the plug only goes in one way.",
+    "Plug the start on top and drop a marble into the cup. It ends in the dish at the foot."
+  ],
+  "limits": "For ages 8 and up: marbles can be swallowed, keep them from small children. Made for marbles of 15 to 16.5 mm. Stay below six storeys. How smoothly it rolls depends on clean layers. Calculated and sliced only, not printed or tried yet. The print is not a certified toy.",
+  "sources": [
+    "https://fab.cba.mit.edu/classes/863.10/people/natalie.freed/week2_marble_run.html",
+    "https://makerworld.com/en/models/879349-modular-marble-run-stackable-customizable",
+    "https://www.printables.com/model/392926-marble-run-extendable-flexible-railstracks-gravitr"
+  ]
+}

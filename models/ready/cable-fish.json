@@ -1,0 +1,38 @@
+{
+  "category": "Organisers",
+  "name": "Cable Fish",
+  "about": "Wind a cable round its waist and tuck the end into the tail.",
+  "parts": [
+    {
+      "file": "cable-fish-small.stl",
+      "name": "Small fish",
+      "copies": 1,
+      "size": "Earphones and thin cables"
+    },
+    {
+      "file": "cable-fish-medium.stl",
+      "name": "Medium fish",
+      "copies": 1,
+      "size": "Phone cables, 1 m"
+    },
+    {
+      "file": "cable-fish-large.stl",
+      "name": "Large fish",
+      "copies": 1,
+      "size": "Laptop cables, 2 m"
+    }
+  ],
+  "sizes": "Your cable",
+  "material": "PETG",
+  "settings": {},
+  "supports": false,
+  "assembly": [
+    "Press the start of the cable into the slit in the back fin.",
+    "Wind it round the waist and press the other end into a slit in the tail. Don't pull it tight."
+  ],
+  "limits": "74, 103 and 139 mm long. The lengths of cable are a guide: thick cables need the next size. Worked out on the computer, not tried in real life.",
+  "sources": [
+    "https://www.printables.com/model/1456960",
+    "https://makerworld.com/en/models/1729157"
+  ]
+}
